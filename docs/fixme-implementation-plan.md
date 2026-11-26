@@ -51,7 +51,7 @@ Each one is a **separate branch** with **one commit**.
 | T1 | `fix/update-check-timeout` | XS | Complete |
 | T2 | `fix/ogd-retry-countdown` | XS | Complete |
 | T3 | `fix/uae-sana2-explicit-value` | XS | Complete |
-| T4 | `fix/variant-rating-off-ui-thread` | S | Pending |
+| T4 | `fix/variant-rating-off-ui-thread` | S | Complete |
 | T5 | `fix/arm64-plugin-arch` | S | Pending |
 | T6 | `fix/options-behavior-disconnect` | XS | Pending |
 | T7 | `refactor/floppy-extensions` | S | Pending |
@@ -189,45 +189,20 @@ an HTTP request to OpenRetro and writes SQLite on the Qt thread, freezing
 the window. It breaks the UI-thread rule in `AGENTS.md`. Neither
 `OGDClient.rate_variant` nor `OGDClient.post` sets a timeout.
 
-**Files:** `launcher/ui/ConfigurationsPanel.py`,
-`launcher/ui/VariantsBrowser.py`, `fsgs/ogd/client.py`, new
-`launcher/tests/test_variant_rating.py`.
+**Files:** `launcher/ui/ConfigurationsPanel.py`, `launcher/ui/VariantsBrowser.py`,
+`fsgs/ogd/client.py`, new `launcher/tests/test_variant_rating.py`, and
+`fsui/test/test_qt6.py`.
 
-**Steps:**
-1. `fsgs/ogd/client.py`: add `timeout=30` to the `requests.get` in
-   `rate_variant` and the `requests.post` in `post`.
-2. `ConfigurationsPanel.py`: add a module-level rating queue with one
-   daemon worker thread that takes `(variant_uuid, rating)` requests in
-   submission order, so a later rating can never be overtaken by an
-   earlier one, either on OpenRetro or in SQLite. For each request the
-   worker:
-   - calls `OGDClient().rate_variant(...)`;
-   - writes the `rating` row (delete, insert, commit) with its own
-     `Database.instance()`, which is per-thread (`fsgs/Database.py`), and
-     rolls back if the write fails;
-   - posts only the UI notification back with `call_after`, or an error
-     message if either step raised.
-   `set_rating_for_variant` submits to the queue; keep the method name and
-   its `@staticmethod` so callers don't change.
-3. The UI callback broadcasts the new rating for its own `variant_uuid`,
-   and sets `__variant_rating` only if that UUID is still the selected
-   `variant_uuid`. `VariantsBrowser.on_setting` applies `__variant_rating`
-   to whichever variant is current, so without this check a late result
-   for variant A would be shown on variant B. `VariantsBrowser` updates
-   the matching item's cached rating from the broadcast instead.
-4. Delete the `# FIXME: Do asynchronously, add to queue` line.
+**Implemented:** a serial daemon worker sends ratings with a 30-second
+timeout and writes them using its own SQLite connection. It posts results
+back to the UI, updates the matching variant's cached rating even after a
+selection change, and reports failures without displaying an unconfirmed
+rating. POST requests also have a 30-second timeout. The earlier suggestion
+to write SQLite from the UI callback violated the UI-thread invariant.
 
-**Tests:** replace `call_after` with a function that collects callbacks, and
-drain them on the test thread after the queue is empty. Patch
-`OGDClient.rate_variant` with a fake that blocks the first request on an
-event, so completion order is controlled:
-- submit A=5, then A=1 and B=4 while A=5 is blocked, and switch the
-  selection to B; release it. Assert the requests ran in order on the
-  worker thread, SQLite ends with A=1 and B=4 written on the worker
-  thread, and `__variant_rating` is set only to B's rating, on the main
-  thread;
-- `rate_variant` raises, or the insert raises: no `__variant_rating`
-  update, an error is shown, and a failed insert is rolled back.
+**Tests:** cover worker and UI thread ownership, ordered rapid submissions,
+variant switches, network and database failures, and HTTP timeouts.
+The Qt choice test checks that unconfirmed selections are restored.
 
 **Commit:** `fix: rate game variants off the UI thread`
 
