@@ -447,6 +447,8 @@ An unreadable or missing image leaves the checksum empty and logs the error.
 
 Folders whose names end in an archive extension (for example `games.zip`)
 remain ordinary folders; real archives inside them can still be opened.
+When selecting floppy images from a zip archive, the launcher recognizes
+`.adf`, `.ipf`, `.dms`, and `.adz` files, regardless of filename case.
 Word-swapped ROM reads support any requested chunk size and short source
 reads without losing bytes. A final unmatched byte is preserved unchanged.
 
