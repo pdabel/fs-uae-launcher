@@ -1,7 +1,78 @@
 import hashlib
+import threading
+from types import SimpleNamespace
 
 from fsgs.amiga.amiga import Amiga
+import launcher.launcher_config as launcher_config
 from launcher.launcher_config import LauncherConfig
+
+
+def test_update_kickstart_runs_in_worker_and_ignores_stale_selection(
+    monkeypatch,
+):
+    class Config:
+        values = {
+            "amiga_model": "A1200",
+            "kickstart_file": "kick.rom",
+            "kickstart_ext_file": "",
+        }
+
+        def get(self, key, default=""):
+            return self.values.get(key, default)
+
+    config = Config()
+    monkeypatch.setattr(
+        launcher_config, "fsgs", SimpleNamespace(config=config)
+    )
+    callbacks = []
+    callback_queued = threading.Event()
+    applied = []
+    worker_threads = []
+
+    def update_config(cls, config_dict):
+        worker_threads.append(threading.current_thread())
+        config_dict.update(
+            {
+                "x_kickstart_file": "kick.rom",
+                "x_kickstart_file_sha1": "sha1",
+                "x_kickstart_ext_file": "",
+                "x_kickstart_ext_file_sha1": "",
+            }
+        )
+
+    def call_after(callback):
+        callbacks.append(callback)
+        callback_queued.set()
+
+    monkeypatch.setattr(
+        LauncherConfig,
+        "update_kickstart_in_config_dict",
+        classmethod(update_config),
+    )
+    monkeypatch.setattr(launcher_config, "call_after", call_after)
+    monkeypatch.setattr(
+        LauncherConfig,
+        "set_multiple",
+        classmethod(lambda cls, items: applied.extend(items)),
+    )
+
+    LauncherConfig.update_kickstart()
+    assert callback_queued.wait(2)
+    assert worker_threads[0] is not threading.current_thread()
+    callbacks.pop()()
+    assert applied == [
+        ("x_kickstart_file", "kick.rom"),
+        ("x_kickstart_file_sha1", "sha1"),
+        ("x_kickstart_ext_file", ""),
+        ("x_kickstart_ext_file_sha1", ""),
+    ]
+
+    callback_queued.clear()
+    LauncherConfig.update_kickstart()
+    assert callback_queued.wait(2)
+    config.values["kickstart_file"] = "new-kick.rom"
+    callbacks.pop()()
+    assert len(applied) == 4
 
 
 def test_explicit_rom_checksum(tmp_path):

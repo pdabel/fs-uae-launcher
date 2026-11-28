@@ -2,8 +2,11 @@ import hashlib
 import logging
 import os
 import sqlite3
+import threading
 import traceback
 from configparser import ConfigParser, NoSectionError
+
+from fsbc.application import call_after
 
 import fsboot
 
@@ -432,7 +435,37 @@ class LauncherConfig(object):
 
     @classmethod
     def update_kickstart(cls):
-        cls.set_kickstart_from_model()
+        config_dict = fsgs.config.values.copy()
+        selection = {
+            key: config_dict.get(key, "")
+            for key in ("amiga_model", "kickstart_file", "kickstart_ext_file")
+        }
+
+        def update():
+            cls.update_kickstart_in_config_dict(config_dict)
+            metadata = [
+                (key, config_dict[key])
+                for key in (
+                    "x_kickstart_file",
+                    "x_kickstart_file_sha1",
+                    "x_kickstart_ext_file",
+                    "x_kickstart_ext_file_sha1",
+                )
+            ]
+
+            def apply():
+                if any(
+                    cls.get(key, "") != value
+                    for key, value in selection.items()
+                ):
+                    return
+                cls.set_multiple(metadata)
+
+            call_after(apply)
+
+        threading.Thread(
+            target=update, name="KickstartChecksumThread", daemon=True
+        ).start()
 
     @classmethod
     def set_kickstart_from_model(cls):
