@@ -411,12 +411,16 @@ class LauncherConfig(object):
     def checksum_explicit_rom(cls, path, base_dir):
         if path.startswith("http://") or path.startswith("https://"):
             return path
+        from fsgs.archive import Archive
+
         resolved_path = Paths.expand_path(path)
-        if not os.path.exists(resolved_path):
-            resolved_path = os.path.join(base_dir, path)
-        if not os.path.isfile(resolved_path):
-            return ""
         try:
+            if not Archive(resolved_path).exists(resolved_path):
+                resolved_path = os.path.join(base_dir, path)
+            if os.path.isdir(resolved_path):
+                return ""
+            if not Archive(resolved_path).exists(resolved_path):
+                return ""
             return ChecksumTool(None).checksum_rom(resolved_path)
         except Exception as e:
             print(
