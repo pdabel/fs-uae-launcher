@@ -189,7 +189,12 @@ class MediaListGroup(fsui.Group):
                 path, sha1 = items[i]
             set_list.append((self.file_key.format(i), path))
             set_list.append((self.sha1_key.format(i), sha1))
-        LauncherConfig.set_multiple(set_list)
+        if self.cd_mode:
+            fsgs.amiga.update_cd_checksums(
+                set_list, publish_config=LauncherConfig.set_multiple
+            )
+        else:
+            LauncherConfig.set_multiple(set_list)
 
 
 class SaveDiskCheckBox(fsui.CheckBox):

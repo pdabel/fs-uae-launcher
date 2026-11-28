@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from fsgs.amiga.amiga import Amiga
 from fsgs.amiga.amigacontext import AmigaContext
 from fsgs.Config import Config
 from fsgs.filedatabase import FileDatabase
@@ -117,10 +118,64 @@ def test_loaded_large_cd_reuses_scanned_checksum(
 
     LauncherConfig.load({"cdrom_drive_0": str(path)})
 
+    assert context.config.get("cdrom_drive_0") == ""
     assert context.config.get("x_cdrom_drive_0_sha1") == ""
+    assert context.config.get("__changed") == "0"
     complete()
+    assert context.config.get("cdrom_drive_0") == str(path)
     assert context.config.get("x_cdrom_drive_0_sha1") == sha1
+    assert context.config.get("__changed") == "0"
     checksum.assert_not_called()
+
+
+def test_loading_cd_defers_host_config_until_checksum_is_ready(
+    cd_context, tmp_path, monkeypatch
+):
+    import launcher.launcher_config as module
+
+    context, _, complete = cd_context
+    old_path = "old.iso"
+    old_sha1 = "a" * 40
+    context.config.set(
+        [
+            ("cdrom_drive_0", old_path),
+            ("x_cdrom_drive_0_sha1", old_sha1),
+            ("__changed", "0"),
+        ],
+        mark_changed=False,
+    )
+    context.signal.notify.reset_mock()
+    path = tmp_path / "new.iso"
+    path.write_bytes(b"new CD")
+    monkeypatch.setattr(module, "fsgs", context)
+    monkeypatch.setattr(
+        LauncherConfig, "update_kickstart_in_config_dict", lambda _: None
+    )
+    for name in (
+        "_game_base_identity",
+        "_game_base_values",
+        "_game_override_values",
+        "_game_overrides_available",
+    ):
+        monkeypatch.setattr(
+            LauncherConfig, name, getattr(LauncherConfig, name)
+        )
+
+    LauncherConfig.load({"cdrom_drive_0": str(path)})
+
+    assert context.config.get("cdrom_drive_0") == old_path
+    assert context.config.get("x_cdrom_drive_0_sha1") == old_sha1
+    assert not any(
+        call.args[1][0] in ("cdrom_drive_0", "x_cdrom_drive_0_sha1")
+        for call in context.signal.notify.call_args_list
+    )
+    complete()
+
+    assert context.config.get("cdrom_drive_0") == str(path)
+    assert (
+        context.config.get("x_cdrom_drive_0_sha1")
+        == hashlib.sha1(b"new CD").hexdigest()
+    )
 
 
 def test_large_unscanned_cd_is_hashed_without_size_limit(
@@ -194,6 +249,34 @@ def test_ejecting_or_replacing_cd_discards_late_results(cd_context, tmp_path):
     assert (
         context.config.get("x_cdrom_drive_0_sha1")
         == hashlib.sha1(b"second").hexdigest()
+    )
+
+
+def test_clearing_cd_list_preserves_pending_drive_insertion(
+    cd_context, tmp_path, monkeypatch
+):
+    import launcher.cd_manager as module
+
+    context, _, complete = cd_context
+    path = tmp_path / "inserted.iso"
+    path.write_bytes(b"inserted")
+    monkeypatch.setattr(module, "fsgs", context)
+    monkeypatch.setattr(LauncherConfig, "set_multiple", context.config.set)
+
+    context.amiga.insert_cd(0, str(path))
+    module.CDManager.clear_cdrom_list()
+    assert context.amiga.cd_checksums_pending
+    complete()
+
+    assert context.config.get("cdrom_drive_0") == str(path)
+    assert not context.amiga.cd_checksums_pending
+    assert (
+        context.config.get("x_cdrom_drive_0_sha1")
+        == hashlib.sha1(b"inserted").hexdigest()
+    )
+    assert all(
+        not context.config.get(f"cdrom_image_{i}")
+        for i in range(Amiga.MAX_CDROM_IMAGES)
     )
 
 

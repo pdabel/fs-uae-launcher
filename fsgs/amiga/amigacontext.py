@@ -18,6 +18,8 @@ class AmigaContext(BaseContext):
     def __init__(self, main_context):
         BaseContext.__init__(self, main_context)
         self._cd_checksum_request = 0
+        self._cd_checksum_requests: dict[str, int] = {}
+        self._cd_checksum_jobs: set[int] = set()
         self.cd_checksums_pending = False
 
     def reset_all_floppies(self):
@@ -58,26 +60,27 @@ class AmigaContext(BaseContext):
             ]
         )
 
-    def insert_cd(self, drive, path, sha1=None):
+    def insert_cd(self, drive, path, sha1=None, publish_config=None):
         default_dir = FSGSDirectories.get_cdroms_dir()
         path = Paths.contract_path(path, default_dir)
         self.update_cd_checksums(
             [
                 (f"cdrom_drive_{drive}", path),
                 (f"x_cdrom_drive_{drive}_sha1", sha1 or ""),
-            ]
+            ],
+            publish_config=publish_config,
         )
 
-    def eject_cd(self, drive):
-        self.set_config(
+    def eject_cd(self, drive, publish_config=None):
+        self.update_cd_checksums(
             [
                 (f"cdrom_drive_{drive}", ""),
                 (f"x_cdrom_drive_{drive}_sha1", ""),
-            ]
+            ],
+            publish_config=publish_config,
         )
-        self.update_cd_checksums()
 
-    def insert_cd_images(self, paths):
+    def insert_cd_images(self, paths, publish_config=None):
         default_dir = FSGSDirectories.get_cdroms_dir()
         paths = [
             Paths.contract_path(path, default_dir)
@@ -94,13 +97,24 @@ class AmigaContext(BaseContext):
                     (f"x_cdrom_image_{i}_sha1", ""),
                 ]
             )
-        self.update_cd_checksums(values)
+        self.update_cd_checksums(values, publish_config=publish_config)
 
-    def update_cd_checksums(self, selection=None):
+    def update_cd_checksums(
+        self, selection=None, publish_config=None, mark_changed=True
+    ):
         self._cd_checksum_request += 1
         request = self._cd_checksum_request
         selection = list(selection or [])
-        original = {key: self.config.get(key) for key, _ in selection}
+        selected = dict(selection)
+        affected = {
+            self._cd_media_key(key)
+            for key, _ in selection
+            if self._cd_media_key(key)
+        }
+        for key in affected:
+            self._cd_checksum_requests[key] = (
+                self._cd_checksum_requests.get(key, 0) + 1
+            )
         config = self.config.copy()
         config.update(selection)
         pending: list[tuple[str, str]] = []
@@ -113,11 +127,38 @@ class AmigaContext(BaseContext):
                 path = config.get(key)
                 if path and not config.get(f"x_{key}_sha1"):
                     pending.append((key, path))
-        self.cd_checksums_pending = bool(pending)
+
+        def publish(values, changed=mark_changed):
+            if publish_config is not None:
+                publish_config(values, mark_changed=changed)
+            else:
+                self.config.set(values, mark_changed=changed)
+
+        deferred_keys = {
+            key
+            for key, path in pending
+            if key in selected and path and not selected.get(f"x_{key}_sha1")
+        }
+        deferred_selection = [
+            (key, value)
+            for key, value in selection
+            if self._cd_media_key(key) in deferred_keys
+        ]
+        immediate_selection = [
+            (key, value)
+            for key, value in selection
+            if self._cd_media_key(key) not in deferred_keys
+        ]
+        if immediate_selection:
+            publish(immediate_selection)
         if not pending:
-            if selection:
-                self.set_config(selection)
             return
+        versions = {
+            key: self._cd_checksum_requests.get(key, 0)
+            for key in affected | {key for key, _ in pending}
+        }
+        self._cd_checksum_jobs.add(request)
+        self.cd_checksums_pending = True
 
         def calculate():
             checksums: dict[str, str] = {}
@@ -132,39 +173,44 @@ class AmigaContext(BaseContext):
                         checksums[path] = ""
 
             def apply():
-                # A new insertion/load supersedes this job. Also check paths
-                # so ejecting a CD while hashing cannot restore its checksum.
-                if request != self._cd_checksum_request:
-                    return
-                self.cd_checksums_pending = False
-                if any(
-                    self.config.get(key) != value
-                    for key, value in original.items()
-                ):
-                    return
-                values = dict(selection)
-                values.update(
-                    [
-                        (f"x_{key}_sha1", checksums[path])
-                        for key, path in pending
-                        if checksums[path]
-                        and (
-                            key in original
-                            or (
-                                self.config.get(key) == path
-                                and not self.config.get(f"x_{key}_sha1")
-                            )
+                self._cd_checksum_jobs.discard(request)
+                self.cd_checksums_pending = bool(self._cd_checksum_jobs)
+                values = {}
+                for key, value in deferred_selection:
+                    media_key = self._cd_media_key(key)
+                    if media_key is None or self._cd_checksum_requests.get(
+                        media_key, 0
+                    ) == versions.get(media_key, 0):
+                        values[key] = value
+                for key, path in pending:
+                    if (
+                        self._cd_checksum_requests.get(key, 0)
+                        == versions.get(key, 0)
+                        and selected.get(key, self.config.get(key)) == path
+                        and not selected.get(
+                            f"x_{key}_sha1",
+                            self.config.get(f"x_{key}_sha1"),
                         )
-                    ]
-                )
+                        and checksums[path]
+                    ):
+                        values[f"x_{key}_sha1"] = checksums[path]
                 if values:
-                    # Publish a selection and its hashes together, so a
-                    # hosted game never sends an empty intermediate hash.
-                    self.set_config(values.items())
+                    publish(
+                        values.items(),
+                        mark_changed and bool(deferred_selection),
+                    )
 
             call_after(apply)
 
         Thread(target=calculate, name="cd-checksum", daemon=True).start()
+
+    @staticmethod
+    def _cd_media_key(key):
+        if key.startswith("x_cdrom_") and key.endswith("_sha1"):
+            return key[2:-5]
+        if key.startswith(("cdrom_drive_", "cdrom_image_")):
+            return key
+        return None
 
     @staticmethod
     def _checksum_cd(path):

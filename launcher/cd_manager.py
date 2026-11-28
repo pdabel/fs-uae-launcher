@@ -14,7 +14,7 @@ class CDManager:
 
     @classmethod
     def eject(cls, drive):
-        fsgs.amiga.eject_cd(drive)
+        fsgs.amiga.eject_cd(drive, publish_config=LauncherConfig.set_multiple)
 
     @classmethod
     def clear_cdrom_list(cls):
@@ -22,8 +22,9 @@ class CDManager:
         for i in range(Amiga.MAX_CDROM_IMAGES):
             values.append((f"cdrom_image_{i}", ""))
             values.append((f"x_cdrom_image_{i}_sha1", ""))
-        LauncherConfig.set_multiple(values)
-        fsgs.amiga.update_cd_checksums()
+        fsgs.amiga.update_cd_checksums(
+            values, publish_config=LauncherConfig.set_multiple
+        )
 
     @classmethod
     def multi_select(cls, parent=None):
@@ -35,4 +36,6 @@ class CDManager:
             return
         paths = dialog.get_paths()
         paths.sort()
-        fsgs.amiga.insert_cd_images(paths)
+        fsgs.amiga.insert_cd_images(
+            paths, publish_config=LauncherConfig.set_multiple
+        )
