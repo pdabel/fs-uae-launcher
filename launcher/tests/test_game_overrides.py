@@ -111,6 +111,10 @@ def test_save_without_config_name_shows_error_and_writes_nothing(
         "launcher.ui.savebutton.fsui.show_error", messages.append
     )
 
+    monkeypatch.setattr(
+        "launcher.ui.savebutton.FSGSDirectories.get_configurations_dir",
+        lambda: str(tmp_path),
+    )
     SaveButton.save_config()
 
     assert messages == [
