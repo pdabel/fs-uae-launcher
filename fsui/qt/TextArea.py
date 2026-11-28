@@ -15,8 +15,12 @@ class TextArea(fsui.qt.QTextEdit, WidgetMixin):
             self.setFrameStyle(fsui.qt.QFrame.NoFrame)
         self.setReadOnly(read_only)
         if font_family:
-            print("FIXME: not respecting font_family yet")
-            font = fsui.qt.QFont("Courier")
+            if font_family == "monospace":
+                font = fsui.qt.QFontDatabase.systemFont(
+                    fsui.qt.QFontDatabase.SystemFont.FixedFont
+                )
+            else:
+                font = fsui.qt.QFont(font_family)
             self.setFont(font)
         if text:
             self.append_text(text)
