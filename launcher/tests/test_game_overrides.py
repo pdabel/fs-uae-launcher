@@ -99,6 +99,26 @@ def test_cd_eject_updates_saved_values_through_override_bookkeeping(
     assert context.config.get("x_cdrom_drive_0_sha1") == ""
 
 
+def test_save_without_config_name_shows_error_and_writes_nothing(
+    game_config, tmp_path, monkeypatch
+):
+    from launcher.ui.savebutton import SaveButton
+
+    _, _, settings = game_config
+    settings["config_name"] = ""
+    messages = []
+    monkeypatch.setattr(
+        "launcher.ui.savebutton.fsui.show_error", messages.append
+    )
+
+    SaveButton.save_config()
+
+    assert messages == [
+        "Please enter a name for the configuration before saving."
+    ]
+    assert list(tmp_path.glob("*.fs-uae")) == []
+
+
 def test_actual_save_uses_base_values_with_unrelated_edits(
     game_config, tmp_path, monkeypatch
 ):

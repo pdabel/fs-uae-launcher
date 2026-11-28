@@ -52,7 +52,11 @@ class SaveButton(IconButton):
         name = LauncherSettings.get("config_name").strip()
         if not name:
             print("no config_name")
-            # FIXME: notify user
+            fsui.show_error(
+                gettext(
+                    "Please enter a name for the configuration before saving."
+                )
+            )
             return
 
         file_name = name + ".fs-uae"

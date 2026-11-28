@@ -55,7 +55,7 @@ Each one is a **separate branch** with **one commit**.
 | T5 | `fix/arm64-plugin-arch` | S | Implemented and published |
 | T6 | `fix/options-behavior-disconnect` | XS | Implemented and published |
 | T7 | `refactor/floppy-extensions` | S | Implemented and published |
-| T8 | `fix/save-config-empty-name` | XS | Pending |
+| T8 | `fix/save-config-empty-name` | XS | Implemented and published |
 | T9 | `fix/textarea-monospace-font` | XS | Pending |
 | T10 | `fix/combobox-read-only` | S | Pending |
 | T11 | `chore/remove-unused-vsync-code` | M | Pending |
@@ -326,6 +326,10 @@ list all four.
 ---
 
 ## T8 - Tell the user when saving a config without a name
+
+**Implemented:** saving without a name now displays a localized error and
+returns without writing a configuration file. A regression test verifies
+both the message and the lack of output.
 
 **Why it's worth it:** with an empty config name, clicking Save does
 nothing and gives no feedback.
