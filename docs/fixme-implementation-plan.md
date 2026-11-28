@@ -58,7 +58,7 @@ Each one is a **separate branch** with **one commit**.
 | T8 | `fix/save-config-empty-name` | XS | Implemented and published |
 | T9 | `fix/textarea-monospace-font` | XS | Implemented and published |
 | T10 | `fix/combobox-read-only` | S | Implemented and published |
-| T11 | `chore/remove-unused-vsync-code` | M | Pending |
+| T11 | `chore/remove-unused-vsync-code` | M | Implemented and published |
 
 Tasks are independent and can land in any order. Suggested order is the
 table order: smallest and most valuable first.
@@ -418,6 +418,11 @@ into it, and the typed text is never used.
 ---
 
 ## T11 - Remove the unused vsync and display-mode switching code
+
+**Implemented:** unused refresh-rate selection and display-mode switching
+code, including its hard-coded Amiga refresh-rate override, has been removed.
+The current-mode lookup used by launch logic remains, and the existing display
+tests still cover it.
 
 **Why it's worth it:** seven FIXMEs (in `fsgs/refreshratetool.py` and the
 Amiga driver's hard-coded 50 Hz) sit in code that never runs:

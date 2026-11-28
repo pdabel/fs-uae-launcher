@@ -1,5 +1,11 @@
 # Dead Code Cleanup, Phase 3
 
+## FIXME cleanup stack
+
+- Removed unused VSYNC configuration and display-mode switching code from
+  `RefreshRateTool` and `GameDriver`. The current-mode and monitor lookup used
+  by launcher launch logic remains intact.
+
 What's left to remove after phase 1 (#67), phase 2 (#78) and the amitools and legacy module removal (#116), how to remove it, and the questions to settle first.
 
 | | |

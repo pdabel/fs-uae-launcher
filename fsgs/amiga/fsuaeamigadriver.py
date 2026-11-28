@@ -125,11 +125,6 @@ class FSUAEAmigaDriver(GameDriver):
         self.launch_handler.update_changes()
         self.launch_handler.cleanup()
 
-    def get_game_refresh_rate(self):
-        # FIXME: Now assuming that all games are PAL / 50 Hz
-        # - make configurable?
-        return 50.0
-
     def get_supported_filters(self):
         supported = []
         return supported
