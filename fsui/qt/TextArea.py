@@ -1,5 +1,9 @@
+import logging
+
 import fsui.qt
 from .widget_mixin import WidgetMixin
+
+logger = logging.getLogger(__name__)
 
 
 class TextArea(fsui.qt.QTextEdit, WidgetMixin):
@@ -22,6 +26,22 @@ class TextArea(fsui.qt.QTextEdit, WidgetMixin):
                     fsui.qt.QFontDatabase.SystemFont.FixedFont
                 )
                 font = fsui.qt.QFont(fixed.family())
+                if not fsui.qt.QFontInfo(font).fixedPitch():
+                    # The offscreen macOS theme can return "monospace", which
+                    # CoreText may resolve to a proportional font.
+                    families = fsui.qt.QFontDatabase.families(
+                        fsui.qt.QFontDatabase.WritingSystem.Latin
+                    )
+                    for family in families:
+                        if fsui.qt.QFontDatabase.isFixedPitch(family):
+                            candidate = fsui.qt.QFont(family)
+                            if fsui.qt.QFontInfo(candidate).fixedPitch():
+                                font = candidate
+                                break
+                    else:
+                        logger.warning(
+                            "No fixed-pitch font found for text area"
+                        )
             else:
                 font = fsui.qt.QFont(font_family)
             self.setFont(font)

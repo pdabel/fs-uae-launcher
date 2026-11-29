@@ -1924,6 +1924,11 @@ class TestLaunchAndNetplay(WidgetTestCase):
         app.processEvents()
         text = fsui.TextArea(self.dialog, font_family="monospace")
         self.assertTrue(QFontInfo(text.font()).fixedPitch())
+        metrics = QFontMetrics(text.font())
+        self.assertEqual(
+            metrics.horizontalAdvance("iiii"),
+            metrics.horizontalAdvance("WWWW"),
+        )
         # The launcher font size still applies to monospace text areas.
         self.assertEqual(text.font().pointSize(), size)
         plain = QTextEdit(text.parentWidget())
@@ -1931,6 +1936,40 @@ class TestLaunchAndNetplay(WidgetTestCase):
         app.setFont(resized)
         app.processEvents()
         self.assertEqual(text.font().pointSize(), plain.font().pointSize())
+        self.run_dialog()
+
+    def test_text_area_falls_back_when_system_fixed_font_is_proportional(self):
+        from fsui.qt import (
+            QApplication,
+            QFontDatabase,
+            QFontInfo,
+            QFontMetrics,
+            QTextEdit,
+        )
+
+        self.setup_dialog()
+        app = QApplication.instance()
+        proportional = app.font()
+        self.addCleanup(app.setFont, proportional)
+        self.assertFalse(QFontInfo(proportional).fixedPitch())
+        database = Mock(wraps=QFontDatabase)
+        database.systemFont.return_value = proportional
+        with patch("fsui.qt.QFontDatabase", database):
+            text = fsui.TextArea(self.dialog, font_family="monospace")
+        self.assertTrue(QFontInfo(text.font()).fixedPitch())
+        metrics = QFontMetrics(text.font())
+        self.assertEqual(
+            metrics.horizontalAdvance("iiii"),
+            metrics.horizontalAdvance("WWWW"),
+        )
+        self.assertEqual(text.font().pointSize(), proportional.pointSize())
+        plain = QTextEdit(text.parentWidget())
+        resized = QFont(proportional)
+        resized.setPointSize(proportional.pointSize() + 2)
+        app.setFont(resized)
+        app.processEvents()
+        self.assertEqual(text.font().pointSize(), plain.font().pointSize())
+        self.assertTrue(QFontInfo(text.font()).fixedPitch())
         self.run_dialog()
 
     def test_combo_box_honours_read_only(self):
