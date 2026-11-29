@@ -37,3 +37,4 @@ __pycache__/
 Portable.ini
 # Personal VS Code preferences; launch.json is shared.
 /.vscode/settings.json
+fsnp-server/compose-6667.yaml
