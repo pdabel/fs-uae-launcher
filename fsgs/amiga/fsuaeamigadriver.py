@@ -18,7 +18,6 @@ CD32_CONTROLLER = {
     "type": "cd32 gamepad",
     "description": "CD32 Gamepad",
 }
-# FIXME: NO_DEVICE
 AMIGA_PORTS = [
     {
         "description": "Joystick Port",
@@ -34,7 +33,6 @@ AMIGA_PORTS = [
         "type_default": "mouse",
         "device_option": "joystick_port_0",
     },
-    # FIXME: ADDITIONAL PORTS...
 ]
 
 
@@ -126,11 +124,6 @@ class FSUAEAmigaDriver(GameDriver):
 
         self.launch_handler.update_changes()
         self.launch_handler.cleanup()
-
-    def get_game_refresh_rate(self):
-        # FIXME: Now assuming that all games are PAL / 50 Hz
-        # - make configurable?
-        return 50.0
 
     def get_supported_filters(self):
         supported = []

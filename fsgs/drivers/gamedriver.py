@@ -28,8 +28,6 @@ class GameDriverLogger:
         print("[INFO]", message)
 
     def warning(self, message):
-        # FIXME: Store warning and show in some kind of launch log
-        # (i.e. "warnings and error generated during game execution")
         print("[WARNING]", message)
 
     def error(self, message):
@@ -130,13 +128,11 @@ class GameDriver:
 
     def init_port(self, index, port_info):
         port = Port(port_info["description"])
-        # FIXME: MOVE TO Port CONSTRUCTOR
         port.number = index + 1
         port.types = port_info["types"]
         port.type_option = port_info.get("type_option", "")
         port.device_option = port_info.get("device_option", "")
         # Set correct (port type index) based on type option
-        # FIXME: MOVE CODE TO port CLASS
         if port.type_option:
             type_value = self.options[port.type_option]
             if type_value:
@@ -270,16 +266,6 @@ class GameDriver:
 
     def bezel(self):
         return self.options[Option.BEZEL] == "1"
-
-    # FIXME: REMOVE
-    def use_smoothing(self):
-        return True
-
-    # FIXME: REMOVE
-    def use_stretching(self):
-        if self.options[Option.KEEP_ASPECT] == "1":
-            return
-        return True
 
     def use_auto_load(self):
         if self.options[Option.AUTO_LOAD] == "0":
@@ -440,8 +426,6 @@ class GameDriver:
             return self.__game_temp_file.path
 
         file_uri = self.options[config_key]
-        # FIXME: create new API fsgc.file.path(file_uri), returns path
-        # (and creates temp file if necessary)
         input_stream = self.fsgc.file.open(file_uri)
 
         self.__game_temp_file = TemporaryNamedItem(
@@ -591,11 +575,10 @@ class GameDriver:
         x = screen_x + max(0, (screen_w - width) // 2)
         y = screen_y + max(0, (screen_h - height) // 2)
 
-        # FIXME: REMOVE
+        # Window position variables, kept for emulator compatibility.
         env["FSGS_WINDOW_X"] = str(x)
         env["FSGS_WINDOW_Y"] = str(y)
 
-        # FIXME: REMOVE
         env["SDL_VIDEO_WINDOW_POS"] = str(f"{x},{y}")
         env["FSGS_WINDOW_POS"] = str(f"{x},{y}")
 
@@ -751,57 +734,6 @@ class GameDriver:
                     return path
         return None
 
-    def get_game_refresh_rate(self):
-        """Override in inherited classes to specify custom refresh rate."""
-        if self.options[Option.REFRESH_RATE]:
-            print("get_game_refresh_rate, refresh_rate was set")
-            return float(self.options[Option.REFRESH_RATE])
-        if self.options[Option.VIDEO_STANDARD] == "NTSC":
-            return 59.94
-        if self.options[Option.VIDEO_STANDARD] == "PAL":
-            return 50
-        variant_name = self.variant_name()
-        print("get_game_refresh_rate, variant name =", variant_name)
-        if "USA" in variant_name:
-            return 59.94
-        if "World" in variant_name:
-            return 59.94
-        if "Japan" in variant_name:
-            return 59.94
-        if "Europe" in variant_name:
-            return 50
-        print("get_game_refresh_rate: unknown")
-        return 0
-
-    def configure_vsync(self):
-        print("\n" + "-" * 79 + "\n" + "CONFIGURE VSYNC")
-        allow_vsync = self.use_vsync()
-        if allow_vsync:
-            game_refresh = self.get_game_refresh_rate() or 0.0
-
-            screen_refresh = self.screen_refresh_rate()
-            if self.options[Option.ASSUME_REFRESH_RATE]:
-                try:
-                    screen_refresh = float(
-                        self.options[Option.ASSUME_REFRESH_RATE]
-                    )
-                except ValueError:
-                    print("Could not parse 'assume_refresh_rate' value")
-                else:
-                    print("Assuming screen refresh rate:", screen_refresh)
-
-            print("Game refresh rate:", game_refresh)
-            print("Screen refresh rate:", screen_refresh)
-            if int(round(screen_refresh)) == int(round(game_refresh)):
-                print("setting vsync to true")
-                self.set_vsync(True)
-                return True
-        else:
-            print("vsync is not enabled")
-        print("setting vsync to false")
-        self.set_vsync(False)
-        return False
-
     def set_vsync(self, vsync):
         print("GameRunner - set vsync to", vsync)
         self.__vsync = vsync
@@ -811,7 +743,6 @@ class GameDriver:
 
     def cheats_file(self, name):
         dev_path = os.path.join("..", "cheats", name)
-        # FIXME: if development_mode ?
         if os.path.exists(dev_path):
             print("Found cheats file:", dev_path)
             return dev_path
@@ -876,7 +807,6 @@ class Port(object):
         # Name of config option for device
         self.device_option = ""
 
-        # FIXME: remove
         self.device_id = None
         self.device_config = None
 

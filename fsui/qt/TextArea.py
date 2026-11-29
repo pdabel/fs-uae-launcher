@@ -1,5 +1,9 @@
+import logging
+
 import fsui.qt
 from .widget_mixin import WidgetMixin
+
+logger = logging.getLogger(__name__)
 
 
 class TextArea(fsui.qt.QTextEdit, WidgetMixin):
@@ -15,8 +19,31 @@ class TextArea(fsui.qt.QTextEdit, WidgetMixin):
             self.setFrameStyle(fsui.qt.QFrame.Shape.NoFrame)
         self.setReadOnly(read_only)
         if font_family:
-            print("FIXME: not respecting font_family yet")
-            font = fsui.qt.QFont("Courier")
+            if font_family == "monospace":
+                # Take only the family, so the point size is still inherited
+                # from the application font (launcher_font_size).
+                fixed = fsui.qt.QFontDatabase.systemFont(
+                    fsui.qt.QFontDatabase.SystemFont.FixedFont
+                )
+                font = fsui.qt.QFont(fixed.family())
+                if not fsui.qt.QFontInfo(font).fixedPitch():
+                    # The offscreen macOS theme can return "monospace", which
+                    # CoreText may resolve to a proportional font.
+                    families = fsui.qt.QFontDatabase.families(
+                        fsui.qt.QFontDatabase.WritingSystem.Latin
+                    )
+                    for family in families:
+                        if fsui.qt.QFontDatabase.isFixedPitch(family):
+                            candidate = fsui.qt.QFont(family)
+                            if fsui.qt.QFontInfo(candidate).fixedPitch():
+                                font = candidate
+                                break
+                    else:
+                        logger.warning(
+                            "No fixed-pitch font found for text area"
+                        )
+            else:
+                font = fsui.qt.QFont(font_family)
             self.setFont(font)
         if text:
             self.append_text(text)

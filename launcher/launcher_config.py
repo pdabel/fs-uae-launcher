@@ -2,8 +2,11 @@ import hashlib
 import logging
 import os
 import sqlite3
+import threading
 import traceback
 from configparser import ConfigParser, NoSectionError
+
+from fsbc.application import call_after
 
 import fsboot
 
@@ -65,7 +68,7 @@ def build_cfg():
         ("__netplay_host", ""),
         ("__netplay_ready", ""),
         ("__netplay_state_dir_name", "", "checksum", "sync"),
-        ("__version", "FIXME"),
+        ("__version", ""),
         ("__error", ""),
         ("x_game_uuid", ""),
         ("x_game_xml_path", ""),
@@ -287,14 +290,14 @@ class LauncherConfig(object):
         Signal("fsgs:config").disconnect(getattr(listener, "on_config"))
 
     @classmethod
-    def set(cls, key, value):
-        cls.set_multiple([(key, value)])
+    def set(cls, key, value, mark_changed=True):
+        cls.set_multiple([(key, value)], mark_changed=mark_changed)
 
     @classmethod
-    def set_multiple(cls, items):
+    def set_multiple(cls, items, mark_changed=True):
         items = list(items)
         if not cls.game_overrides_available():
-            fsgs.config.set(items)
+            fsgs.config.set(items, mark_changed=mark_changed)
             return
 
         updates = []
@@ -309,8 +312,8 @@ class LauncherConfig(object):
                 cls._game_base_values[key] = value
             if key not in cls._game_override_values:
                 updates.append((key, value))
-        fsgs.config.set(updates)
-        if overridden_base_changed:
+        fsgs.config.set(updates, mark_changed=mark_changed)
+        if overridden_base_changed and mark_changed:
             fsgs.config.set([("__ready", "0"), ("__changed", "1")])
         if base_changed:
             cls.notify_game_override_context()
@@ -364,8 +367,11 @@ class LauncherConfig(object):
             if kickstart_file == "internal":
                 config_dict["x_kickstart_file_sha1"] = Amiga.INTERNAL_ROM_SHA1
             else:
-                # FIXME: set checksum
-                pass
+                sha1 = cls.checksum_explicit_rom(
+                    kickstart_file,
+                    FSGSDirectories.get_kickstarts_dir(),
+                )
+                config_dict["x_kickstart_file_sha1"] = sha1
         else:
             checksums = Amiga.get_model_config(model)["kickstarts"]
             for checksum in checksums:
@@ -383,7 +389,11 @@ class LauncherConfig(object):
             config_dict["x_kickstart_ext_file"] = config_dict[
                 "kickstart_ext_file"
             ]
-            # FIXME: set checksum
+            sha1 = cls.checksum_explicit_rom(
+                config_dict["kickstart_ext_file"],
+                FSGSDirectories.get_kickstarts_dir(),
+            )
+            config_dict["x_kickstart_ext_file_sha1"] = sha1
         else:
             checksums = Amiga.get_model_config(model)["ext_roms"]
             if len(checksums) == 0:
@@ -399,11 +409,63 @@ class LauncherConfig(object):
                 else:
                     config_dict["x_kickstart_ext_file"] = ""
                     config_dict["x_kickstart_ext_file_sha1"] = ""
-                    # FIXME: set sha1 and name x_options also
+
+    @classmethod
+    def checksum_explicit_rom(cls, path, base_dir):
+        if path.startswith("http://") or path.startswith("https://"):
+            return path
+        from fsgs.archive import Archive
+
+        resolved_path = Paths.expand_path(path)
+        try:
+            if not Archive(resolved_path).exists(resolved_path):
+                resolved_path = os.path.join(base_dir, path)
+            if os.path.isdir(resolved_path):
+                return ""
+            if not Archive(resolved_path).exists(resolved_path):
+                return ""
+            return ChecksumTool(None).checksum_rom(resolved_path)
+        except Exception as e:
+            print(
+                "WARNING: could not checksum kickstart ROM:",
+                repr(path),
+                repr(e),
+            )
+            return ""
 
     @classmethod
     def update_kickstart(cls):
-        cls.set_kickstart_from_model()
+        config_dict = fsgs.config.values.copy()
+        selection = {
+            key: config_dict.get(key, "")
+            for key in ("amiga_model", "kickstart_file", "kickstart_ext_file")
+        }
+
+        def update():
+            cls.update_kickstart_in_config_dict(config_dict)
+            metadata = [
+                (key, config_dict[key])
+                for key in (
+                    "x_kickstart_file",
+                    "x_kickstart_file_sha1",
+                    "x_kickstart_ext_file",
+                    "x_kickstart_ext_file_sha1",
+                )
+            ]
+
+            def apply():
+                if any(
+                    cls.get(key, "") != value
+                    for key, value in selection.items()
+                ):
+                    return
+                cls.set_multiple(metadata)
+
+            call_after(apply)
+
+        threading.Thread(
+            target=update, name="KickstartChecksumThread", daemon=True
+        ).start()
 
     @classmethod
     def set_kickstart_from_model(cls):
@@ -461,6 +523,21 @@ class LauncherConfig(object):
 
         cls.update_kickstart_in_config_dict(update_config)
         cls.fix_loaded_config(update_config)
+
+        cd_selection = []
+        for kind, count in (
+            ("drive", Amiga.MAX_CDROM_DRIVES),
+            ("image", Amiga.MAX_CDROM_IMAGES),
+        ):
+            for i in range(count):
+                key = f"cdrom_{kind}_{i}"
+                sha1_key = f"x_{key}_sha1"
+                cd_selection.extend(
+                    [
+                        (key, update_config.pop(key)),
+                        (sha1_key, update_config.pop(sha1_key)),
+                    ]
+                )
         cls.set_multiple(update_config.items())
         if "__changed" in update_config:
             # We specifically loaded __changed, probably in fix_loaded_config.
@@ -468,6 +545,11 @@ class LauncherConfig(object):
         else:
             # Mark config as unchanged (i.e. does not need to be saved).
             cls.set("__changed", "0")
+        fsgs.amiga.update_cd_checksums(
+            cd_selection,
+            publish_config=cls.set_multiple,
+            mark_changed=False,
+        )
 
     @classmethod
     def fix_joystick_ports(cls, config):
@@ -549,7 +631,6 @@ class LauncherConfig(object):
         try:
             return cls._load_file(path, "")
         except Exception:
-            # FIXME: errors should be logged / displayed
             cls.load_default_config()
             traceback.print_exc()
         return False
@@ -560,7 +641,6 @@ class LauncherConfig(object):
         try:
             cls._load_file("", data)
         except Exception:
-            # FIXME: errors should be logged / displayed
             cls.load_default_config()
             traceback.print_exc()
 
@@ -811,10 +891,11 @@ class LauncherConfig(object):
     def fix_loaded_config(cls, config):
         print("[CONFIG] Fix loaded config")
 
-        # FIXME: parent
         checksum_tool = ChecksumTool(None)
 
-        def fix_file_checksum(sha1_key, key, base_dir, is_rom=False):
+        def fix_file_checksum(
+            sha1_key, key, base_dir, is_rom=False, deferred=False
+        ):
             path = config.get(key, "")
             # hack to synchronize URLs
             if path.startswith("http://") or path.startswith("https://"):
@@ -827,6 +908,10 @@ class LauncherConfig(object):
                 return
             if sha1:
                 # assuming sha1 is correct
+                return
+            if deferred:
+                # CD images can be large; resolve them after loading, on the
+                # same worker used when inserting media.
                 return
             if not os.path.exists(path):
                 print(repr(path), "does not exist")
@@ -868,12 +953,14 @@ class LauncherConfig(object):
                 f"x_cdrom_drive_{i}_sha1",
                 f"cdrom_drive_{i}",
                 FSGSDirectories.get_cdroms_dir(),
+                deferred=True,
             )
         for i in range(Amiga.MAX_CDROM_IMAGES):
             fix_file_checksum(
                 f"x_cdrom_image_{i}_sha1",
                 f"cdrom_image_{i}",
                 FSGSDirectories.get_cdroms_dir(),
+                deferred=True,
             )
         for i in range(Amiga.MAX_HARD_DRIVES):
             fix_file_checksum(
@@ -882,7 +969,6 @@ class LauncherConfig(object):
                 FSGSDirectories.get_hard_drives_dir(),
             )
 
-        # FIXME: need to handle checksums for Cloanto here
         fix_file_checksum(
             "x_kickstart_file_sha1",
             "x_kickstart_file",
@@ -903,5 +989,4 @@ class LauncherConfig(object):
                 if not config.get(Option.GRAPHICS_CARD, ""):
                     config[Option.GRAPHICS_CARD] = "uaegfx"
             del config[Option.UAEGFX_CARD]
-            # FIXME: Set changed!
             config["__changed"] = "1"

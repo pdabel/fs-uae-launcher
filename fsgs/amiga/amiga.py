@@ -1,3 +1,4 @@
+import os
 from typing import Any, Dict, List
 
 from fsgs.amiga.roms import (
@@ -17,8 +18,18 @@ from fsgs.amiga.roms import (
 
 
 class Amiga(object):
-    # FIXME: setting fake checksum, for now
+    # Placeholder SHA-1 for the emulator's built-in (AROS) ROM.
     INTERNAL_ROM_SHA1 = "0000000000000000000000000000000000000000"
+
+    FLOPPY_EXTENSIONS = (".adf", ".ipf", ".dms", ".adz")
+
+    @classmethod
+    def get_floppy_files(cls, files):
+        return sorted(
+            file
+            for file in files
+            if os.path.splitext(file)[1].lower() in cls.FLOPPY_EXTENSIONS
+        )
 
     MAX_FLOPPY_DRIVES = 4
     MAX_FLOPPY_IMAGES = 20

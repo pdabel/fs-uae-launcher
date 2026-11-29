@@ -17,6 +17,7 @@ fs-uae-launcher_*
 /.idea/workspace.xml
 /Launcher-*
 /Launcher_*
+/fsnp-server/compose-6667.yaml
 Lib
 /Makefile
 *.mo
@@ -33,3 +34,6 @@ venv
 /venv-3.14.4/
 /venv-3.15/
 __pycache__/
+Portable.ini
+# Personal VS Code preferences; launch.json is shared.
+/.vscode/settings.json

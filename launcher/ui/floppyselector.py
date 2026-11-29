@@ -161,7 +161,9 @@ class FloppySelector(fsui.Panel):
         path = dialog.get_path()
 
         if self.mode == self.CD_MODE:
-            fsgs.amiga.insert_cd(self.drive, path)
+            fsgs.amiga.insert_cd(
+                self.drive, path, publish_config=LauncherConfig.set_multiple
+            )
         elif self.mode == self.FLOPPY_MODE:
             fsgs.amiga.insert_floppy(self.drive, path)
         else:

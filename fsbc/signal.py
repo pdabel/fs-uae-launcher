@@ -27,14 +27,13 @@ class Listener(object):
     def __init__(self, signal, listener):
         self.description = f"<Listener {listener}>"
 
+        # Legacy listeners implement on_config, on_setting or
+        # on_<signal>_signal instead of being callables.
         if signal == "config":
-            # FIXME: temporary hack for legacy code
             listener = listener.on_config
         elif signal == "setting":
-            # FIXME: temporary hack for legacy code
             listener = listener.on_setting
         try:
-            # FIXME: temporary hack for legacy code
             listener = getattr(listener, "on_" + signal + "_signal")
         except AttributeError:
             pass
@@ -67,9 +66,6 @@ class Listener(object):
 
 
 class Signal:
-
-    # FIXME: should have type Dict[str, Callable]
-    # or # type_xxx: Dict[str, Function]
     signal_listeners: Dict[str, Any] = {}
     notifications: List[Tuple[str, Any]] = []
     lock = threading.Lock()
@@ -135,7 +131,6 @@ class Signal:
             if len(remove_listeners) > 0:
                 with Signal.lock:
                     for listener in remove_listeners:
-                        print("FIXME: remove dead listener", listener)
                         Signal.signal_listeners[signal].remove(listener)
                     if len(Signal.signal_listeners[signal]) == 0:
                         del Signal.signal_listeners[signal]

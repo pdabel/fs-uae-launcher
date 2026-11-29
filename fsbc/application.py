@@ -110,7 +110,6 @@ class Application(object):
         return fsboot.executable_dir()
 
     def cache_dir(self):
-        # FIXME:
         return os.path.join(Paths.get_base_dir(), "Cache")
 
     @memoize
@@ -132,7 +131,6 @@ class Application(object):
                 os.path.join(self.executable_dir(), "..", "Resources", "share")
             )
         else:
-            # FIXME: $XDG_DATA_DIRS, $XDG_DATA_HOME
             base_dirs.append(
                 os.path.normpath(
                     os.path.join(self.executable_dir(), "..", "share")

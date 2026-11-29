@@ -115,7 +115,7 @@ class GameDatabaseSynchronizer(object):
 
         version_node = ElementTree.Element("version")
         header_node.append(version_node)
-        version_node.text = "2000-01-01"  # FIXME
+        version_node.text = "2000-01-01"
         version_node.tail = "\n\t\t"
 
         author_node = ElementTree.Element("author")
@@ -300,7 +300,6 @@ class GameDatabaseSynchronizer(object):
             except Exception as e:
                 print(e)
                 sleep_time = 2.0 + i * 0.3
-                # FIXME: change second {0} to {1}
                 self.set_status(
                     gettext(
                         "Download failed (attempt {0}) - "
@@ -325,7 +324,6 @@ class GameDatabaseSynchronizer(object):
             except Exception as e:
                 print(e)
                 sleep_time = 2.0 + i * 0.3
-                # FIXME: change second {0} to {1}
                 self.set_status(
                     gettext(
                         "Download failed (attempt {0}) - "

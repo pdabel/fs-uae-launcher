@@ -102,7 +102,20 @@ in docs/compiling.md. Packaging policy checks run with:
 See [the Python and dependency modernization TODO](docs/python-dependency-modernization.md)
 for the reviewed packaging, supported-Python, dependency, and code-quality
 work items. For a map of the packages, startup sequence, theme engine and
-data stores, see [docs/architecture.md](docs/architecture.md).
+data stores, see [docs/architecture.md](docs/architecture.md). Remaining
+code-marker work is planned task by task in
+[docs/fixme-implementation-plan.md](docs/fixme-implementation-plan.md).
+Variant ratings are sent and saved in order on a background worker; a failure
+is reported without presenting the unconfirmed rating as saved.
+
+OpenRetro download failure messages show the retry attempt and the actual
+delay before the next retry.
+
+Explicit `uae_sana2` values are preserved independently of `uae_rtc`; when
+unset, `uae_sana2` defaults to `false`.
+
+Plugin discovery supports `x86`, `x86-64`, and `ARM64` architecture folders,
+including Apple Silicon and 64-bit ARM Linux.
 
 ## Game Monitor Selection
 
@@ -353,6 +366,8 @@ assuming the desktop's font size. "Use Default Size" clears a stored override,
 even when it already equals the default. Font-only changes preserve an active
 command-line theme; existing controls, label columns, navigation rows and
 scroll-area minimum sizes are remeasured without a manual window resize.
+Monospace text areas follow the launcher font size and use an installed
+fixed-pitch font if the system's preferred font resolves to a proportional one.
 Restart Launcher remains available for a full restart. After confirmation,
 preferences are saved and the launcher
 reopens with the selected theme and font. The current base directory is
@@ -413,6 +428,31 @@ Net Play (25101 by default), telling players the address set there. The
 lobby is kept between games until Stop lobby, which won't stop a game being
 played, or until the launcher closes. The server's bind result determines
 whether the port is available; a busy port produces an explicit message.
+
+## CD Image Checksums
+
+Selecting a CD image, selecting several CDs, or loading a saved CD
+configuration resolves missing SHA-1 checksums in a background worker,
+including images larger than 64 MB. The launcher reuses a scanned checksum
+when the file's size and modification time still match; otherwise it reads
+the image without blocking the interface. These checksums let netplay resolve
+the same media on each computer, including locally selected, unscanned images.
+New selections are applied together with their checksums once the worker
+finishes, so an already-hosted game never receives an intermediate empty hash.
+Hosting, starting a game or saving the configuration while checksum
+calculation is pending asks you to wait and retry, because the new CD is not
+in the configuration yet.
+Ejecting or replacing a CD discards any pending result for the old selection.
+An unreadable or missing image leaves the checksum empty and logs the error.
+
+## Archive and ROM Reads
+
+Folders whose names end in an archive extension (for example `games.zip`)
+remain ordinary folders; real archives inside them can still be opened.
+When selecting floppy images from a zip archive, the launcher recognizes
+`.adf`, `.ipf`, `.dms`, and `.adz` files, regardless of filename case.
+Word-swapped ROM reads support any requested chunk size and short source
+reads without losing bytes. A final unmatched byte is preserved unchanged.
 
 ## UI Regression Tests
 
@@ -483,6 +523,9 @@ following command in the source root directory:
 For an existing virtual environment, explicitly use its Python interpreter:
 
     $ venv/bin/python fs-uae-launcher
+
+The launcher checks for updates on a worker thread with a 10-second
+connect/read timeout. Request failures are reported in the launcher log.
 
 # About FS-UAE Launcher
 

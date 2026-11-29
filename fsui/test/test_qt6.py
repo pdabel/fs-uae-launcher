@@ -1910,6 +1910,82 @@ class TestLaunchAndNetplay(WidgetTestCase):
             self.assertEqual(text.textColor(), QColor(color))
         self.run_dialog()
 
+    def test_text_area_uses_system_monospace_font(self):
+        from fsui.qt import QApplication, QFont, QFontInfo, QTextEdit
+
+        self.setup_dialog()
+        app = QApplication.instance()
+        app_font = app.font()
+        self.addCleanup(app.setFont, app_font)
+        size = app_font.pointSize() + 5
+        resized = QFont(app_font)
+        resized.setPointSize(size)
+        app.setFont(resized)
+        app.processEvents()
+        text = fsui.TextArea(self.dialog, font_family="monospace")
+        self.assertTrue(QFontInfo(text.font()).fixedPitch())
+        metrics = QFontMetrics(text.font())
+        self.assertEqual(
+            metrics.horizontalAdvance("iiii"),
+            metrics.horizontalAdvance("WWWW"),
+        )
+        # The launcher font size still applies to monospace text areas.
+        self.assertEqual(text.font().pointSize(), size)
+        plain = QTextEdit(text.parentWidget())
+        resized.setPointSize(size + 2)
+        app.setFont(resized)
+        app.processEvents()
+        self.assertEqual(text.font().pointSize(), plain.font().pointSize())
+        self.run_dialog()
+
+    def test_text_area_falls_back_when_system_fixed_font_is_proportional(self):
+        from fsui.qt import (
+            QApplication,
+            QFontDatabase,
+            QFontInfo,
+            QFontMetrics,
+            QTextEdit,
+        )
+
+        self.setup_dialog()
+        app = QApplication.instance()
+        proportional = app.font()
+        self.addCleanup(app.setFont, proportional)
+        self.assertFalse(QFontInfo(proportional).fixedPitch())
+        database = Mock(wraps=QFontDatabase)
+        database.systemFont.return_value = proportional
+        with patch("fsui.qt.QFontDatabase", database):
+            text = fsui.TextArea(self.dialog, font_family="monospace")
+        self.assertTrue(QFontInfo(text.font()).fixedPitch())
+        metrics = QFontMetrics(text.font())
+        self.assertEqual(
+            metrics.horizontalAdvance("iiii"),
+            metrics.horizontalAdvance("WWWW"),
+        )
+        self.assertEqual(text.font().pointSize(), proportional.pointSize())
+        plain = QTextEdit(text.parentWidget())
+        resized = QFont(proportional)
+        resized.setPointSize(proportional.pointSize() + 2)
+        app.setFont(resized)
+        app.processEvents()
+        self.assertEqual(text.font().pointSize(), plain.font().pointSize())
+        self.assertTrue(QFontInfo(text.font()).fixedPitch())
+        self.run_dialog()
+
+    def test_combo_box_honours_read_only(self):
+        self.setup_dialog()
+        read_only = fsui.ComboBox(self.dialog, ["One", "Two"], read_only=True)
+        editable = fsui.ComboBox(self.dialog, ["One", "Two"])
+
+        self.assertFalse(read_only.isEditable())
+        self.assertEqual(read_only.get_text(), "One")
+        read_only.set_text("Two")
+        self.assertEqual(read_only.get_text(), "Two")
+        read_only.set_text("Missing")
+        self.assertEqual(read_only.get_text(), "Two")
+        self.assertTrue(editable.isEditable())
+        self.run_dialog()
+
     def test_start_button_dispatch(self):
         from launcher.ui.launch import StartButton
 
@@ -2549,6 +2625,39 @@ class TestLaunchAndNetplay(WidgetTestCase):
 
 
 class TestDashboard(WidgetTestCase):
+    def test_options_behavior_disconnects_listener_on_destroy(self):
+        from fsui.qt import QWidget
+        from launcher.ui.behaviors import OptionsBehavior
+
+        class FakeOptions:
+            def __init__(self):
+                self.listeners = []
+
+            def add_listener(self, listener):
+                self.listeners.append(listener)
+
+            def remove_listener(self, listener):
+                self.listeners.remove(listener)
+
+            def get(self, name):
+                return "enabled"
+
+        class OptionsWidget(QWidget):
+            def on_x_option(self, value):
+                self.option_value = value
+
+        options = FakeOptions()
+        widget = OptionsWidget()
+        try:
+            behavior = OptionsBehavior(widget, options, ["x"])
+            self.assertEqual(options.listeners, [behavior])
+            self.assertEqual(widget.option_value, "enabled")
+        finally:
+            widget.deleteLater()
+            self.application.sendPostedEvents(None, QEvent.DeferredDelete)
+
+        self.assertEqual(options.listeners, [])
+
     def test_aligned_settings_preserve_values_and_defaults(self):
         from launcher.option import Option
         from launcher.settings.settings_page import SettingsPage
@@ -2853,6 +2962,30 @@ class TestDashboard(WidgetTestCase):
         panel.text_field.get_text.return_value = "abc"
         ConfigurationsPanel.on_setting(panel, "config_search", "abc")
         panel.text_field.set_text.assert_not_called()
+
+    def test_variant_rating_choice_waits_for_confirmation(self):
+        from launcher.ui.ConfigurationsPanel import RatingChoice
+
+        self.setup_dialog()
+        with patch("launcher.ui.ConfigurationsPanel.ConfigBehavior"), patch(
+            "launcher.ui.ConfigurationsPanel.SettingsBehavior"
+        ), patch(
+            "launcher.ui.ConfigurationsPanel.LauncherConfig.get",
+            return_value="variant",
+        ), patch(
+            "launcher.ui.ConfigurationsPanel.LauncherSettings.get",
+            return_value="1",
+        ), patch.object(
+            RatingChoice, "set_rating_for_variant"
+        ) as submit:
+            choice = RatingChoice(self.dialog)
+            choice.on___variant_rating_setting("1")
+            choice.set_index(1)
+            self.assertEqual(choice.get_index(), 3)
+            submit.assert_called_once_with("variant", 5)
+            choice.on___variant_rating_setting("5")
+            self.assertEqual(choice.get_index(), 1)
+        self.run_dialog()
 
     def test_display_settings_controls_and_fullscreen(self):
         from launcher.launcher_settings import LauncherSettings

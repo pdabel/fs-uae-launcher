@@ -4,6 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
+from fsgs.amiga.amigacontext import AmigaContext
 from fsgs.Config import Config
 from launcher.game_overrides import GameOverrideStore
 from launcher.launcherapp import LauncherApp
@@ -66,6 +67,60 @@ def test_override_edits_preserve_existing_dirty_state(game_config):
     LauncherConfig.set_game_override("monitor", "other-monitor")
     LauncherConfig.clear_game_override("monitor")
     assert context.config.get("__changed") == "1"
+
+
+def test_cd_eject_updates_saved_values_through_override_bookkeeping(
+    game_config,
+):
+    context, _, _ = game_config
+    context.config.set(
+        [
+            ("cdrom_drive_0", "base.iso"),
+            ("x_cdrom_drive_0_sha1", "a" * 40),
+        ],
+        mark_changed=False,
+    )
+    context.amiga = AmigaContext(context)
+    LauncherConfig.apply_game_overrides()
+    LauncherConfig.set_game_override("cdrom_drive_0", "override.iso")
+    LauncherConfig.set_game_override("x_cdrom_drive_0_sha1", "b" * 40)
+    context.config.values["__changed"] = "0"
+
+    context.amiga.eject_cd(0, publish_config=LauncherConfig.set_multiple)
+
+    assert LauncherConfig.copy_for_save()["cdrom_drive_0"] == ""
+    assert LauncherConfig.copy_for_save()["x_cdrom_drive_0_sha1"] == ""
+    assert context.config.get("cdrom_drive_0") == "override.iso"
+    assert context.config.get("x_cdrom_drive_0_sha1") == "b" * 40
+    assert context.config.get("__changed") == "1"
+    LauncherConfig.clear_game_override("cdrom_drive_0")
+    LauncherConfig.clear_game_override("x_cdrom_drive_0_sha1")
+    assert context.config.get("cdrom_drive_0") == ""
+    assert context.config.get("x_cdrom_drive_0_sha1") == ""
+
+
+def test_save_without_config_name_shows_error_and_writes_nothing(
+    game_config, tmp_path, monkeypatch
+):
+    from launcher.ui.savebutton import SaveButton
+
+    _, _, settings = game_config
+    settings["config_name"] = ""
+    messages = []
+    monkeypatch.setattr(
+        "launcher.ui.savebutton.fsui.show_error", messages.append
+    )
+
+    monkeypatch.setattr(
+        "launcher.ui.savebutton.FSGSDirectories.get_configurations_dir",
+        lambda: str(tmp_path),
+    )
+    SaveButton.save_config()
+
+    assert messages == [
+        "Please enter a name for the configuration before saving."
+    ]
+    assert list(tmp_path.glob("*.fs-uae")) == []
 
 
 def test_actual_save_uses_base_values_with_unrelated_edits(

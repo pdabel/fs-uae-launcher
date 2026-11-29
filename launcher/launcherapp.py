@@ -118,9 +118,6 @@ class LauncherApp(ApplicationMixin, fsui.Application):
         cls.load_settings()
         StartupScan.config_startup_scan()
         StartupScan.kickstart_startup_scan()
-        # FIXME: should now sanitize check some options -for instance,
-        # - check if configured joysticks are still connected
-        # - check if paths still exists, etc
         cls.load_plugins()
 
     @classmethod
@@ -140,12 +137,9 @@ class LauncherApp(ApplicationMixin, fsui.Application):
         floppy_image_paths = []
         cdrom_image_paths = []
         config_uuid = None
-        floppy_extensions = (".adf", ".ipf", ".dms", ".adz")
+        floppy_extensions = Amiga.FLOPPY_EXTENSIONS
         cdrom_extensions = (".cue", ".iso")
         archive_extensions = (".zip", ".lha")
-
-        # FIXME: replace argument "parsing" with use of argparse module
-        # at some point
 
         last_arg = sys.argv[-1]
         file_ext = os.path.splitext(last_arg)[-1].lower()
@@ -191,7 +185,6 @@ class LauncherApp(ApplicationMixin, fsui.Application):
                 floppy_image_paths = arc_files
             else:
                 if cls.auto_detect_game:
-                    # FIXME: Could also do this for floppy file archives.
                     archive_util = ArchiveUtil(archive_path)
                     archive_uuid = archive_util.create_variant_uuid()
                     print(
@@ -231,7 +224,6 @@ class LauncherApp(ApplicationMixin, fsui.Application):
                 {f"floppy_drive_{k}": v for k, v in enum_paths[:max_drives]}
             )
             values.update({f"floppy_image_{k}": v for k, v in enum_paths[:20]})
-            # FIXME: Generate a better config name for save dir?
             values["__config_name"] = "Default"
             return cls.run_config_directly_with_values(values)
 
@@ -244,7 +236,6 @@ class LauncherApp(ApplicationMixin, fsui.Application):
                 {f"cdrom_drive_{k}": v for k, v in enum_paths[:max_drives]}
             )
             values.update({f"cdrom_image_{k}": v for k, v in enum_paths[:20]})
-            # FIXME: Generate a better config name for save dir?
             values["__config_name"] = "Default"
             return cls.run_config_directly_with_values(values)
 
@@ -409,6 +400,16 @@ class LauncherApp(ApplicationMixin, fsui.Application):
         ):
             # A netplay game starts by itself once every player is ready.
             fsui.show_warning(netplay.start_requested(), gettext("Net Play"))
+        elif fsgs.amiga.cd_checksums_pending:
+            # A newly loaded or inserted CD only reaches the config once its
+            # checksum is ready; until then the previous CD is still set, so
+            # starting now would run the game with the wrong CD.
+            fsui.show_warning(
+                gettext(
+                    "CD image checksums are still being calculated. "
+                    "Please wait a moment and try again."
+                )
+            )
         else:
             cls.start_local_game()
 
@@ -603,7 +604,7 @@ class LauncherApp(ApplicationMixin, fsui.Application):
         return config
 
 
-# FIXME: Files to clean up:
+# Files left behind by older versions, not cleaned up automatically:
 # Documents/FS-UAE/Cache/File Database.sqlite
 # Documents/FS-UAE/Data/Game Database.sqlite
 # Documents/FS-UAE/Data/Launcher.sqlite
