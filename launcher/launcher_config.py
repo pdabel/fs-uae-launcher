@@ -290,14 +290,14 @@ class LauncherConfig(object):
         Signal("fsgs:config").disconnect(getattr(listener, "on_config"))
 
     @classmethod
-    def set(cls, key, value):
-        cls.set_multiple([(key, value)])
+    def set(cls, key, value, mark_changed=True):
+        cls.set_multiple([(key, value)], mark_changed=mark_changed)
 
     @classmethod
-    def set_multiple(cls, items):
+    def set_multiple(cls, items, mark_changed=True):
         items = list(items)
         if not cls.game_overrides_available():
-            fsgs.config.set(items)
+            fsgs.config.set(items, mark_changed=mark_changed)
             return
 
         updates = []
@@ -312,8 +312,8 @@ class LauncherConfig(object):
                 cls._game_base_values[key] = value
             if key not in cls._game_override_values:
                 updates.append((key, value))
-        fsgs.config.set(updates)
-        if overridden_base_changed:
+        fsgs.config.set(updates, mark_changed=mark_changed)
+        if overridden_base_changed and mark_changed:
             fsgs.config.set([("__ready", "0"), ("__changed", "1")])
         if base_changed:
             cls.notify_game_override_context()
@@ -523,6 +523,21 @@ class LauncherConfig(object):
 
         cls.update_kickstart_in_config_dict(update_config)
         cls.fix_loaded_config(update_config)
+
+        cd_selection = []
+        for kind, count in (
+            ("drive", Amiga.MAX_CDROM_DRIVES),
+            ("image", Amiga.MAX_CDROM_IMAGES),
+        ):
+            for i in range(count):
+                key = f"cdrom_{kind}_{i}"
+                sha1_key = f"x_{key}_sha1"
+                cd_selection.extend(
+                    [
+                        (key, update_config.pop(key)),
+                        (sha1_key, update_config.pop(sha1_key)),
+                    ]
+                )
         cls.set_multiple(update_config.items())
         if "__changed" in update_config:
             # We specifically loaded __changed, probably in fix_loaded_config.
@@ -530,6 +545,11 @@ class LauncherConfig(object):
         else:
             # Mark config as unchanged (i.e. does not need to be saved).
             cls.set("__changed", "0")
+        fsgs.amiga.update_cd_checksums(
+            cd_selection,
+            publish_config=cls.set_multiple,
+            mark_changed=False,
+        )
 
     @classmethod
     def fix_joystick_ports(cls, config):
@@ -876,7 +896,9 @@ class LauncherConfig(object):
         # FIXME: parent
         checksum_tool = ChecksumTool(None)
 
-        def fix_file_checksum(sha1_key, key, base_dir, is_rom=False):
+        def fix_file_checksum(
+            sha1_key, key, base_dir, is_rom=False, deferred=False
+        ):
             path = config.get(key, "")
             # hack to synchronize URLs
             if path.startswith("http://") or path.startswith("https://"):
@@ -889,6 +911,10 @@ class LauncherConfig(object):
                 return
             if sha1:
                 # assuming sha1 is correct
+                return
+            if deferred:
+                # CD images can be large; resolve them after loading, on the
+                # same worker used when inserting media.
                 return
             if not os.path.exists(path):
                 print(repr(path), "does not exist")
@@ -930,12 +956,14 @@ class LauncherConfig(object):
                 f"x_cdrom_drive_{i}_sha1",
                 f"cdrom_drive_{i}",
                 FSGSDirectories.get_cdroms_dir(),
+                deferred=True,
             )
         for i in range(Amiga.MAX_CDROM_IMAGES):
             fix_file_checksum(
                 f"x_cdrom_image_{i}_sha1",
                 f"cdrom_image_{i}",
                 FSGSDirectories.get_cdroms_dir(),
+                deferred=True,
             )
         for i in range(Amiga.MAX_HARD_DRIVES):
             fix_file_checksum(

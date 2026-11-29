@@ -409,6 +409,16 @@ class LauncherApp(ApplicationMixin, fsui.Application):
         ):
             # A netplay game starts by itself once every player is ready.
             fsui.show_warning(netplay.start_requested(), gettext("Net Play"))
+        elif fsgs.amiga.cd_checksums_pending:
+            # A newly loaded or inserted CD only reaches the config once its
+            # checksum is ready; until then the previous CD is still set, so
+            # starting now would run the game with the wrong CD.
+            fsui.show_warning(
+                gettext(
+                    "CD image checksums are still being calculated. "
+                    "Please wait a moment and try again."
+                )
+            )
         else:
             cls.start_local_game()
 
