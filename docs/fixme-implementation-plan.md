@@ -183,34 +183,45 @@ an HTTP request to OpenRetro and writes SQLite on the Qt thread, freezing
 the window. It breaks the UI-thread rule in `AGENTS.md`. Neither
 `OGDClient.rate_variant` nor `OGDClient.post` sets a timeout.
 
-**Files:** `launcher/ui/ConfigurationsPanel.py`, `fsgs/ogd/client.py`, new
+**Files:** `launcher/ui/ConfigurationsPanel.py`,
+`launcher/ui/VariantsBrowser.py`, `fsgs/ogd/client.py`, new
 `launcher/tests/test_variant_rating.py`.
-
-**Pattern to copy:** the CD checksum worker in `fsgs/amiga/amigacontext.py`
-(`threading.Thread(..., daemon=True)` plus `fsbc.application.call_after`).
 
 **Steps:**
 1. `fsgs/ogd/client.py`: add `timeout=30` to the `requests.get` in
    `rate_variant` and the `requests.post` in `post`.
-2. `ConfigurationsPanel.py`: split `set_rating_for_variant` into:
-   - a worker function that calls `OGDClient().rate_variant(...)` and
-     catches `Exception` (print it with `traceback.print_exc()` and return
-     without changing anything);
-   - an apply function, run with `call_after`, that writes the `rating`
-     table with `Database.instance()` and sets `__variant_rating`. The
-     database object is per-thread, so it must be opened in this
-     UI-thread function.
-   Start the worker on a daemon thread. Keep the method name and its
-   `@staticmethod` so callers don't change.
-3. Delete the `# FIXME: Do asynchronously, add to queue` line.
+2. `ConfigurationsPanel.py`: add a module-level rating queue with one
+   daemon worker thread that takes `(variant_uuid, rating)` requests in
+   submission order, so a later rating can never be overtaken by an
+   earlier one, either on OpenRetro or in SQLite. For each request the
+   worker:
+   - calls `OGDClient().rate_variant(...)`;
+   - writes the `rating` row (delete, insert, commit) with its own
+     `Database.instance()`, which is per-thread (`fsgs/Database.py`), and
+     rolls back if the write fails;
+   - posts only the UI notification back with `call_after`, or an error
+     message if either step raised.
+   `set_rating_for_variant` submits to the queue; keep the method name and
+   its `@staticmethod` so callers don't change.
+3. The UI callback broadcasts the new rating for its own `variant_uuid`,
+   and sets `__variant_rating` only if that UUID is still the selected
+   `variant_uuid`. `VariantsBrowser.on_setting` applies `__variant_rating`
+   to whichever variant is current, so without this check a late result
+   for variant A would be shown on variant B. `VariantsBrowser` updates
+   the matching item's cached rating from the broadcast instead.
+4. Delete the `# FIXME: Do asynchronously, add to queue` line.
 
-**Tests:** monkeypatch `OGDClient.rate_variant` to return
-`{"like": 5, "work": 4}`, replace `threading.Thread` in the module with a
-fake that runs the target straight away, and replace `call_after` with a
-function that calls its argument. Use a fake `Database.instance()` that records
-`execute` calls. Assert the insert and `LauncherSettings.set("__variant_rating",
-"5")` happen. Add a second test where `rate_variant` raises: no database
-writes, no exception.
+**Tests:** replace `call_after` with a function that collects callbacks, and
+drain them on the test thread after the queue is empty. Patch
+`OGDClient.rate_variant` with a fake that blocks the first request on an
+event, so completion order is controlled:
+- submit A=5, then A=1 and B=4 while A=5 is blocked, and switch the
+  selection to B; release it. Assert the requests ran in order on the
+  worker thread, SQLite ends with A=1 and B=4 written on the worker
+  thread, and `__variant_rating` is set only to B's rating, on the main
+  thread;
+- `rate_variant` raises, or the insert raises: no `__variant_rating`
+  update, an error is shown, and a failed insert is rolled back.
 
 **Commit:** `fix: rate game variants off the UI thread`
 
@@ -225,8 +236,8 @@ The build scripts already name this directory `ARM64` (`fsbuild/system.sh`,
 `fsbuild/__init__.py`).
 
 **Files:** `fsgs/plugins/pluginexecutablefinder.py`,
-`fsgs/plugins/pluginmanager.py`, `fsbuild/__init__.py`, new
-`fsgs/tests/test_plugin_arch.py`.
+`fsgs/plugins/pluginmanager.py`, `fsbuild/__init__.py`, `fsbuild/system.sh`,
+new `fsgs/tests/test_plugin_arch.py` and `fsbuild/tests/test_architecture.py`.
 
 **Steps:**
 1. In `pluginexecutablefinder.py` add
@@ -240,13 +251,21 @@ The build scripts already name this directory `ARM64` (`fsbuild/system.sh`,
    `arm64` or `aarch64`, `"x86-64"` for `x86_64` or `amd64`, and otherwise
    raise `RuntimeError(f"Unsupported architecture: {machine}")`. Delete
    the FIXME. (32-bit ARM isn't built by CI; leave it out.)
+4. `fsbuild/system.sh`: map `aarch64*` as well as `arm64*` to
+   `SYSTEM_ARCH=ARM64`. `bundle.sh` sources `plugin.pre.sh`, which puts
+   plugins in `$SYSTEM_OS/$SYSTEM_ARCH` from this file rather than from
+   `getArchitecture()`, so without this an `aarch64` Linux build lands in
+   `Linux/Unknown`, where the new lookup won't find it.
 
 **Tests:** parametrise over `platform.machine` values (`"x86_64"`,
 `"AMD64"`, `"arm64"`, `"aarch64"`, `"mips"`) using `monkeypatch.setattr` on
 the `platform` module used by each file. Check both `arch_name` functions;
 for `x86_64` also patch `platform.architecture` to return `("64bit", "")`.
 Check `getArchitecture()` in `fsbuild/tests/` (an existing test folder),
-including the `RuntimeError`.
+including the `RuntimeError`. For the shell path, source `fsbuild/plugin.pre.sh` in a
+temporary copy of the tree with a fake `uname` on `PATH`, and check
+`PLUGIN_BINDIR` ends in `Linux/ARM64` for both `arm64` and `aarch64`, and
+that an explicit `FSBUILD_ARCH` still overrides the detected value.
 
 **Docs:** add one line to `docs/architecture.md` where plugin lookup is
 described (search for "plugin"), saying the arch folders are `x86-64`,
