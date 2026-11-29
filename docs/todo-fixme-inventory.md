@@ -4,18 +4,21 @@ This file is a review-only inventory of tracked `TODO` and `FIXME` markers in th
 
 ## Scope
 
-- **Tracked matches:** 240
+- **Tracked matches:** 240 (233 `FIXME`, 7 `TODO`)
 - **Tracked files:** 97
-- **Source:** `git grep -n -I -E '\b(TODO|FIXME)\b'` across tracked files
+- **Source:** `git grep -n -I -E '\b(TODO|FIXME)\b'` across tracked files, excluding this generated inventory
 - **Generated:** 2026-11-23
-- **Intentionally excluded:** untracked files, binaries excluded by `git grep -I`, and dependency/environment directories such as `venv-*`
+- **Intentionally excluded:** untracked files, binaries excluded by `git grep -I`, dependency/environment directories such as `venv-*`, and this inventory itself
 
 References in documentation are included as matches, but are not necessarily implementation markers. Inspect each entry before deciding whether it should be implemented, removed, or replanned.
 
 ## FIXME relevance and priority review
 
-There are **225 source-level FIXME markers** and 15 TODO markers in the
-tracked inventory. The source count is dominated by comments left in mature
+This review describes the 2026-11-23 baseline: 233 `FIXME` and 7 `TODO`
+matches in total. Of those, **225 `FIXME` and 3 `TODO` markers are in
+source**; the other 8 `FIXME` and 4 `TODO` matches are in documentation and
+history (`docs/`, `README`, `ChangeLog` and the agent instructions). The
+source count is dominated by comments left in mature
 code: many describe older implementation concerns, while some represent real
 unfinished behavior. "Effort" below is implementation effort, including tests
 and documentation where applicable.
@@ -29,7 +32,7 @@ and documentation where applicable.
 | 3 | CD and floppy metadata | Calculate CD checksums and centralize floppy extension detection | Medium | High |
 | 4 | Network and media error handling | Replace broad/default handling with visible, actionable errors and worker-thread-safe status updates | Medium | High |
 | 5 | Archive and binary stream correctness | Handle odd reads and archive-vs-directory ambiguity; add corruption and malformed-path tests | Medium | High |
-| 6 | Async UI operations | Move rating and configuration rescans onto existing worker queue patterns, using `call_after` for UI updates | Medium | Medium |
+| 6 | UI thread boundaries | Move OGD rating writes off the UI thread; rescans already run as worker `Task`s, so return their settings writes and `scan_done` notifications to the UI thread with `call_after` | Medium | Medium |
 | 7 | Amiga hardware/default selection | Replace assumptions for joystick ports, refresh rate, memory, expansions, and sound/network cards with explicit model/device validation | High | High |
 | 8 | Save snapshots | Implement snapshot directory and timestamp support only if snapshot storage is an intended user feature | High | Medium |
 
@@ -41,8 +44,10 @@ and documentation where applicable.
   FIXME comments.
 - [amigacontext.py](../fsgs/amiga/amigacontext.py#L9) has duplicate
   markers around fixed four-drive loops even though the Amiga class already
-  defines `MAX_FLOPPY_IMAGES`; replan as one central drive-limit helper rather
-  than isolated comments.
+  defines the drive limit as `Amiga.MAX_FLOPPY_DRIVES` (4). Replace the
+  literal loops with that constant and remove the markers; do not add a new
+  helper. Keep it distinct from `Amiga.MAX_FLOPPY_IMAGES` (20), the image
+  list limit that `AmigaContext` already uses when clearing the image list.
 - [fsuaeamigadriver.py](../fsgs/amiga/fsuaeamigadriver.py#L131) says
   the code assumes PAL for some game configurations. This is an actual
   model/variant gap, not a comment-only cleanup.
@@ -115,10 +120,13 @@ and documentation where applicable.
 - Move OGD rating writes off the Qt/UI path in
   [ConfigurationsPanel.py](../launcher/ui/ConfigurationsPanel.py#L195),
   preserving existing database semantics.
-- Add missing asynchronous rescans in
+- Review the scan-completion thread boundary in
   [download.py](../launcher/ui/download.py#L168) and
-  [database_refresh.py](../launcher/database_refresh.py#L54) only if the
-  synchronous network/database work is perceptibly blocking the UI.
+  [database_refresh.py](../launcher/database_refresh.py#L54). Both rescans
+  are already `Task` subclasses started on a worker thread, but they write
+  `last_scan`/`__config_refresh` settings and send `scan_done` from that
+  worker, although the code notes this "must be called from main". Decide
+  which notifications are still needed and deliver them with `call_after`.
 - Finish [gamechanges](../fsgs/GameChangeHandler.py#L5) by deciding whether
   save metadata belongs in the change handler; otherwise remove or reword the
   TODO so it records a roadmap, not implementation debt.
