@@ -355,9 +355,11 @@ no file was written.
 
 ## T9 - Use the system monospace font in text areas
 
-**Implemented:** the `monospace` family now selects Qt's system fixed font;
-other font-family values continue to use the named font. The Qt regression
-test checks that the resulting font is fixed-pitch.
+**Implemented:** the `monospace` family now selects the family of Qt's
+system fixed font, leaving the point size inherited so `launcher_font_size`
+still applies; other font-family values continue to use the named font. The
+Qt regression test checks that the font is fixed-pitch and follows the
+application font size.
 
 **Why it's worth it:** `fsui.TextArea(font_family=...)` prints a FIXME on
 every use and forces `QFont("Courier")`, which isn't installed on many Linux

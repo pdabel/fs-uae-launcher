@@ -16,9 +16,12 @@ class TextArea(fsui.qt.QTextEdit, WidgetMixin):
         self.setReadOnly(read_only)
         if font_family:
             if font_family == "monospace":
-                font = fsui.qt.QFontDatabase.systemFont(
+                # Take only the family, so the point size is still inherited
+                # from the application font (launcher_font_size).
+                fixed = fsui.qt.QFontDatabase.systemFont(
                     fsui.qt.QFontDatabase.SystemFont.FixedFont
                 )
+                font = fsui.qt.QFont(fixed.family())
             else:
                 font = fsui.qt.QFont(font_family)
             self.setFont(font)
