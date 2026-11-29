@@ -54,7 +54,7 @@ Each one is a **separate branch** with **one commit**.
 | T4 | `fix/variant-rating-off-ui-thread` | S | Implemented and published |
 | T5 | `fix/arm64-plugin-arch` | S | Implemented and published |
 | T6 | `fix/options-behavior-disconnect` | XS | Implemented and published |
-| T7 | `refactor/floppy-extensions` | S | Pending |
+| T7 | `refactor/floppy-extensions` | S | Implemented and published |
 | T8 | `fix/save-config-empty-name` | XS | Pending |
 | T9 | `fix/textarea-monospace-font` | XS | Pending |
 | T10 | `fix/combobox-read-only` | S | Pending |
@@ -285,6 +285,11 @@ uses for this), and assert `remove_listener` was called.
 ---
 
 ## T7 - One list of floppy extensions
+
+**Implemented:** `Amiga.FLOPPY_EXTENSIONS` is the shared source for the four
+supported floppy formats. Archive entries are filtered case-insensitively
+and sorted; the launcher and context use the same list. A zip-file test
+covers uppercase `.ADF`, `.dms`, and exclusion of non-floppy files.
 
 **Why it's worth it:** three places hard-code floppy extensions and they
 disagree. Zip archives are only searched for `.adf`/`.ipf`, and the check is

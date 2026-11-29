@@ -137,7 +137,7 @@ class LauncherApp(ApplicationMixin, fsui.Application):
         floppy_image_paths = []
         cdrom_image_paths = []
         config_uuid = None
-        floppy_extensions = (".adf", ".ipf", ".dms", ".adz")
+        floppy_extensions = Amiga.FLOPPY_EXTENSIONS
         cdrom_extensions = (".cue", ".iso")
         archive_extensions = (".zip", ".lha")
 

@@ -251,12 +251,7 @@ class AmigaContext(BaseContext):
             if path.endswith(".zip"):
                 archive = Archive(path)
                 files = archive.list_files()
-                for file in files:
-                    name, ext = os.path.splitext(file)
-                    # FIXME: get list of floppy extensions from a central
-                    # place
-                    if ext in [".adf", ".ipf"]:
-                        embedded_files.append(file)
+                embedded_files = Amiga.get_floppy_files(files)
             if len(embedded_files) > 0:
                 embedded_files.sort()
                 print("found embedded floppy images:")
