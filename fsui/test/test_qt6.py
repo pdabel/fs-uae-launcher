@@ -1880,6 +1880,29 @@ class TestLaunchAndNetplay(WidgetTestCase):
             self.assertEqual(text.textColor(), QColor(color))
         self.run_dialog()
 
+    def test_text_area_uses_system_monospace_font(self):
+        from fsui.qt import QApplication, QFont, QFontInfo, QTextEdit
+
+        self.setup_dialog()
+        app = QApplication.instance()
+        app_font = app.font()
+        self.addCleanup(app.setFont, app_font)
+        size = app_font.pointSize() + 5
+        resized = QFont(app_font)
+        resized.setPointSize(size)
+        app.setFont(resized)
+        app.processEvents()
+        text = fsui.TextArea(self.dialog, font_family="monospace")
+        self.assertTrue(QFontInfo(text.font()).fixedPitch())
+        # The launcher font size still applies to monospace text areas.
+        self.assertEqual(text.font().pointSize(), size)
+        plain = QTextEdit(text.parentWidget())
+        resized.setPointSize(size + 2)
+        app.setFont(resized)
+        app.processEvents()
+        self.assertEqual(text.font().pointSize(), plain.font().pointSize())
+        self.run_dialog()
+
     def test_start_button_dispatch(self):
         from launcher.ui.launch import StartButton
 

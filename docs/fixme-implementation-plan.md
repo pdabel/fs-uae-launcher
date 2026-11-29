@@ -56,7 +56,7 @@ Each one is a **separate branch** with **one commit**.
 | T6 | `fix/options-behavior-disconnect` | XS | Implemented and published |
 | T7 | `refactor/floppy-extensions` | S | Implemented and published |
 | T8 | `fix/save-config-empty-name` | XS | Implemented and published |
-| T9 | `fix/textarea-monospace-font` | XS | Pending |
+| T9 | `fix/textarea-monospace-font` | XS | Implemented and published |
 | T10 | `fix/combobox-read-only` | S | Pending |
 | T11 | `chore/remove-unused-vsync-code` | M | Pending |
 
@@ -354,6 +354,12 @@ no file was written.
 ---
 
 ## T9 - Use the system monospace font in text areas
+
+**Implemented:** the `monospace` family now selects the family of Qt's
+system fixed font, leaving the point size inherited so `launcher_font_size`
+still applies; other font-family values continue to use the named font. The
+Qt regression test checks that the font is fixed-pitch and follows the
+application font size.
 
 **Why it's worth it:** `fsui.TextArea(font_family=...)` prints a FIXME on
 every use and forces `QFont("Courier")`, which isn't installed on many Linux
