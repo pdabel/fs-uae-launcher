@@ -3,6 +3,8 @@ import io
 import time
 import hashlib
 import datetime
+import fsui
+from fsgs.context import fsgs
 from launcher.launcher_config import LauncherConfig
 from launcher.configuration_scanner import ConfigurationScanner
 from launcher.i18n import gettext
@@ -35,6 +37,16 @@ class SaveButton(IconButton):
     @staticmethod
     def save_config():
         print("SaveButton.save_config")
+        if fsgs.amiga.cd_checksums_pending:
+            # The previous CD is still set until the new CD's checksum is
+            # ready, so saving now would write the wrong CD to this config.
+            fsui.show_warning(
+                gettext(
+                    "CD image checksums are still being calculated. "
+                    "Please wait a moment and try again."
+                )
+            )
+            return
         database = Database.get_instance()
 
         name = LauncherSettings.get("config_name").strip()

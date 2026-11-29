@@ -424,7 +424,9 @@ the image without blocking the interface. These checksums let netplay resolve
 the same media on each computer, including locally selected, unscanned images.
 New selections are applied together with their checksums once the worker
 finishes, so an already-hosted game never receives an intermediate empty hash.
-Hosting while checksum calculation is pending asks you to wait and retry.
+Hosting, starting a game or saving the configuration while checksum
+calculation is pending asks you to wait and retry, because the new CD is not
+in the configuration yet.
 Ejecting or replacing a CD discards any pending result for the old selection.
 An unreadable or missing image leaves the checksum empty and logs the error.
 

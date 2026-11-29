@@ -29,6 +29,8 @@ This file is a review-only inventory of tracked `TODO` and `FIXME` markers in th
 - Scanned checksums are reused only when size and modification time match.
 - Late results cannot overwrite an ejected or replaced CD. Missing/unreadable
   images leave the checksum empty and produce a diagnostic.
+- Starting, saving and hosting wait while a checksum is pending, since the
+  previous CD stays in the configuration until the new one is resolved.
 - Floppy extension centralization remains a separate task; unrelated import
   cycle comments were not changed.
 

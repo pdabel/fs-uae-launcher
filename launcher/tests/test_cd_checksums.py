@@ -341,3 +341,43 @@ def test_netplay_waits_for_cd_checksum_before_creating_a_game(
     assert module.Netplay.host_game(netplay, "lobby.example", 2) is False
     netplay.game_warning.assert_called_once()
     netplay.create_game.assert_not_called()
+
+
+@pytest.mark.parametrize("pending", [True, False])
+def test_start_waits_for_cd_checksums(monkeypatch, pending):
+    import launcher.launcherapp as module
+    from launcher.netplay.netplay import Netplay
+
+    monkeypatch.setattr(Netplay, "current", staticmethod(lambda: None))
+    monkeypatch.setattr(
+        module, "fsgs", Mock(amiga=Mock(cd_checksums_pending=pending))
+    )
+    warning = Mock()
+    monkeypatch.setattr(module.fsui, "show_warning", warning)
+    start_local_game = Mock()
+    monkeypatch.setattr(
+        module.LauncherApp, "start_local_game", start_local_game
+    )
+
+    module.LauncherApp.start_game()
+
+    # While a CD is still hashing, the previous CD is in the config.
+    assert warning.called == pending
+    assert start_local_game.called == (not pending)
+
+
+def test_save_waits_for_cd_checksums(monkeypatch):
+    import launcher.ui.savebutton as module
+
+    monkeypatch.setattr(
+        module, "fsgs", Mock(amiga=Mock(cd_checksums_pending=True))
+    )
+    warning = Mock()
+    monkeypatch.setattr(module.fsui, "show_warning", warning)
+    get_instance = Mock()
+    monkeypatch.setattr(module.Database, "get_instance", get_instance)
+
+    module.SaveButton.save_config()
+
+    warning.assert_called_once()
+    get_instance.assert_not_called()
