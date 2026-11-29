@@ -1903,6 +1903,20 @@ class TestLaunchAndNetplay(WidgetTestCase):
         self.assertEqual(text.font().pointSize(), plain.font().pointSize())
         self.run_dialog()
 
+    def test_combo_box_honours_read_only(self):
+        self.setup_dialog()
+        read_only = fsui.ComboBox(self.dialog, ["One", "Two"], read_only=True)
+        editable = fsui.ComboBox(self.dialog, ["One", "Two"])
+
+        self.assertFalse(read_only.isEditable())
+        self.assertEqual(read_only.get_text(), "One")
+        read_only.set_text("Two")
+        self.assertEqual(read_only.get_text(), "Two")
+        read_only.set_text("Missing")
+        self.assertEqual(read_only.get_text(), "Two")
+        self.assertTrue(editable.isEditable())
+        self.run_dialog()
+
     def test_start_button_dispatch(self):
         from launcher.ui.launch import StartButton
 

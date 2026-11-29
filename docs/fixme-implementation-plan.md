@@ -57,7 +57,7 @@ Each one is a **separate branch** with **one commit**.
 | T7 | `refactor/floppy-extensions` | S | Implemented and published |
 | T8 | `fix/save-config-empty-name` | XS | Implemented and published |
 | T9 | `fix/textarea-monospace-font` | XS | Implemented and published |
-| T10 | `fix/combobox-read-only` | S | Pending |
+| T10 | `fix/combobox-read-only` | S | Implemented and published |
 | T11 | `chore/remove-unused-vsync-code` | M | Pending |
 
 Tasks are independent and can land in any order. Suggested order is the
@@ -385,6 +385,11 @@ Info dialog, Advanced Settings, Custom Options).
 ---
 
 ## T10 - Make read-only combo boxes read-only
+
+**Implemented:** read-only combo boxes are no longer editable, return their
+current item, and select matching items through `set_text`; unknown values
+leave the selection unchanged. Default combo boxes remain editable. The Qt
+regression test covers both modes.
 
 **Why it's worth it:** `fsui.ComboBox(read_only=True)` ignores the flag,
 prints a FIXME, and is always editable. The joystick device chooser in

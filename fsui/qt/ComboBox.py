@@ -6,12 +6,9 @@ class ComboBox(QComboBox, WidgetMixin):
     def __init__(self, parent, items=[], read_only=False):
         QComboBox.__init__(self, parent.get_container())
         self.init_widget(parent)
-        print(
-            "FIXME: ComboBox not respecting read_only"
-            "(because of missing lineEdit then"
-        )
-        self.setEditable(True)
-        self.lineEdit().installEventFilter(self.get_window())
+        self.setEditable(not read_only)
+        if self.isEditable():
+            self.lineEdit().installEventFilter(self.get_window())
 
         self.set_items(items)
 
@@ -42,10 +39,17 @@ class ComboBox(QComboBox, WidgetMixin):
         self.setCurrentIndex(index)
 
     def get_text(self):
-        return self.lineEdit().text()
+        if self.isEditable():
+            return self.lineEdit().text()
+        return self.currentText()
 
     def set_text(self, text):
-        self.lineEdit().setText(text)
+        if self.isEditable():
+            self.lineEdit().setText(text)
+        else:
+            index = self.findText(text)
+            if index >= 0:
+                self.set_index(index)
 
     def on_changed(self):
         pass
