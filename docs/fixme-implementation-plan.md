@@ -319,7 +319,8 @@ no file was written.
 ## T9 - Use the system monospace font in text areas
 
 **Implemented:** the `monospace` family selects Qt's system fixed font, or
-an installed fixed-pitch fallback if the system font is proportional. The
+an installed fixed-pitch fallback if the system font is proportional and a
+fallback is available. The
 point size is inherited so `launcher_font_size` still applies; other
 font-family values continue to use the named font. Qt regression tests cover
 the fallback, fixed pitch and application font size.
