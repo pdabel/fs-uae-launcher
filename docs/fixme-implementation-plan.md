@@ -1,71 +1,34 @@
 # FIXME Implementation Plan
 
-This plan covers the 25 `FIXME` markers still in the code after the
-Priority 5 triage (see [todo-fixme-inventory.md](todo-fixme-inventory.md)).
-Every other marker was checked and either removed or replaced with a plain
-note, because it was stale, already handled, speculative, or in dead code.
+This plan recorded the 25 source markers remaining after Priority 5
+triage. All eleven tasks have since been completed and integrated into
+`main` in [#203](https://github.com/pdabel/fs-uae-launcher/pull/203).
+The [inventory](todo-fixme-inventory.md) records the marker review.
 
-Each task below is self-contained so it can be handed to a smaller model.
-Each one is a **separate branch** with **one commit**.
-
-## Rules for every task
-
-1. **Branch from the triage branch**, not `main`, because the four earlier
-   FIXME branches are not merged yet:
-
-   ```sh
-   git fetch origin
-   git switch -c <branch> --no-track origin/chore/priority-5-fixme-triage
-   ```
-
-2. **Only touch the files listed in the task.** If something else seems
-   wrong, note it in the PR description instead of fixing it.
-3. **Remove the task's FIXME markers** as part of the fix. When done,
-   `git grep -n FIXME -- <files in the task>` must not show them.
-4. **Add the tests the task lists**, in the file it names. Each test must
-   fail without the fix.
-5. **Run these checks** before committing. All must pass, except the Qt suite's
-   19 existing failures in `test_fusion_and_removed_theme_migration` and
-   `test_workspace_settings_navigation`, which also fail on the base branch.
-   Use `venv-3.12/bin` if `venv/bin` does not exist.
-
-   ```sh
-   venv/bin/black --check . && venv/bin/ruff check
-   venv/bin/mypy
-   venv/bin/python -m pytest fsbc fstd fspy fsgs/tests fsbuild/tests launcher/netplay launcher/server/tests launcher/tests
-   QT_QPA_PLATFORM=offscreen venv/bin/python -m pytest fsui/test
-   ```
-
-6. **Update the docs** named in the task, and mark the task complete in the
-   status table below.
-7. **Commit** with the message given in the task, plus the trailer
-   `Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`,
-   then `git push -u origin <branch>`.
-8. **Never** use `pipenv run` (it can rewrite `Pipfile.lock`), add
-   dependencies, or do network or disk I/O on the Qt thread.
+The task descriptions, steps, test suggestions and branch names below are
+historical context, not instructions to repeat the work. For current
+development and validation instructions, see [AGENTS.md](../AGENTS.md).
 
 ## Status
 
-| # | Branch | Size | Status |
+| # | Task | Stack PR | Status |
 |---|---|---|---|
-| T1 | `fix/update-check-timeout` | XS | Implemented and published |
-| T2 | `fix/ogd-retry-countdown` | XS | Implemented and published |
-| T3 | `fix/uae-sana2-explicit-value` | XS | Implemented and published |
-| T4 | `fix/variant-rating-off-ui-thread` | S | Implemented and published |
-| T5 | `fix/arm64-plugin-arch` | S | Implemented and published |
-| T6 | `fix/options-behavior-disconnect` | XS | Implemented and published |
-| T7 | `refactor/floppy-extensions` | S | Implemented and published |
-| T8 | `fix/save-config-empty-name` | XS | Implemented and published |
-| T9 | `fix/textarea-monospace-font` | XS | Implemented and published |
-| T10 | `fix/combobox-read-only` | S | Implemented and published |
-| T11 | `chore/remove-unused-vsync-code` | M | Implemented and published |
+| T1 | Update-check timeout | [#206](https://github.com/pdabel/fs-uae-launcher/pull/206) | Merged into `main` via #203 |
+| T2 | Download retry delay | [#207](https://github.com/pdabel/fs-uae-launcher/pull/207) | Merged into `main` via #203 |
+| T3 | Explicit `uae_sana2` | [#205](https://github.com/pdabel/fs-uae-launcher/pull/205) | Merged into `main` via #203 |
+| T4 | Variant ratings off the UI thread | [#210](https://github.com/pdabel/fs-uae-launcher/pull/210) | Merged into `main` via #203 |
+| T5 | ARM64 plugin discovery | [#208](https://github.com/pdabel/fs-uae-launcher/pull/208) | Merged into `main` via #203 |
+| T6 | Option listener cleanup | [#209](https://github.com/pdabel/fs-uae-launcher/pull/209) | Merged into `main` via #203 |
+| T7 | Shared floppy extensions | [#211](https://github.com/pdabel/fs-uae-launcher/pull/211) | Merged into `main` via #203 |
+| T8 | Empty configuration name | [#216](https://github.com/pdabel/fs-uae-launcher/pull/216) | Merged into `main` via #203 |
+| T9 | Monospace text | [#212](https://github.com/pdabel/fs-uae-launcher/pull/212) | Merged into `main` via #203 |
+| T10 | Read-only combo boxes | [#213](https://github.com/pdabel/fs-uae-launcher/pull/213) | Merged into `main` via #203 |
+| T11 | Unused display-mode switching | [#215](https://github.com/pdabel/fs-uae-launcher/pull/215) | Merged into `main` via #203 |
 
-Tasks are independent and can land in any order. Suggested order is the
-table order: smallest and most valuable first.
-
-T1 through T4 are published as separate branches, not merged. Each task's
-Python suite, formatting, lint and type checks passed; the Qt suite retained
-19 failures also seen on the base branch.
+The final integration PR's GitHub checks passed, including Linux and macOS
+tests on Python 3.12 and 3.15. Earlier local test failures described in the
+stack PRs were reported against their respective environments, not as the
+final CI result.
 
 ---
 
@@ -355,11 +318,11 @@ no file was written.
 
 ## T9 - Use the system monospace font in text areas
 
-**Implemented:** the `monospace` family now selects the family of Qt's
-system fixed font, leaving the point size inherited so `launcher_font_size`
-still applies; other font-family values continue to use the named font. The
-Qt regression test checks that the font is fixed-pitch and follows the
-application font size.
+**Implemented:** the `monospace` family selects Qt's system fixed font, or
+an installed fixed-pitch fallback if the system font is proportional. The
+point size is inherited so `launcher_font_size` still applies; other
+font-family values continue to use the named font. Qt regression tests cover
+the fallback, fixed pitch and application font size.
 
 **Why it's worth it:** `fsui.TextArea(font_family=...)` prints a FIXME on
 every use and forces `QFont("Courier")`, which isn't installed on many Linux
