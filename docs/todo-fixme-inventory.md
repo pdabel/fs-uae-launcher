@@ -1,6 +1,7 @@
 # TODO and FIXME Inventory
 
-This file is a review-only inventory of tracked `TODO` and `FIXME` markers in the repository.
+This file records a review of tracked `TODO` and `FIXME` markers. The
+current snapshot is below; earlier review material is retained as history.
 
 ## Priority 1 status
 
@@ -31,8 +32,8 @@ This file is a review-only inventory of tracked `TODO` and `FIXME` markers in th
   images leave the checksum empty and produce a diagnostic.
 - Starting, saving and hosting wait while a checksum is pending, since the
   previous CD stays in the configuration until the new one is resolved.
-- Floppy extension centralization remains a separate task; unrelated import
-  cycle comments were not changed.
+- Floppy extension centralization was completed separately in T7;
+  unrelated import cycle comments were not changed.
 
 ## WP2: Archive stream status
 
@@ -51,27 +52,39 @@ This file is a review-only inventory of tracked `TODO` and `FIXME` markers in th
   already-handled and dead-code markers were removed or replaced with plain
   notes; dead icon lookup code and an unused `ModelGroup` parameter went
   with them.
-- 25 source markers remain, all worth fixing. They are split into 11
-  independent branches, each with steps and tests, in
-  [fixme-implementation-plan.md](fixme-implementation-plan.md). Its
-  "Not worth implementing" table records why the rest were dropped.
-- The older review sections below describe the tree before this triage;
-  the Entries list at the end is current.
+- The 25 source markers remaining after triage were addressed in the 11
+  completed tasks in [fixme-implementation-plan.md](fixme-implementation-plan.md).
+  Its "Not worth implementing" table records why other ideas were dropped.
+- The historical review and entries below describe earlier snapshots, not
+  the current task list.
 
 ## Scope
 
-- **Tracked matches:** 35 (31 `FIXME`, 4 `TODO`)
-- **Tracked files:** 21
-- **Source:** `git grep -n -I -E '\b(TODO|FIXME)\b'` across tracked files, excluding this generated inventory and the implementation plan
-- **Generated:** 2026-11-23
-- **Updated:** 2026-11-25 for WP1 and WP2; 2026-11-26 for Priority 5 triage
+- **Baseline:** `main` at `4eab577e706c7f0a1b72fe4c0a3e17ec8548b7d7`, checked 2026-12-01.
+- **Tracked matching lines:** 11 (7 `FIXME`, 4 `TODO`) in 7 files.
+- **Source:** `git grep -n -I -E '\b(TODO|FIXME)\b'` across tracked files, excluding this inventory and the implementation plan.
 - **Intentionally excluded:** untracked files, binaries excluded by `git grep -I`, dependency/environment directories such as `venv-*`, this inventory and `fixme-implementation-plan.md`
 
-References in documentation are included as matches, but are not necessarily implementation markers. Inspect each entry before deciding whether it should be implemented, removed, or replanned.
+All matches in this snapshot are in documentation, agent instructions or
+the historical changelog, not application source. References in documents
+are not necessarily implementation tasks; inspect them before acting.
 
-## FIXME relevance and priority review
+## Current entries
 
-This review describes the 2026-11-23 baseline: 233 `FIXME` and 7 `TODO`
+| File | Lines | Context |
+|---|---|---|
+| [`.github/copilot-instructions.md`](../.github/copilot-instructions.md#L16) | 16 | Link to the Python/dependency modernization queue |
+| [`AGENTS.md`](../AGENTS.md#L16) | 16 | Copy of the same queue link |
+| [`ChangeLog`](../ChangeLog#L124) | 124, 126 | Historical changelog notes |
+| [`README`](../README#L102) | 102 | Link to the Python/dependency modernization queue |
+| [`docs/dead-code-cleanup.md`](dead-code-cleanup.md#L3) | 3 | Heading describing this cleanup stack |
+| [`docs/netplay-go-server-design.md`](netplay-go-server-design.md#L88) | 88, 199, 343, 562 | Discussion of earlier client and server behavior |
+| [`docs/python-dependency-modernization.md`](python-dependency-modernization.md#L1) | 1 | Title of the separate modernization queue |
+
+## Historical FIXME relevance and priority review
+
+This review describes the 2026-11-23 baseline, not a current work queue:
+233 `FIXME` and 7 `TODO`
 matches in total. Of those, **225 `FIXME` and 3 `TODO` markers are in
 source**; the other 8 `FIXME` and 4 `TODO` matches are in documentation and
 history (`docs/`, `README`, `ChangeLog` and the agent instructions). The
@@ -210,7 +223,12 @@ The following markers should remain unimplemented unless requirements change:
 - The launcher bootstrap documentation marker is low-value and can be removed
   once user-facing launcher documentation is covered elsewhere.
 
-## Entries
+## Historical entries after Priority 5 triage
+
+The following entries are retained from the triage snapshot, before T1–T11
+were completed. Their links and line numbers refer to the current tree and
+may no longer point to the historical code. See Current entries above for
+the current snapshot.
 
 ### `.github/copilot-instructions.md`
 
