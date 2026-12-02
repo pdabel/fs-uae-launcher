@@ -166,7 +166,12 @@ class Server:
         if log_file:
             args.append(f"--log-file={log_file}")
             print("Netplay server log:", log_file)
-        print("Starting netplay server, args =", args)
+        # The game password must not reach the console or the log file.
+        shown_args = [
+            "--password=***" if arg.startswith("--password=") else arg
+            for arg in args
+        ]
+        print("Starting netplay server, args =", shown_args)
         # The server logs to stderr, which is inherited so its output shows
         # up alongside the launcher's own. Only the readiness line goes to
         # stdout, so this pipe cannot fill up and block the server.

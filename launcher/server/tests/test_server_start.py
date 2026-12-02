@@ -205,3 +205,25 @@ def test_successful_launch_still_waits_for_readiness(monkeypatch):
     )
     register.assert_called_once_with(server.stop)
     process.stdout.readline.assert_called_once_with()
+
+
+def test_password_is_not_printed(monkeypatch, capsys):
+    monkeypatch.setattr(
+        server_module, "find_server_executable", lambda: "/server/fsnp-server"
+    )
+    monkeypatch.setattr(server_module, "log_file_path", lambda: None)
+    process = Mock()
+    process.stdout.readline.return_value = (
+        b'{"event":"listening","port":25101}\n'
+    )
+    popen = Mock(return_value=process)
+    monkeypatch.setattr(server_module.subprocess, "Popen", popen)
+    monkeypatch.setattr(server_module.atexit, "register", Mock())
+    server = server_module.Server(25101, 2, "s3cret-pw", lobby=False)
+
+    server.start()
+
+    output = capsys.readouterr().out
+    assert "s3cret-pw" not in output
+    assert "--password=***" in output
+    assert "--password=s3cret-pw" in popen.call_args.args[0]
