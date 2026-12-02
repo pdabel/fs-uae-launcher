@@ -14,7 +14,9 @@ def app_main():
         print(help_text)
         return
     logger.debug("FS-UAE Launcher %s", VERSION)
-    logger.debug("Arguments: %s", sys.argv)
+    # Option names only: values such as --settings:database-password=...
+    # are secrets, and paths may be long; neither is needed here.
+    logger.debug("Arguments: %s", [arg.partition("=")[0] for arg in sys.argv])
     logger.debug("Platform: %s", platform.uname())
 
     for i, arg in enumerate(sys.argv[:]):
