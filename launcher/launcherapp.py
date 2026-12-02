@@ -1,9 +1,9 @@
 import hashlib
 import importlib.machinery
 import importlib.util
+import logging
 import os
 import sys
-import traceback
 from collections import defaultdict
 from configparser import ConfigParser
 
@@ -31,6 +31,8 @@ from launcher.ui.behaviors.platformbehavior import AMIGA_PLATFORMS
 from launcher.ui.download import DownloadGameWindow, DownloadTermsDialog
 from launcher.ui.launch import LaunchDialog
 from launcher.ui.launcherwindow import LauncherWindow
+
+logger = logging.getLogger(__name__)
 
 
 class StringDict(defaultdict):
@@ -114,7 +116,7 @@ class LauncherApp(ApplicationMixin, fsui.Application):
 
     @classmethod
     def pre_start(cls):
-        print("FSUAELauncherApplication.pre_start")
+        logger.debug("FSUAELauncherApplication.pre_start")
         cls.load_settings()
         StartupScan.config_startup_scan()
         StartupScan.kickstart_startup_scan()
@@ -123,7 +125,7 @@ class LauncherApp(ApplicationMixin, fsui.Application):
     @classmethod
     def start(cls):
         cls.pre_start()
-        print("FSUAELauncherApplication.start")
+        logger.debug("FSUAELauncherApplication.start")
 
         if cls.run_config_or_game():
             return False
@@ -158,18 +160,18 @@ class LauncherApp(ApplicationMixin, fsui.Application):
                     cdrom_image_paths.append(arg)
 
         if config_path:
-            print("[STARTUP] Config path given:", config_path)
+            logger.debug("Config path given: %s", config_path)
             if not os.path.exists(config_path):
-                print("[STARTUP] Config path does not exist", file=sys.stderr)
+                logger.warning("Config path does not exist")
                 return True
             LauncherConfig.load_file(config_path)
             fsgs.config.add_from_argv()
             return cls.run_config_directly()
 
         if archive_path:
-            print("[STARTUP] Archive path given:", archive_path)
+            logger.debug("Archive path given: %s", archive_path)
             if not os.path.exists(archive_path):
-                print("[STARTUP] Archive path does not exist", file=sys.stderr)
+                logger.warning("Archive path does not exist")
                 return True
             archive = Archive(os.path.realpath(archive_path))
             archive_name = os.path.basename(archive_path)
@@ -181,21 +183,21 @@ class LauncherApp(ApplicationMixin, fsui.Application):
             if all(
                 map(lambda f: f.lower().endswith(floppy_extensions), arc_files)
             ):
-                print("[STARTUP] Archive contains floppy disk images only")
+                logger.debug("Archive contains floppy disk images only")
                 floppy_image_paths = arc_files
             else:
                 if cls.auto_detect_game:
                     archive_util = ArchiveUtil(archive_path)
                     archive_uuid = archive_util.create_variant_uuid()
-                    print(
-                        "[STARTUP] Try auto-detecting variant, uuid =",
+                    logger.debug(
+                        "Try auto-detecting variant, uuid = %s",
                         archive_uuid,
                     )
                     LauncherSettings.set("config_path", "")
                     if fsgs.load_game_variant(archive_uuid):
-                        print("[STARTUP] Auto-detected variant", archive_uuid)
+                        logger.debug("Auto-detected variant %s", archive_uuid)
                         LauncherConfig.apply_game_overrides()
-                        print("[STARTUP] Adding archive files to file index")
+                        logger.debug("Adding archive files to file index")
                         for archive_file in archive.list_files():
                             stream = archive.open(archive_file)
                             data = stream.read()
@@ -240,16 +242,16 @@ class LauncherApp(ApplicationMixin, fsui.Application):
             return cls.run_config_directly_with_values(values)
 
         if config_uuid:
-            print("[STARTUP] Config uuid given:", config_uuid)
+            logger.debug("Config uuid given: %s", config_uuid)
             variant_uuid = config_uuid
             LauncherSettings.set("config_path", "")
             if fsgs.load_game_variant(variant_uuid):
-                print("[STARTUP] Loaded variant")
+                logger.debug("Loaded variant")
             else:
-                print("[STARTUP] Could not load variant, try to load game")
+                logger.warning("Could not load variant, try to load game")
                 game_uuid = config_uuid
                 variant_uuid = fsgs.find_preferred_game_variant(game_uuid)
-                print("[STARTUP] Preferred variant:", variant_uuid)
+                logger.debug("Preferred variant: %s", variant_uuid)
                 fsgs.load_game_variant(variant_uuid)
             LauncherConfig.apply_game_overrides()
             fsgs.config.add_from_argv()
@@ -286,15 +288,15 @@ class LauncherApp(ApplicationMixin, fsui.Application):
 
     @staticmethod
     def _load_plugins(plugins_dir):
-        print("[PLUGINS] Loading plugins")
+        logger.debug("Loading plugins")
         for full_name in os.listdir(plugins_dir):
             name, ext = os.path.splitext(full_name)
             if ext.lower() != ".py":
                 continue
             path = os.path.join(plugins_dir, full_name)
-            print("[PLUGINS] Loading", path)
+            logger.debug("Loading %s", path)
             name = "plugin_" + hashlib.sha1(path.encode("UTF-8")).hexdigest()
-            print(name)
+            logger.debug("%s", name)
             try:
                 loader = importlib.machinery.SourceFileLoader(name, path)
                 spec = importlib.util.spec_from_file_location(
@@ -315,16 +317,16 @@ class LauncherApp(ApplicationMixin, fsui.Application):
                     else:
                         sys.modules[name] = previous
                     raise
-                print("[PLUGINS] Name:", getattr(plugin, "name", ""))
-                print("[PLUGINS] Version:", getattr(plugin, "version", ""))
+                logger.debug("Name: %s", getattr(plugin, "name", ""))
+                logger.debug("Version: %s", getattr(plugin, "version", ""))
                 plugin.fsgs = fsgs
                 plugin.plugin_dir = os.path.dirname(path)
                 plugin.fsgs_init()
             except Exception:
-                traceback.print_exc()
+                logger.exception("Could not load plugin %s", path)
                 continue
             else:
-                print("[PLUGINS]", name, "initialized")
+                logger.debug("%s initialized", name)
 
     settings_loaded = False
 
@@ -337,33 +339,33 @@ class LauncherApp(ApplicationMixin, fsui.Application):
         settings = Settings.instance()
         settings.load()
         path = settings.path
-        print("loading last config from " + repr(path))
+        logger.debug("loading last config from %r", path)
         if not os.path.exists(path):
-            print("settings file does not exist")
+            logger.info("settings file does not exist")
         # noinspection PyArgumentList
         cp = ConfigParser(interpolation=None)
         try:
             cp.read([path])
         except Exception as e:
-            print(repr(e))
+            logger.warning("Could not read settings: %s", e)
             return
 
         # Before the old keys go: irc_nick is one of them.
         LauncherSettings.copy_irc_nick_to_netplay_name()
         for key in LauncherSettings.old_keys:
             if app.settings.get(key):
-                print("[SETTINGS] Removing old key", key)
+                logger.debug("Removing old key %s", key)
                 app.settings.set(key, "")
 
         if fsgs.config.add_from_argv():
-            print("[CONFIG] Configuration specified via command line")
+            logger.debug("Configuration specified via command line")
             # Prevent the launcher from loading the last used game
             LauncherSettings.set("parent_uuid", "")
         elif LauncherSettings.get("config_path"):
             if LauncherConfig.load_file(LauncherSettings.get("config_path")):
-                print("[CONFIG] Loaded last configuration file")
+                logger.debug("Loaded last configuration file")
             else:
-                print("[CONFIG] Failed to load last configuration file")
+                logger.warning("Failed to load last configuration file")
                 LauncherConfig.load_default_config()
         else:
             pass
@@ -415,8 +417,10 @@ class LauncherApp(ApplicationMixin, fsui.Application):
 
     @classmethod
     def start_local_game(cls):
-        print("START LOCAL GAME")
-        print("x_missing_files", LauncherConfig.get("x_missing_files"))
+        logger.info("START LOCAL GAME")
+        logger.debug(
+            "x_missing_files %s", LauncherConfig.get("x_missing_files")
+        )
 
         if LauncherConfig.get("x_missing_files"):
             if LauncherConfig.get("download_file"):
@@ -596,9 +600,9 @@ class LauncherApp(ApplicationMixin, fsui.Application):
         config["end_config"] = "1"
 
         if config.get("__netplay_game", ""):
-            print("\nfixing config for netplay game")
+            logger.debug("fixing config for netplay game")
             for key in [x for x in config.keys() if x.startswith("uae_")]:
-                print("* removing option", key)
+                logger.debug("* removing option %s", key)
                 del config[key]
 
         return config

@@ -1,10 +1,10 @@
 import atexit
 import errno
 import json
+import logging
 import queue
 import subprocess
 import threading
-import traceback
 from os import path
 
 import fsboot
@@ -12,6 +12,8 @@ from fsgs.plugins.pluginexecutablefinder import (
     PluginExecutableFinder,
     get_exe_name,
 )
+
+logger = logging.getLogger(__name__)
 
 # Name of the netplay server executable. The plugin directory it is packaged
 # in is defined by known_executables in pluginexecutablefinder.py.
@@ -61,7 +63,7 @@ def log_file_path():
 
         return path.join(FSGSDirectories.get_logs_dir(), LOG_NAME)
     except Exception:
-        traceback.print_exc()
+        logger.exception("Could not find the netplay server log path")
         return None
 
 
@@ -88,7 +90,7 @@ def find_server_executable():
         )
         if path.isfile(exe_file):
             return path.normpath(exe_file)
-        print("- Netplay server is not built at", exe_file)
+        logger.debug("Netplay server is not built at %s", exe_file)
     return PluginExecutableFinder().find_executable(EXECUTABLE_NAME)
 
 
@@ -165,13 +167,13 @@ class Server:
         log_file = log_file_path()
         if log_file:
             args.append(f"--log-file={log_file}")
-            print("Netplay server log:", log_file)
+            logger.debug("Netplay server log: %s", log_file)
         # The game password must not reach the console or the log file.
         shown_args = [
             "--password=***" if arg.startswith("--password=") else arg
             for arg in args
         ]
-        print("Starting netplay server, args =", shown_args)
+        logger.debug("Starting netplay server, args = %s", shown_args)
         # The server logs to stderr, which is inherited so its output shows
         # up alongside the launcher's own. Only the readiness line goes to
         # stdout, so this pipe cannot fill up and block the server.
@@ -238,9 +240,9 @@ class Server:
         # --port=0 is ever used, where the server picks the port itself.
         port = event.get("port")
         if port and int(port) != int(self.port):
-            print("Netplay server is listening on port", port)
+            logger.info("Netplay server is listening on port %s", port)
             self.port = int(port)
-        print("Netplay server is listening on port", self.port)
+        logger.info("Netplay server is listening on port %s", self.port)
 
     def __read_ready_line(self):
         """Read the server's one-line readiness event from stdout.
@@ -287,25 +289,27 @@ class Server:
         self.process = None
         if process.poll() is not None:
             return
-        print("Server.stop")
+        logger.debug("Server.stop")
         try:
             # Closing stdin makes the server cancel its context: it sends
             # ERROR_GAME_STOPPED to any connected players, then exits.
             if process.stdin is not None:
                 process.stdin.close()
         except Exception:
-            traceback.print_exc()
+            logger.exception("Could not close the netplay server's input")
         try:
             process.wait(timeout=STOP_TIMEOUT)
             return
         except subprocess.TimeoutExpired:
-            print("Netplay server did not exit on its own, killing it")
+            logger.warning(
+                "Netplay server did not exit on its own, killing it"
+            )
         except Exception:
-            traceback.print_exc()
+            logger.exception("Could not wait for the netplay server to exit")
         try:
             process.kill()
         except Exception:
-            traceback.print_exc()
+            logger.exception("Could not kill the netplay server")
 
     def kill(self):
         """Deprecated alias for stop(), which shuts the server down cleanly."""

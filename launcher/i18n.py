@@ -1,11 +1,13 @@
 import gettext as gettext_module
 import locale
+import logging
 import os
 import sys
-import traceback
 
 import fsboot
 from fsbc.settings import Settings
+
+logger = logging.getLogger(__name__)
 
 _initialized = False
 
@@ -36,14 +38,14 @@ def initialize_locale(language=None):
     if language is None:
         language = Settings.instance()["language"]
 
-    print("[I18N] Initialize_locale language =", language)
+    logger.debug("Initialize_locale language = %s", language)
     loc = language
     if not loc:
         try:
             loc = _default_language()
-            print("[I18N] Locale is", loc)
+            logger.debug("Locale is %s", loc)
         except Exception:
-            print("[I18N] Exception while checking locale")
+            logger.warning("Exception while checking locale")
             loc = ""
         if not loc:
             loc = ""
@@ -56,8 +58,8 @@ def initialize_locale(language=None):
             c_loc = CoreFoundation.CFLocaleCopyCurrent()
             loc = CoreFoundation.CFLocaleGetIdentifier(c_loc)
         except Exception:
-            traceback.print_exc()
-        print("[I18N] OS X locale", loc)
+            logger.exception("Could not get the OS X locale")
+        logger.debug("OS X locale %s", loc)
 
     dirs = [
         os.path.join(fsboot.executable_dir(), "share"),
@@ -71,7 +73,7 @@ def initialize_locale(language=None):
     locale_base = None
     for dir_ in dirs:
         check = os.path.join(dir_, "fs-uae-launcher", "share-dir")
-        print("[I18N] Checking", check)
+        logger.debug("Checking %s", check)
         if not os.path.exists(check):
             continue
         locale_base = os.path.join(dir_, "locale")
@@ -102,15 +104,14 @@ def initialize_locale(language=None):
                 locale_base = p
 
     if locale_base:
-        print("[I18N] bindtextdomain fs-uae-launcher:", locale_base)
+        logger.debug("bindtextdomain fs-uae-launcher: %s", locale_base)
         gettext_module.bindtextdomain("fs-uae-launcher", locale_base)
 
     mo_path = None
     if locale_base:
-        print(
-            "[I18N] find translations for",
+        logger.debug(
+            "find translations for %s in local directory %s",
             loc,
-            "in local directory",
             locale_base,
         )
         try:
@@ -120,15 +121,15 @@ def initialize_locale(language=None):
         except Exception as e:
             # a bug in openSUSE 12.2's gettext.py can cause an exception
             # in gettext.find (checking len of None).
-            print(repr(e))
+            logger.warning("Could not find translations: %s", e)
     else:
-        print("[I18N]  No locale directory found")
-    print("[I18N] Path to mo file:", mo_path)
+        logger.debug("No locale directory found")
+    logger.debug("Path to mo file: %s", mo_path)
 
     translations = gettext_module.translation(
         "fs-uae-launcher", locale_base, [loc], fallback=True
     )
-    print("[I18N] Translations object:", translations)
+    logger.debug("Translations object: %s", translations)
 
 
 def gettext(msg):

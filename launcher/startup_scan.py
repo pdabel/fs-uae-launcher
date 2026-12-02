@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import os
 
 from fsbc.paths import Paths
@@ -10,6 +11,8 @@ from fsgs.amiga.rommanager import ROMManager
 from fsgs.context import fsgs
 from launcher.configuration_scanner import ConfigurationScanner
 from launcher.launcher_settings import LauncherSettings
+
+logger = logging.getLogger(__name__)
 
 
 class StartupScan:
@@ -23,21 +26,26 @@ class StartupScan:
         cls._config_scanned = True
 
         configs_dir = FSGSDirectories.get_configurations_dir()
-        print("config_startup_scan", configs_dir)
-        print(LauncherSettings.settings)
+        logger.debug("config_startup_scan %s", configs_dir)
+        # Key names only: the values may hold secrets.
+        logger.debug(
+            "Settings keys: %s", ", ".join(sorted(LauncherSettings.settings))
+        )
 
         settings_mtime = LauncherSettings.get("configurations_dir_mtime")
         dir_mtime = cls.get_dir_mtime_str(configs_dir)
         if settings_mtime == dir_mtime + "+" + str(Database.VERSION):
-            print("... mtime not changed", settings_mtime, dir_mtime)
+            logger.debug(
+                "... mtime not changed %s %s", settings_mtime, dir_mtime
+            )
             return
 
         database = Database.get_instance()
         file_database = FileDatabase.get_instance()
 
-        print("... database.find_local_configurations")
+        logger.debug("... database.find_local_configurations")
         local_configs = Database.get_instance().find_local_configurations()
-        print("... walk configs_dir")
+        logger.debug("... walk configs_dir")
         for dir_path, dir_names, file_names in os.walk(configs_dir):
             for file_name in file_names:
                 if not file_name.endswith(".fs-uae"):
@@ -49,7 +57,7 @@ class StartupScan:
                     continue
                 name, ext = os.path.splitext(file_name)
                 scanner = ConfigurationScanner()
-                print("[startup] adding config", path)
+                logger.debug("adding config %s", path)
                 file_database.delete_file(path=path)
                 with open(path, "rb") as f:
                     sha1 = hashlib.sha1(f.read()).hexdigest()
@@ -64,10 +72,10 @@ class StartupScan:
 
         for path, config_id in local_configs.items():
             if config_id is not None:
-                print("[startup] removing configuration", path)
+                logger.debug("removing configuration %s", path)
                 database.delete_game(id=config_id)
                 file_database.delete_file(path=path)
-        print("... commit")
+        logger.debug("... commit")
         database.commit()
 
         LauncherSettings.set(
@@ -81,17 +89,17 @@ class StartupScan:
             return
         cls._kickstart_scanned = True
 
-        print("kickstart_startup_scan")
+        logger.debug("kickstart_startup_scan")
         kickstarts_dir = FSGSDirectories.get_kickstarts_dir()
         if LauncherSettings.get(
             "kickstarts_dir_mtime"
         ) == cls.get_dir_mtime_str(kickstarts_dir):
-            print("... mtime not changed")
+            logger.debug("... mtime not changed")
         else:
             file_database = FileDatabase.get_instance()
-            print("... database.find_local_roms")
+            logger.debug("... database.find_local_roms")
             local_roms = file_database.find_local_roms()
-            print("... walk kickstarts_dir")
+            logger.debug("... walk kickstarts_dir")
             for dir_path, dir_names, file_names in os.walk(kickstarts_dir):
                 for file_name in file_names:
                     if not file_name.lower().endswith(
@@ -103,14 +111,14 @@ class StartupScan:
                         local_roms[path] = None
                         # already exists in database
                         continue
-                    print("[startup] adding kickstart", path)
+                    logger.debug("adding kickstart %s", path)
                     ROMManager.add_rom_to_database(path, file_database)
-            print(local_roms)
+            logger.debug("%s", local_roms)
             for path, file_id in local_roms.items():
                 if file_id is not None:
-                    print("[startup] removing kickstart", path)
+                    logger.debug("removing kickstart %s", path)
                     file_database.delete_file(id=file_id)
-            print("... commit")
+            logger.debug("... commit")
             file_database.commit()
             LauncherSettings.set(
                 "kickstarts_dir_mtime", cls.get_dir_mtime_str(kickstarts_dir)
@@ -140,7 +148,7 @@ class StartupScan:
                 path = Paths.join(dir_path, file_name)
                 if file_database.find_file(path=path):
                     continue
-                print("[startup] adding kickstart", path)
+                logger.debug("[startup] adding kickstart %s", path)
                 ROMManager.add_rom_to_database(path, file_database)
 
     @staticmethod

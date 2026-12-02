@@ -1,6 +1,6 @@
+import logging
 import threading
 import time
-import traceback
 
 import fsui
 from fsgs.Database import Database
@@ -14,6 +14,8 @@ from launcher.gamescanner import GameScanner
 from launcher.launcher_config import LauncherConfig
 from launcher.launcher_settings import LauncherSettings
 from launcher.launcher_signal import LauncherSignal
+
+logger = logging.getLogger(__name__)
 
 
 class Scanner:
@@ -37,7 +39,7 @@ class Scanner:
                 cls._scan_thread(database)
         except Exception as e:
             cls.error = str(e)
-            traceback.print_exc()
+            logger.exception("Scan failed")
 
         def on_done():
             LauncherSettings.set("last_scan", str(time.time()))
@@ -117,9 +119,9 @@ class Scanner:
         update_game_database=False,
         purge_other_dirs=False,
     ):
-        print("Scanner.start")
+        logger.debug("Scanner.start")
         if cls.running:
-            print("scan already in progress")
+            logger.debug("scan already in progress")
             return
         cls.paths = paths[:]
         cls.running = True

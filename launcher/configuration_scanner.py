@@ -1,3 +1,4 @@
+import logging
 import os
 import shutil
 import tempfile
@@ -5,6 +6,8 @@ import tempfile
 from fsgs.filedatabase import FileDatabase
 from fsgs.util.gamenameutil import GameNameUtil
 from .i18n import gettext
+
+logger = logging.getLogger(__name__)
 
 
 class ConfigurationScanner:
@@ -49,7 +52,7 @@ class ConfigurationScanner:
                 game_id, self.create_search_terms(name)
             )
 
-            print(config_path_ids)
+            logger.debug("%s", config_path_ids)
             try:
                 del config_path_ids[path]
             except KeyError:
@@ -158,7 +161,9 @@ class ConfigurationScanner:
                 raise
         finally:
             if removed and os.path.lexists(backup):
-                print("Configuration recovery copy retained at", backup)
+                logger.warning(
+                    "Configuration recovery copy retained at %s", backup
+                )
             else:
                 shutil.rmtree(temporary)
 

@@ -1,12 +1,14 @@
 import hashlib
+import logging
 import os
-import traceback
 
 from fsbc.paths import Paths
 from fsgs.archive import Archive, archive_extensions
 from fsgs.filedatabase import FileDatabase
 from fsgs.amiga.rommanager import ROMManager
 from .i18n import gettext
+
+logger = logging.getLogger(__name__)
 
 
 class FileScanner(object):
@@ -76,7 +78,7 @@ class FileScanner(object):
 
         for dir_ in scan_dirs:
             if not os.path.exists(dir_):
-                print("[FILES] Scanner: Directory does not exist:", dir_)
+                logger.warning("Scanner: Directory does not exist: %s", dir_)
                 continue
             # this is important to make sure the database is portable across
             # operating systems
@@ -88,7 +90,7 @@ class FileScanner(object):
 
             self.scan_dir(file_database, dir_)
 
-            print("Remaining files:", self.database_file_ids)
+            logger.debug("Remaining files: %s", self.database_file_ids)
             self.purge_file_ids(self.database_file_ids)
 
             self.set_status(
@@ -96,7 +98,7 @@ class FileScanner(object):
             )
             # update last_file_insert and last_file_delete
             file_database.update_last_event_stamps()
-            print("[FILES] FileScanner.scan - committing data")
+            logger.debug("FileScanner.scan - committing data")
             file_database.commit()
 
         if self.purge_other_dirs:
@@ -108,7 +110,7 @@ class FileScanner(object):
             self.set_status(
                 gettext("Scanning files"), gettext("Committing data...")
             )
-            print("[FILES] FileScanner.scan - committing data")
+            logger.debug("FileScanner.scan - committing data")
             file_database.commit()
 
     def scan_dir(self, file_database, dir_, all_files=False):
@@ -140,7 +142,7 @@ class FileScanner(object):
             try:
                 self.scan_file(file_database, path)
             except Exception:
-                traceback.print_exc()
+                logger.exception("Could not scan file %s", path)
 
     def scan_file(self, file_database, path):
         name = os.path.basename(path)
@@ -156,7 +158,7 @@ class FileScanner(object):
         try:
             st = os.stat(path)
         except Exception:
-            print("[FILES] WARNING: Error stat-ing file", repr(path))
+            logger.warning("Error stat-ing file %r", path)
             return
         size = st.st_size
         mtime = int(st.st_mtime)
@@ -212,21 +214,21 @@ class FileScanner(object):
             f = archive.open(path)
             data = f.read(16)
             if len(data) == 16 and data.startswith(b"NES\x1a"):
-                print("Stripping iNES header for", path)
+                logger.debug("Stripping iNES header for %s", path)
                 filter_name = "Skip(16)"
             raw_sha1_obj.update(data)
         elif ext == ".a78":
             f = archive.open(path)
             data = f.read(128)
             if len(data) == 128 and data[1:10] == b"ATARI7800":
-                print("Stripping A78 header for", path)
+                logger.debug("Stripping A78 header for %s", path)
                 filter_name = "Skip(128)"
             raw_sha1_obj.update(data)
         elif ext == ".smc":
             f = archive.open(path)
             data = f.read(512)
             if len(data) == 512 and all(map(lambda x: x == 0, data[48:])):
-                print("Stripping SMC header for", path)
+                logger.debug("Stripping SMC header for %s", path)
                 filter_name = "Skip(512)"
             raw_sha1_obj.update(data)
         elif ext in [".v64", ".n64"]:
@@ -297,14 +299,12 @@ class FileScanner(object):
                 filter_sha1 = filter_data["sha1"]
                 filter_size = len(filter_data["data"])
             except Exception:
-                import traceback
-
-                traceback.print_exc()
+                logger.exception("Could not decrypt ROM %s", path)
                 filter_sha1 = None
             if filter_sha1:
                 if filter_sha1 != sha1:
-                    print(
-                        f"[Files] Found encrypted rom {sha1} => {filter_sha1}"
+                    logger.debug(
+                        "Found encrypted rom %s => %s", sha1, filter_sha1
                     )
                     # sha1 is now the decrypted sha1, not the actual sha1 of the
                     # file itself, a bit ugly, since md5 and crc32 are still

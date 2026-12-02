@@ -1,13 +1,15 @@
+import logging
 import re
 import subprocess
 import sys
-import traceback
 
 from fsgs.amiga.fsuaedevicehelper import FSUAEDeviceHelper
 from launcher.i18n import gettext
 from launcher.launcher_settings import LauncherSettings
 from launcher.launcher_signal import LauncherSignal
 from launcher.option import Option
+
+logger = logging.getLogger(__name__)
 
 
 class Device:
@@ -85,7 +87,7 @@ class DeviceManager:
 
     @classmethod
     def init_fsuae(cls):
-        print("DeviceManager: finding connected joysticks")
+        logger.debug("DeviceManager: finding connected joysticks")
         try:
             p = FSUAEDeviceHelper.start_with_args(
                 ["--list"], stdout=subprocess.PIPE
@@ -93,10 +95,9 @@ class DeviceManager:
             joysticks = p.stdout.read()
             p.wait()
         except Exception:
-            print("exception while listing joysticks and devices")
-            traceback.print_exc()
+            logger.exception("exception while listing joysticks and devices")
             return
-        print(repr(joysticks))
+        logger.debug("%r", joysticks)
         # If the character conversion fails, replace will ensure that
         # as much as possible succeeds. The joystick in question will
         # not be pre-selectable in the launcher, but the other ones will
@@ -295,14 +296,14 @@ class DeviceManager:
         for port_ in range(1, 4 + 1):
             key = f"{platform}_port_{port_}"
             value = config.get(key)
-            print(key, value)
+            logger.debug("%s = %s", key, value)
             for device in cls.devices:
                 if device.id == value:
                     device.port = port_
                     break
 
-        print("before auto-fill")
-        print(ports)
+        logger.debug("before auto-fill")
+        logger.debug("%s", ports)
 
         def auto_fill(port, type):
             mode = config.get(f"{platform}_port_{port}_type")
@@ -313,7 +314,7 @@ class DeviceManager:
                 except KeyError:
                     mode = ""
 
-            print("mode for", port, "is", mode)
+            logger.debug("mode for %s is %s", port, mode)
             if cls.is_mouse_device(mode):
                 mode = "mouse"
 
@@ -365,13 +366,13 @@ class DeviceManager:
             auto_fill(p, "mouse")
         for p in [1, 2, 3, 4]:
             auto_fill(p, "joystick")
-            print("auto-fill", p, "=", ports[p])
+            logger.debug("auto-fill %s = %s", p, ports[p])
         return ports
 
     @classmethod
     def get_non_amiga_device_for_port(cls, config, port):
         ports = cls.get_non_amiga_devices_for_ports(config)
-        print(ports, port)
+        logger.debug("%s %s", ports, port)
         return ports[port]
 
     @classmethod
