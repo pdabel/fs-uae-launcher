@@ -96,6 +96,31 @@ def test_secrets_are_masked_in_both_outputs(log_env):
         assert "author wrote tokens: 3" in text
 
 
+def test_auth_header_credentials_and_escaped_quotes_are_masked(log_env):
+    console = setup(log_env)
+    log = logging.getLogger("s")
+    log.info("Authorization: Bearer abc123 sent")
+    log.info("Authorization: Basic dXNlcjpwYXNz")
+    log.info("%s", r'{"password": "hun\"ter2 more"}')
+    for text in (console.getvalue(), "\n".join(read_lines(log_env))):
+        assert "abc123" not in text and "dXNlcjpwYXNz" not in text
+        assert "ter2" not in text and "more" not in text
+        assert "Authorization: *** sent" in text
+
+
+def test_secrets_in_tracebacks_and_stacks_are_masked(log_env):
+    console = setup(log_env)
+    log = logging.getLogger("s")
+    try:
+        raise ValueError("bad password=hunter2")
+    except ValueError:
+        log.exception("failed")
+    log.info("stack check", stack_info=True)  # password=swordfish
+    for text in (console.getvalue(), "\n".join(read_lines(log_env))):
+        assert "ValueError: bad password=***" in text
+        assert "hunter2" not in text and "swordfish" not in text
+
+
 def test_secret_in_record_args_is_masked(log_env):
     console = setup(log_env)
     logging.getLogger("s").info("--password=%s", "hunter2")

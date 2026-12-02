@@ -101,7 +101,11 @@ _SECRET_RE = re.compile(
         \s*[=:]\s*
     )
     (?P<value>
-        "[^"]*" | '[^']*' | [^\s,;&)\]}]+
+        # Quoted values may contain escaped quotes ("a\"b").
+        "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)*'
+        # An HTTP auth scheme is followed by the credential itself.
+        | (?:Bearer|Basic|Digest|Token|Negotiate)\s+[^\s,;&)\]}]+
+        | [^\s,;&)\]}]+
     )
     """,
     re.IGNORECASE | re.VERBOSE,
@@ -125,6 +129,18 @@ class RedactSecrets(logging.Filter):
             # Arguments may hold the secret, so keep only the final text.
             record.msg = redacted
             record.args = ()
+        # getMessage() leaves out tracebacks and stacks, which can quote
+        # secrets too. Formatters reuse a set exc_text instead of
+        # formatting exc_info again, so the masked text is what gets
+        # written.
+        if record.exc_info and not record.exc_text:
+            record.exc_text = logging.Formatter().formatException(
+                record.exc_info
+            )
+        if record.exc_text:
+            record.exc_text = redact_secrets(record.exc_text)
+        if record.stack_info:
+            record.stack_info = redact_secrets(record.stack_info)
         return True
 
 
