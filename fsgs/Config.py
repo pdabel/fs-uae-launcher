@@ -1,3 +1,4 @@
+import logging
 import sys
 
 from collections import defaultdict
@@ -5,6 +6,8 @@ from collections import defaultdict
 from fsbc import settings
 from fsgs.option import Option
 from .contextaware import ContextAware
+
+logger = logging.getLogger(__name__)
 
 
 class Config(ContextAware):
@@ -76,7 +79,19 @@ class Config(ContextAware):
             if old_config.get(changed_key, None) == changed_value:
                 return
             if self.log_config:
-                print(f"[CONFIG] set {changed_key} to {changed_value}")
+                shown = changed_value
+                if any(
+                    word in changed_key
+                    for word in (
+                        "username",
+                        "password",
+                        "token",
+                        "auth",
+                        "email",
+                    )
+                ):
+                    shown = "*CENSORED*"
+                logger.debug("Set %s to %s", changed_key, shown)
             add_changed_key(changed_key)
             self.values[changed_key] = changed_value
 

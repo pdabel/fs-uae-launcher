@@ -1,8 +1,11 @@
 from os import path
+import logging
 import platform
 
 from fsbc.system import System
 import fsboot
+
+logger = logging.getLogger(__name__)
 
 X86_MACHINES = ["x86", "i386", "i486", "i586", "i686"]
 X86_64_MACHINES = ["x86_64", "x86-64", "amd64"]
@@ -27,13 +30,13 @@ known_executables = {
 
 class PluginExecutableFinder:
     def find_executable(self, name: str):
-        print("Find executable:", name)
+        logger.debug("Find executable: %s", name)
         exe_file = find_executable(name)
         if exe_file:
             exe_file = path.normpath(exe_file)
-            print("->", exe_file)
+            logger.debug("-> %s", exe_file)
             return exe_file
-        print("-> None")
+        logger.debug("-> None")
         return None
 
 
@@ -59,7 +62,7 @@ def find_executable(name: str):
 
 
 def find_executable_in_development_project_dir(name: str):
-    print("- Find executable in development project dir")
+    logger.debug("- Find executable in development project dir")
     plugin_name = known_executables.get(name)
     if plugin_name is None:
         return None
@@ -81,7 +84,7 @@ def find_executable_in_development_project_dir(name: str):
 
 
 def find_executable_in_plugins_dir(name: str):
-    print("- Find executable in plugins dir")
+    logger.debug("- Find executable in plugins dir")
     plugin_name = known_executables.get(name)
     if plugin_name is None:
         return None
@@ -92,7 +95,7 @@ def find_executable_in_plugins_dir(name: str):
     )
     if exe_file:
         return exe_file
-    print("  Looking in legacy plugin directories")
+    logger.debug("  Looking in legacy plugin directories")
     plugins_dir = path.join(base_dir, "Plugins")
     exe_file = find_executable_in_dir_containing_plugin(
         name, plugins_dir, plugin_name
@@ -109,7 +112,7 @@ def find_executable_in_plugins_dir(name: str):
 
 
 def find_executable_in_side_by_side_app_bundle(name: str):
-    print("- Find executable in side-by-side app bundle")
+    logger.debug("- Find executable in side-by-side app bundle")
     plugin_name = known_executables.get(name)
     if plugin_name is None:
         return None
@@ -121,13 +124,13 @@ def find_executable_in_side_by_side_app_bundle(name: str):
 
 
 def find_executable_in_side_by_side_plugin(name: str):
-    print("- Find executable in side-by-side plugin")
+    logger.debug("- Find executable in side-by-side plugin")
     plugin_name = known_executables.get(name)
     if plugin_name is None:
         return None
     plugin_dir = fsboot.plugin_dir()
     if plugin_dir is None:
-        print("  Not running in a plugin")
+        logger.debug("  Not running in a plugin")
         return None
     plugins_dir = path.join(plugin_dir, "..")
     return find_executable_in_dir_containing_plugin(
@@ -158,7 +161,7 @@ def find_executable_in_dir_or_app(name: str, dir: str, plugin_name: str):
 
 def find_executable_side_by_side(name: str):
     """Find executable side by side, for example in /usr/bin or similar."""
-    print("- Find executable side-by-side")
+    logger.debug("- Find executable side-by-side")
     exe_file = path.join(fsboot.executable_dir(), get_exe_name(name))
     if check_executable(exe_file):
         return exe_file
@@ -194,8 +197,8 @@ def arch_name() -> str:
 
 def check_executable(exe_file: str) -> bool:
     if path.isfile(exe_file):
-        print(f"  Check executable {exe_file}: YES")
+        logger.debug("  Check executable %s: YES", exe_file)
         return True
     else:
-        print(f"  Check executable {exe_file}: NO")
+        logger.debug("  Check executable %s: NO", exe_file)
         return False

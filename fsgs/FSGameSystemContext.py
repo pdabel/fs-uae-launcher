@@ -1,10 +1,11 @@
+import logging
 import os
 import shutil
 import threading
 import time
-import traceback
 import weakref
 from fsbc.application import call_after
+from fsbc.logging import redact_secrets
 from fsbc.paths import Paths
 from fsbc.util import unused
 from fsgs.archive import Archive
@@ -17,6 +18,8 @@ from fsgs.download import Downloader, offline_mode
 from fsgs.network import is_http_url
 from fsgs.ogd.locker import is_locker_enabled, open_locker_uri
 from fsgs.plugins.pluginmanager import PluginManager
+
+logger = logging.getLogger(__name__)
 
 
 class NotFoundError(RuntimeError):
@@ -113,7 +116,7 @@ class FileContext(BaseContext):
             return Archive(uri).open(uri)
 
     def open(self, uri, prefer_path=False):
-        print("[FILES] Open", uri)
+        logger.debug("Open %s", uri)
         while isinstance(uri, str):
             uri = self.convert_uri(uri, prefer_path=prefer_path)
         if prefer_path and isinstance(uri, File):
@@ -150,12 +153,12 @@ class FileContext(BaseContext):
                             license_code
                         )
                     except Exception:
-                        traceback.print_exc()
+                        logger.exception("Could not show license information")
                 finally:
                     license_status["done"] = True
 
             if license_code:
-                print("URL", url, "has license code", license_code)
+                logger.info("URL %s has license code %s", url, license_code)
                 call_after(show_license_code)
                 while not license_status["done"]:
                     time.sleep(0.1)
@@ -180,7 +183,7 @@ class FileContext(BaseContext):
 
     def on_show_license_information(self, license_text):
         unused(license_text)
-        print("*** on_show_license_information not implemented ***")
+        logger.error("on_show_license_information not implemented")
         raise Exception("on_show_license_information not implemented")
 
     def copy_game_file(self, src, dst):
@@ -203,7 +206,7 @@ class FileContext(BaseContext):
             raise NotFoundError(f"Could not find file for {src}")
 
         if os.path.exists(dst):
-            print("removing existing file", dst)
+            logger.debug("Removing existing file %s", dst)
             os.remove(dst)
 
         if isinstance(ifs, str):
@@ -230,17 +233,17 @@ class FileContext(BaseContext):
                     if not data:
                         break
                     ofs.write(data)
-            print("rename file from", dst_partial, "to", dst)
+            logger.debug("Rename file from %s to %s", dst_partial, dst)
             os.rename(dst_partial, dst)
 
     def download_game_file_archive(self, url):
-        print("\ndownload_game_file_archive", url)
+        logger.debug("Download game file archive %s", url)
         archive_path = Downloader.cache_file_from_url(url)
         archive = Archive(archive_path)
         archive_files = archive.list_files()
-        print(archive_files)
+        logger.debug("Archive files: %s", archive_files)
         for name in archive_files:
-            print(name)
+            logger.debug("Archive file: %s", name)
             ifs = archive.open(name)
             data = ifs.read()
             Downloader.cache_data(data)
@@ -252,7 +255,6 @@ class FileContext(BaseContext):
         # the downloaded archive is no longer needed, now that we have
         # extracted all the files
         os.remove(archive_path)
-        print("\n")
 
 
 class FSGameSystemContext(object):
@@ -344,17 +346,17 @@ class FSGameSystemContext(object):
 
     # noinspection PyMethodMayBeStatic
     def find_preferred_game_variant(self, game_uuid):
-        print("find_preferred_game_variant game_uuid =", game_uuid)
+        logger.debug("Find preferred game variant game_uuid = %s", game_uuid)
         return self.get_ordered_game_variants(game_uuid)[0]["uuid"]
 
     # noinspection PyMethodMayBeStatic
     def get_ordered_game_variants(self, game_uuid):
-        print("get_ordered_game_variants game_uuid =", game_uuid)
+        logger.debug("Get ordered game variants game_uuid = %s", game_uuid)
         from .Database import Database
 
         database = Database.instance()
         variants = database.find_game_variants_new(game_uuid=game_uuid)
-        print(variants)
+        logger.debug("Variants: %s", variants)
         sortable_items = []
         for i, variant in enumerate(variants):
             game_database = self.game_database(variant["database"])
@@ -383,9 +385,9 @@ class FSGameSystemContext(object):
             )
             sortable_items.append((sort_key, i, variant))
         ordered_list = [x[2] for x in sorted(sortable_items)]
-        print("ordered variant list:")
+        logger.debug("Ordered variant list:")
         for variant in ordered_list:
-            print("-", variant["name"])
+            logger.debug("- %s", variant["name"])
         select_index = None
         if select_index is None:
             # default index selection
@@ -478,16 +480,16 @@ class GameContext(object):
         return doc
 
     def set_from_variant_uuid(self, database_name, variant_uuid):
-        print("set_from_variant_uuid", database_name, variant_uuid)
+        logger.debug(
+            "Set from variant uuid %s %s", database_name, variant_uuid
+        )
         game_database = self.fsgs.game_database(database_name)
         doc = self.get_game_values_for_uuid(game_database, variant_uuid)
 
         if not doc.get("_type", "") == "2":
             return {}
-        print("")
         for key in sorted(doc.keys()):
-            print(f" * {key} = {doc[key]}")
-        print("")
+            logger.debug("%s", redact_secrets(f"{key} = {doc[key]}"))
 
         platform_id = doc["platform"]
         self.platform.id = platform_id

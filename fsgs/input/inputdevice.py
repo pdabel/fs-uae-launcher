@@ -1,3 +1,4 @@
+import logging
 import os
 import io
 from configparser import ConfigParser
@@ -6,6 +7,8 @@ from fsbc.util import memoize
 from fsgs.FSGSDirectories import FSGSDirectories
 from fsgs.context import fsgs
 from fsbc.resources import Resources
+
+logger = logging.getLogger(__name__)
 
 
 class MissingPlatformSupportException(Exception):
@@ -67,7 +70,9 @@ class InputDevice(object):
             if hasattr(self, method_name):
                 getattr(self, method_name)(name, sclist=sclist)
             else:
-                print(f"{name} does not support platform {platform}")
+                logger.warning(
+                    "%s does not support platform %s", name, platform
+                )
                 raise MissingPlatformSupportException(
                     "No input device support for platform"
                 )
@@ -75,7 +80,7 @@ class InputDevice(object):
             old_name = self.name
             self.configure_version_2(multiple=multiple)
             if self.name != old_name:
-                print(self.id, "=>", repr(self.name))
+                logger.debug("%s => %r", self.id, self.name)
 
     def decorate_name_with_number(self):
         if "#" in self.id:
@@ -116,10 +121,10 @@ class InputDevice(object):
     @staticmethod
     @memoize
     def get_config_files():
-        print("get_config_files")
+        logger.debug("Get config files")
         configs = {}
         manifest = Resources("fsgs").read("res/input/manifest.txt")
-        print("opened input manifest")
+        logger.debug("Opened input manifest")
         for line in manifest.split(b"\n"):
             line = line.decode("UTF-8")
             path = line.strip()
@@ -135,39 +140,40 @@ class InputDevice(object):
                 configs[name] = "fsgs:res/input/" + path
 
         controllers_dir = fsgs.amiga.get_controllers_dir()
-        print("read configs from controllers_dir at", controllers_dir)
+        logger.debug(
+            "Read configs from controllers_dir at %s", controllers_dir
+        )
         if os.path.exists(controllers_dir):
             for file_name in os.listdir(controllers_dir):
                 if file_name.endswith(".conf"):
                     name, ext = os.path.splitext(file_name)
                     path = os.path.join(controllers_dir, file_name)
-                    print(" -", path)
+                    logger.debug(" - %s", path)
                     configs[name] = path
         keyboards_dir = os.path.join(
             FSGSDirectories.get_data_dir(), "Devs", "Keyboards"
         )
-        print("read configs from controllers_dir at", keyboards_dir)
+        logger.debug("Read configs from controllers_dir at %s", keyboards_dir)
         if os.path.exists(keyboards_dir):
             for file_name in os.listdir(keyboards_dir):
                 if file_name.endswith(".ini"):
                     name, ext = os.path.splitext(file_name)
                     path = os.path.join(keyboards_dir, file_name)
-                    print(" -", path)
+                    logger.debug(" - %s", path)
                     configs[name] = path
 
         return configs
 
     def read_config(self, config_name, config, platform, multiple):
-        print("read_config", config_name)
+        logger.debug("Read config %s", config_name)
         configs = self.get_config_files()
-        print(config_name in configs)
+        logger.debug("Config found: %s", config_name in configs)
         try:
             path = configs[config_name]
         except KeyError:
-            print(
-                "no config file found for",
-                repr(self.sdl_name),
-                "=",
+            logger.warning(
+                "No config file found for %r = %s",
+                self.sdl_name,
                 config_name,
             )
             if platform:
@@ -177,9 +183,9 @@ class InputDevice(object):
             else:
                 return
         cp = ConfigParser()
-        print(path, os.path.exists(path))
+        logger.debug("%s exists: %s", path, os.path.exists(path))
         if path.startswith("fsgs:"):
-            print("reading config from stream", path)
+            logger.debug("Reading config from stream %s", path)
             input_stream = Resources("fsgs").stream(path.split(":", 1)[1])
             with io.TextIOWrapper(input_stream, "UTF-8") as f:
                 cp.read_file(f)
@@ -224,7 +230,7 @@ class InputDevice(object):
         self.config = self.configure(self.platform, multiple=multiple)
 
     def configure(self, platform, multiple=True):
-        print("CONFIGURE", platform, self.name, self.sdl_name)
+        logger.debug("Configure %s %s %s", platform, self.name, self.sdl_name)
 
         name_lower = self.sdl_name.lower()
         name = ""

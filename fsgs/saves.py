@@ -1,3 +1,4 @@
+import logging
 import os
 import shutil
 import warnings
@@ -6,6 +7,8 @@ from configparser import ConfigParser
 from fsgs.FSGSDirectories import FSGSDirectories
 from fsgs.GameChangeHandler import GameChangeHandler
 from fsgs.util.gamenameutil import GameNameUtil
+
+logger = logging.getLogger(__name__)
 
 
 class SaveHandler(object):
@@ -139,9 +142,9 @@ class SaveHandler(object):
 
     def cleanup(self):
         save_dir = self.save_dir_path()
-        print("[SAVES] Cleanup", save_dir)
+        logger.debug("Cleanup %s", save_dir)
         if not os.path.exists(save_dir):
-            print("[SAVES] Save dir does not exist, no need to clean up")
+            logger.debug("Save dir does not exist, no need to clean up")
             return
         erase = True
         for dir_path, dir_name, file_names in os.walk(save_dir):
@@ -149,13 +152,13 @@ class SaveHandler(object):
                 if file_name != "Save.ini":
                     erase = False
         if not erase:
-            print("[SAVES] Save data found, will not erase save dir")
+            logger.debug("Save data found, will not erase save dir")
             for item in os.listdir(save_dir):
                 sub_dir = os.path.join(save_dir, item)
                 if os.path.isdir(sub_dir):
                     self.cleanup_sub_dir(sub_dir)
             return
-        print("[SAVES] No save data found, erasing save dir!")
+        logger.debug("No save data found, erasing save dir")
         shutil.rmtree(save_dir)
 
     def cleanup_sub_dir(self, sub_dir):
@@ -165,7 +168,7 @@ class SaveHandler(object):
             for _ in file_names:
                 # At least one file was found
                 return
-        print("[SAVES] Removing empty dir:", sub_dir)
+        logger.debug("Removing empty dir %s", sub_dir)
         shutil.rmtree(sub_dir)
 
     # -------------------------------------------------------------- legacy ---

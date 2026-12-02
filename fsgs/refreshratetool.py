@@ -1,8 +1,10 @@
+import logging
 import re
 import subprocess
-import traceback
 
 from fsbc.system import windows, macosx
+
+logger = logging.getLogger(__name__)
 
 if windows:
     # noinspection PyUnresolvedReferences
@@ -54,8 +56,8 @@ class RefreshRateTool(object):
                 height = Quartz.CGDisplayModeGetHeight(current_mode)
                 refresh = Quartz.CGDisplayModeGetRefreshRate(current_mode)
                 if not refresh:
-                    print(
-                        "WARNING: returned refresh rate was 0. assuming 60 Hz"
+                    logger.warning(
+                        "Returned refresh rate was 0, assuming 60 Hz"
                     )
                     refresh = 60
                 flags = 0
@@ -90,7 +92,7 @@ class RefreshRateTool(object):
             width, height = resolution.split("x")
             width = int(width)
             height = int(height)
-            print(rates)
+            logger.debug("Rates: %s", rates)
             for rate in rates:
                 if rate[-1] == "*":
                     refresh = float(rate[:-1])
@@ -122,7 +124,7 @@ class RefreshRateTool(object):
         try:
             return self._screens_xrandr()
         except Exception:
-            traceback.print_exc()
+            logger.exception("Could not read screens from xrandr")
             return {}
 
     @staticmethod
@@ -156,7 +158,7 @@ class RefreshRateTool(object):
                     if "x" not in part or "+" not in part:
                         continue
                     geom = part.replace("x", " ").replace("+", " ")
-                    print(geom)
+                    logger.debug("Geometry: %s", geom)
                     w, h, x, y = geom.split(" ")
                     w = int(w)
                     h = int(h)
@@ -171,7 +173,7 @@ class RefreshRateTool(object):
                         "refresh_rate": 0.0,
                     }
                     screens[(x, y, w, h)] = screen
-        print(screens)
+        logger.debug("Screens: %s", screens)
         return screens
 
 

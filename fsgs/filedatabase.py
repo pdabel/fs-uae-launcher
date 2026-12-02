@@ -1,3 +1,4 @@
+import logging
 import os
 import sqlite3
 import time
@@ -6,6 +7,7 @@ from binascii import unhexlify
 from fsgs.BaseDatabase import BaseDatabase
 from fsgs.FSGSDirectories import FSGSDirectories
 
+logger = logging.getLogger(__name__)
 SENTINEL = "fae7671d-e232-4b71-b179-b3cd45995f92"
 VERSION = 5
 RESET_VERSION = 5
@@ -213,13 +215,13 @@ class FileDatabase(BaseDatabase):
         self.init()
         path = self.encode_path(path)
         cursor = self.internal_cursor()
-        print(
-            "[FILES] Add file",
-            repr(path),
-            repr(sha1),
-            repr(mtime),
-            repr(size),
-            repr(parent),
+        logger.debug(
+            "Add file %r %r %r %r %r",
+            path,
+            sha1,
+            mtime,
+            size,
+            parent,
         )
         if sha1:
             sha1 = unhexlify(sha1)

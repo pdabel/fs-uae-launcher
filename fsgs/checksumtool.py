@@ -1,8 +1,10 @@
+import logging
 import os
 import hashlib
 from fsgs.archive import Archive
 from fsgs.amiga.rommanager import ROMManager
 
+logger = logging.getLogger(__name__)
 ZERO_SHA1 = "da39a3ee5e6b4b0d3255bfef95601890afd80709"
 
 
@@ -11,7 +13,7 @@ class ChecksumTool:
         self.parent = parent
 
     def checksum(self, path):
-        print("[CHECKSUM]", repr(path))
+        logger.debug("Checksum %r", path)
         archive = Archive(path)
         if os.path.exists(path):
             size = os.path.getsize(path)
@@ -31,6 +33,6 @@ class ChecksumTool:
         return s.hexdigest()
 
     def checksum_rom(self, path):
-        print("[CHECKSUM] ROM:", repr(path))
+        logger.debug("Checksum ROM %r", path)
         archive = Archive(path)
         return ROMManager.decrypt_archive_rom(archive, path)["sha1"]

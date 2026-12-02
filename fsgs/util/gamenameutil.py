@@ -1,9 +1,11 @@
+import itertools
+import logging
 import os
 import re
 import unicodedata
-import itertools
 
 QUOTED_TERMS_RE = re.compile('["].*?["]')
+logger = logging.getLogger(__name__)
 
 
 class GameNameUtil(object):
@@ -185,7 +187,7 @@ class GameNameUtil(object):
     @classmethod
     def extract_disk_label(cls, name):
         # match '(disk xxx)' from name and also (disk xxx)(yyy)
-        print(name)
+        logger.debug("%s", name)
         base_name = ""
         primary = ""
 
@@ -244,9 +246,9 @@ class GameNameUtil(object):
 
         name = os.path.basename(path)
         if "/" in path or "\\" in path:
-            print(
-                "WARNING: slash (or backslash in extract_names arg:",
-                repr(path),
+            logger.warning(
+                "Slash (or backslash) in extract_names arg: %r",
+                path,
             )
 
         # find real case of file name
@@ -309,7 +311,7 @@ class GameNameUtil(object):
 
     @classmethod
     def extract_index_terms(cls, name, include_combinations=True, expand=True):
-        print("extract search terms for:", name)
+        logger.debug("Extract search terms for: %s", name)
 
         name = name.replace("\u00df", "ss")  # convert eszett
 
@@ -317,7 +319,7 @@ class GameNameUtil(object):
 
         new_words = []
         for word in words:
-            print("word:", word)
+            logger.debug("Word: %s", word)
             letters = [" "]
             for letter in word:
                 decomposed = unicodedata.normalize("NFD", letter)
@@ -336,9 +338,9 @@ class GameNameUtil(object):
                         if not letters[-1] == " ":
                             letters.append(" ")
             new_word = "".join(letters).strip()
-            print("- new_word:", new_word)
+            logger.debug("- new_word: %s", new_word)
             sub_words = new_word.split(" ")
-            print("- sub_words:", sub_words)
+            logger.debug("- sub_words: %s", sub_words)
             if include_combinations:
                 combinations = [sub_words]
                 if len(sub_words) > 0:
@@ -346,19 +348,19 @@ class GameNameUtil(object):
                         combinations.extend(
                             itertools.combinations(sub_words, i)
                         )
-                print("- combinations:")
+                logger.debug("- combinations:")
                 for combination in combinations:
-                    print(" ", combination)
+                    logger.debug("  %s", combination)
                     new_words.append("".join(combination))
             else:
                 new_words.extend(sub_words)
-        print("new words:", new_words)
+        logger.debug("New words: %s", new_words)
 
         terms = set()
         for word in new_words:
             try:
                 add_words = normalize_words[word]
-                print(" - replacement", word, "=>", add_words)
+                logger.debug(" - replacement %s => %s", word, add_words)
             except Exception:
                 add_words = [word]
 
@@ -370,7 +372,7 @@ class GameNameUtil(object):
                     terms.add(add_word)
 
         terms.difference_update(["a", "the", "and", "of", "for", "in"])
-        print("terms", terms)
+        logger.debug("Terms %s", terms)
         return terms
 
     @classmethod

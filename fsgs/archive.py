@@ -1,10 +1,12 @@
 import gzip
+import logging
 import lzma
 import io
 import os
-import traceback
 
 from fspy.zipfile import ZipFile
+
+logger = logging.getLogger(__name__)
 
 # This list is also used by the filescanner to add to recognized file
 # extensions.
@@ -13,8 +15,7 @@ archive_extensions = [".zip", ".rp9"]
 try:
     from lhafile import LhaFile
 except ImportError:
-    traceback.print_exc()
-    print("[ARCHIVE] LhaFile module import problem")
+    logger.exception("LhaFile module import problem")
     LhaFile = None
 else:
     archive_extensions.append(".lha")
@@ -22,8 +23,7 @@ else:
 try:
     from fsbc.seven_zip_file import SevenZipFile
 except ImportError:
-    traceback.print_exc()
-    print("[ARCHIVE] SevenZipFile module import problem")
+    logger.exception("SevenZipFile module import problem")
     SevenZipFile = None  # type: ignore[assignment, misc]
 else:
     archive_extensions.append(".7z")
@@ -225,7 +225,7 @@ def filter_open(path, stream=None):
 
 class SkipFilter:
     def __init__(self, stream, count):
-        print(f"[ARCHIVE] Skip({count}) filter for", stream)
+        logger.debug("Skip(%s) filter for %s", count, stream)
         self.stream = stream
         self.count = count
         self.strip_left = count
@@ -242,7 +242,7 @@ class SkipFilter:
 
 class ByteSwapWordsFilter:
     def __init__(self, stream):
-        print("[ARCHIVE] ByteSwapWords filter for", stream)
+        logger.debug("ByteSwapWords filter for %s", stream)
         self.stream = stream
         self._pending = b""
         self._buffer = bytearray()
@@ -292,7 +292,7 @@ class Archive(object):
         return os.path.dirname(path)
 
     def split_path(self, path):
-        print("[ARCHIVE] Split path", path)
+        logger.debug("Split path %s", path)
         if "#/" in path:
             parts = path.rsplit("#/", 1)
             archive = parts[0]
@@ -315,7 +315,7 @@ class Archive(object):
     def get_handler(self):
         if self._handler is not None:
             return self._handler
-        print("[ARCHIVE] get_handler", self.path)
+        logger.debug("Get handler %s", self.path)
         name, ext = os.path.splitext(self.path)
         ext = ext.lower()
         if ext == ".7z" and SevenZipFile is not None:
@@ -331,18 +331,20 @@ class Archive(object):
             self._handler = ZipHandler(self.path)
         except Exception as e:
             if ext == ".zip":
-                print("[ARCHIVE]", repr(e))
+                logger.warning("Could not read %s as zip: %s", self.path, e)
             try:
                 self._handler = LhaHandler(self.path)
             except Exception as e:
                 if ext == ".lha":
-                    print("[ARCHIVE]", repr(e))
+                    logger.warning(
+                        "Could not read %s as lha: %s", self.path, e
+                    )
                 self._handler = NullHandler(self.path)
         return self._handler
 
     def list_files(self):
         result = []
-        print("[ARCHIVE]", self.get_handler())
+        logger.debug("Handler: %s", self.get_handler())
         for item in self.get_handler().list_files(self.sub_path):
             result.append(self.path + "#/" + item)
         return result
@@ -366,7 +368,7 @@ class Archive(object):
         return self.get_handler().getinfo(sub_path)
 
     def open(self, path):
-        print("[Archive] Open", repr(path))
+        logger.debug("Open %r", path)
         path, sub_path = self.split_path(path)
         assert path == self.path
         if not sub_path:
