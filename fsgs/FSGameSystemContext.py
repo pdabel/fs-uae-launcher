@@ -5,7 +5,7 @@ import threading
 import time
 import weakref
 from fsbc.application import call_after
-from fsbc.logging import redact_secrets
+from fsbc.logging import is_secret_key
 from fsbc.paths import Paths
 from fsbc.util import unused
 from fsgs.archive import Archive
@@ -489,7 +489,9 @@ class GameContext(object):
         if not doc.get("_type", "") == "2":
             return {}
         for key in sorted(doc.keys()):
-            logger.debug("%s", redact_secrets(f"{key} = {doc[key]}"))
+            logger.debug(
+                "%s = %s", key, "***" if is_secret_key(key) else doc[key]
+            )
 
         platform_id = doc["platform"]
         self.platform.id = platform_id
