@@ -145,18 +145,16 @@ def test_whdload_logging_uses_lazy_arguments():
         and node.func.attr == "debug"
         and node.args
         and isinstance(node.args[0], ast.Constant)
-        and node.args[0].value == "[WHDLOAD] %s => %s"
+        and node.args[0].value == "%s => %s"
     )
     captured = []
     namespace = {
         "archive_name": "Game.lha",
         "args": ["CUSTOM1=1", "PRELOAD"],
-        "logging": SimpleNamespace(debug=lambda *args: captured.append(args)),
+        "logger": SimpleNamespace(debug=lambda *args: captured.append(args)),
     }
     eval(compile(ast.Expression(body=call), filename, "eval"), namespace)
-    assert captured == [
-        ("[WHDLOAD] %s => %s", "Game.lha", "CUSTOM1=1 PRELOAD")
-    ]
+    assert captured == [("%s => %s", "Game.lha", "CUSTOM1=1 PRELOAD")]
     record = logging.LogRecord(
         "test",
         logging.DEBUG,
@@ -166,7 +164,7 @@ def test_whdload_logging_uses_lazy_arguments():
         captured[0][1:],
         None,
     )
-    assert record.getMessage() == "[WHDLOAD] Game.lha => CUSTOM1=1 PRELOAD"
+    assert record.getMessage() == "Game.lha => CUSTOM1=1 PRELOAD"
 
 
 def test_bootstrap_f_string_templates():

@@ -254,8 +254,8 @@ class AmigaContext(BaseContext):
                 embedded_files = Amiga.get_floppy_files(files)
             if len(embedded_files) > 0:
                 embedded_files.sort()
-                print("found embedded floppy images:")
-                print(embedded_files)
+                logger.debug("found embedded floppy images:")
+                logger.debug("%s", embedded_files)
                 for file in embedded_files:
                     paths.append(file)
             else:

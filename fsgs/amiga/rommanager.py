@@ -1,35 +1,38 @@
+import logging
 import os
 import hashlib
 from fsgs.archive import Archive
+
+logger = logging.getLogger(__name__)
 
 
 class ROMManager(object):
     @classmethod
     def add_rom_to_database(cls, path, database, log_function=None):
-        if log_function is None:
-            log_function = print
+        log = log_function or logger.debug
         try:
             archive = Archive(path)
             rom = ROMManager.decrypt_archive_rom(archive, path)
         except Exception:
-            import traceback
-
-            traceback.print_exc()
+            logger.exception("Error reading ROM %s", path)
             return
         try:
             st = os.stat(path)
         except Exception:
-            log_function(f"Error stat-ing file {repr(path)}")
+            if log_function is None:
+                logger.warning("Error stat-ing file %s", repr(path))
+            else:
+                log_function(f"Error stat-ing file {repr(path)}")
             return
         size = st.st_size
         mtime = int(st.st_mtime)
-        log_function(f'Adding ROM "{path}" to database (SHA-1: {rom["sha1"]})')
+        log(f'Adding ROM "{path}" to database (SHA-1: {rom["sha1"]})')
         database.delete_file(path=path)
         database.add_file(path=path, sha1=rom["sha1"], mtime=mtime, size=size)
 
     @classmethod
     def decrypt_archive_rom(cls, archive, path, file=None):
-        print("decrypt_archive_rom", path)
+        logger.debug("decrypt_archive_rom %s", path)
         result = {}
         f = archive.open(path)
         data = f.read(len("AMIROMTYPE1"))
@@ -55,7 +58,7 @@ class ROMManager(object):
             f2 = key_archive.open(key_path)
         except Exception:
             raise Exception("did not find rom.key to decrypt ROM with")
-        print("using key file", key_path)
+        logger.debug("using key file %s", key_path)
         key_data = f2.read()
         f2.close()
 

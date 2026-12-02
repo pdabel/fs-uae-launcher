@@ -1,22 +1,25 @@
 from fsgs.plugins.pluginexecutablefinder import PluginExecutableFinder
+import logging
 import os
 import subprocess
 import tempfile
-import traceback
 
 from fsbc.application import app
+from fsbc.logging import redact_secrets
 from fsbc.system import windows
+
+logger = logging.getLogger(__name__)
 
 
 class FSUAE(object):
     @classmethod
     def start_with_config(cls, config, cwd=None, monitor=""):
-        print("FSUAE.start_with_config:")
+        logger.debug("FSUAE.start_with_config:")
         tf = tempfile.NamedTemporaryFile(suffix=".fs-uae", delete=False)
         config_file = tf.name
         with tf:
             for line in config:
-                print(line)
+                logger.debug("%s", redact_secrets(line))
                 tf.write(line.encode("UTF-8"))
                 tf.write(b"\n")
         args = [config_file]
@@ -24,27 +27,30 @@ class FSUAE(object):
 
     @classmethod
     def start_with_args(cls, args, cwd=None, monitor="", **kwargs):
-        print("FSUAE.start_with_args:", args)
+        logger.debug("FSUAE.start_with_args: %s", redact_secrets(str(args)))
         exe = PluginExecutableFinder().find_executable("fs-uae")
         if exe is None:
             raise Exception("Could not find fs-uae executable")
-        print("current dir (cwd): ", os.getcwd())
+        logger.debug("current dir (cwd): %s", os.getcwd())
         if cwd is not None:
-            print("cwd override:", cwd)
-        print("using fs-uae executable:", exe)
+            logger.debug("cwd override: %s", cwd)
+        logger.info("using fs-uae executable: %s", exe)
         args = [exe] + args
 
-        print(args)
+        logger.debug("Arguments: %s", redact_secrets(str(args)))
         for name in ["SDL_VIDEODRIVER", "__GL_SYNC_TO_VBLANK"]:
             if name in os.environ:
-                print(f"{name} was present in environment, removing!")
+                logger.warning(
+                    "%s was present in environment, removing!", name
+                )
                 del os.environ[name]
         env = os.environ.copy()
-        print(repr(env))
+        # Names only: the values may hold secrets.
+        logger.debug("Environment variables: %s", ", ".join(sorted(env)))
         try:
             cls.center_window(args, env, monitor=monitor)
         except Exception:
-            traceback.print_exc()
+            logger.exception("Could not center window")
         cls.add_environment_from_settings(env)
         if windows:
             p = subprocess.Popen(
@@ -68,7 +74,9 @@ class FSUAE(object):
                 if c not in "ABCDEFGHIJKLMNOPQRSTUVWXYZ_0123456789":
                     break
             else:
-                print(f"[ENV] {key} = {value}")
+                logger.debug(
+                    "Environment: %s", redact_secrets(f"{key} = {value}")
+                )
                 env[key] = value
 
     @classmethod

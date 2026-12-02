@@ -1,30 +1,34 @@
 from fsgs.plugins.pluginexecutablefinder import PluginExecutableFinder
+import logging
 import os
 import subprocess
 
 from fsbc import settings
+from fsbc.logging import redact_secrets
 from fsgs.option import Option
 from .fsuae import FSUAE
+
+logger = logging.getLogger(__name__)
 
 
 class FSUAEDeviceHelper(object):
     @classmethod
     def start_with_args(cls, args, **kwargs):
-        print("FSUAE.start_with_args:", args)
+        logger.debug("FSUAE.start_with_args: %s", redact_secrets(str(args)))
         exe = PluginExecutableFinder().find_executable("fs-uae-device-helper")
         if exe is None:
             raise Exception("Could not find fs-uae-device-helper executable")
-        print("current dir (cwd): ", os.getcwd())
-        print("using fs-uae executable:", exe)
+        logger.debug("current dir (cwd): %s", os.getcwd())
+        logger.debug("using fs-uae executable: %s", exe)
         args = [exe] + args
-        print(args)
+        logger.debug("Arguments: %s", redact_secrets(str(args)))
         env = os.environ.copy()
         if settings.get(Option.FAKE_JOYSTICKS):
             try:
                 fake_joysticks = int(settings.get(Option.FAKE_JOYSTICKS))
             except ValueError:
-                print(
-                    "WARNING: fake_joysticks contains invalid value",
+                logger.warning(
+                    "fake_joysticks contains invalid value %s",
                     repr(settings.get(Option.FAKE_JOYSTICKS)),
                 )
             else:
