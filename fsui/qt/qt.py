@@ -1,13 +1,15 @@
 import functools
+import logging
 import os
 import sys
-import traceback
 import weakref
 
 import fsbc.application
 import fsbc.desktop
 import fsboot
 from fsbc.settings import Settings
+
+logger = logging.getLogger(__name__)
 
 
 def configure_qt_environment():
@@ -43,7 +45,7 @@ LAUNCHER_THEME = "launcher_theme"
 
 
 def open_url_in_browser(url):
-    print("[QT] open_url_in_browser", url)
+    logger.debug("open_url_in_browser %s", url)
     # noinspection PyCallByClass,PyTypeChecker,PyArgumentList
     QDesktopServices.openUrl(QUrl(url))
 
@@ -134,9 +136,9 @@ def _run_relayout_step(step):
     try:
         step()
     except RuntimeError:
-        traceback.print_exc()
+        logger.exception("Relayout step failed")
     except Exception:
-        traceback.print_exc()
+        logger.exception("Relayout step failed")
 
 
 def relayout_widgets():

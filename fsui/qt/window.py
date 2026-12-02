@@ -1,4 +1,4 @@
-import traceback
+import logging
 import weakref
 
 from fsbc.system import macosx
@@ -8,6 +8,8 @@ from fsui.qt.qt import init_qt, QEvent
 
 # noinspection PyProtectedMember
 from fsui.qt.helpers import QParent
+
+logger = logging.getLogger(__name__)
 
 windows: set = set()
 
@@ -53,13 +55,13 @@ class RealWindow(QMainWindow):
         return self._child
 
     def resize_to(self, size):
-        print("RealWindow.resize_to", size[0], size[1])
+        logger.debug("RealWindow.resize_to %s %s", size[0], size[1])
         assert isinstance(self.child._real_widget, QWidget)
         self.child._real_widget.setGeometry(0, 0, size[0], size[1])
 
     def set_size(self, size):
         self._size_set = True
-        print("RealWindow.set_size", size)
+        logger.debug("RealWindow.set_size %s", size)
         self.resize(size[0], size[1])
 
     def position(self):
@@ -69,7 +71,7 @@ class RealWindow(QMainWindow):
         self.move(position[0], position[1])
 
     def closeEvent(self, event):
-        print(str(self) + ".closeEvent")
+        logger.debug("%s.closeEvent", self)
         event.accept()
         self.__on_closed()
 
@@ -79,8 +81,10 @@ class RealWindow(QMainWindow):
 
     def resizeEvent(self, event):
         size = event.size()
-        print("RealWindow.resizeEvent", size.width(), size.height())
-        print(size, "vs", self.size())
+        logger.debug(
+            "RealWindow.resizeEvent %s %s", size.width(), size.height()
+        )
+        logger.debug("%s vs %s", size, self.size())
         # According to docs, event.size() should be same as
         # QWidget.size(), but this isn't always the case :-/.
         size = self.size()
@@ -93,16 +97,16 @@ class RealWindow(QMainWindow):
 
     def __on_closed(self):
         try:
-            print("RealWindow.__on_closed")
+            logger.debug("RealWindow.__on_closed")
             if self.__already_closed:
-                print("Looks like a duplicate event, ignoring this one")
+                logger.debug("Looks like a duplicate event, ignoring this one")
                 return
-            print("closed.emit")
+            logger.debug("closed.emit")
             self.child.closed.emit()
             self.child.on_close()
             self.__already_closed = True
         except Exception:
-            traceback.print_exc()
+            logger.exception("Closing window failed")
 
     def is_maximized(self):
         return self.windowState() == Qt.WindowState.WindowMaximized
@@ -111,33 +115,33 @@ class RealWindow(QMainWindow):
         return self.windowState() == Qt.WindowState.WindowFullScreen
 
     def set_maximized(self, maximize=True, geometry=None):
-        print("set_maximized", maximize)
+        logger.debug("set_maximized %s", maximize)
         if maximize:
             self.showMaximized()
-            print(
-                "size after showMaximized",
+            logger.debug(
+                "size after showMaximized %s",
                 (self.size().width(), self.size().height()),
             )
         else:
             self.setWindowState(Qt.WindowState.WindowNoState)
 
     def set_fullscreen(self, fullscreen=True, geometry=None):
-        print("set_fullscreen", fullscreen)
+        logger.debug("set_fullscreen %s", fullscreen)
         if fullscreen:
             # Workaround, without setting size to something initially,
             # showFullScreen sometimes fails to update size on Linux, causing
             # only a small part of the screen to be filled.
             if geometry is not None:
-                print("set_fullscreen geometry", geometry)
+                logger.debug("set_fullscreen geometry %s", geometry)
                 self.setGeometry(*geometry)
             else:
                 if not self._size_set:
                     self._size_set = True
-                    print("resizing to 1, 1")
+                    logger.debug("resizing to 1, 1")
                     self.resize(1, 1)
             self.showFullScreen()
-            print(
-                "size after showFullScreen",
+            logger.debug(
+                "size after showFullScreen %s",
                 (self.size().width(), self.size().height()),
             )
         else:
@@ -223,12 +227,12 @@ class Window(QObject):
             self.rejected.connect(self.__rejected)
 
         # Add a keep-alive reference
-        print("Adding window reference", self)
+        logger.debug("Adding window reference %s", self)
         windows.add(self)
         self.closed.connect(self.__closed)
 
     def __closed(self):
-        print("Removing window reference", self)
+        logger.debug("Removing window reference %s", self)
         windows.remove(self)
 
     @property
@@ -269,7 +273,7 @@ class Window(QObject):
         self._centered_on_initial_show = True
 
     def __destroyed(self):
-        print(str(self) + ".__destroyed")
+        logger.debug("%s.__destroyed", self)
 
     def add_close_listener(self, function):
         self.closed.connect(function)
@@ -298,9 +302,9 @@ class Window(QObject):
     def set_size(self, size):
         self._size_specified = True
         if size[0] == 0 or size[1] == 0:
-            print("Window.set_size ignoring size", size)
+            logger.debug("Window.set_size ignoring size %s", size)
             return
-        print("Window.set_size", size)
+        logger.debug("Window.set_size %s", size)
         self._real_window.set_size(size)
         self._real_widget.resize(size[0], size[1])
 
@@ -310,7 +314,7 @@ class Window(QObject):
 
     def set_size_from_layout(self):
         size = self.layout.get_min_size()
-        print("set_size_from_layout, size =", size)
+        logger.debug("set_size_from_layout, size = %s", size)
         self.set_size(size)
 
     def title(self):
@@ -321,7 +325,7 @@ class Window(QObject):
 
     def show(self, maximized=False, center=False, offset=False):
         if center:
-            print("CENTER")
+            logger.debug("CENTER")
             self.center_on_parent()
         elif offset:
             self.offset_from_parent((20, 20))
@@ -364,7 +368,7 @@ class Window(QObject):
             pp = real_parent.x(), real_parent.y()
             ps = real_parent.width(), real_parent.height()
             ss = self.size()
-            print(pp, ps, ss)
+            logger.debug("%s %s %s", pp, ps, ss)
             self.set_position(
                 (pp[0] + (ps[0] - ss[0]) // 2, pp[1] + (ps[1] - ss[1]) // 2)
             )
@@ -399,11 +403,11 @@ class Window(QObject):
         pass
 
     def __rejected(self):
-        print(str(self) + ".__rejected")
+        logger.debug("%s.__rejected", self)
         self.__on_closed()
 
     def __accepted(self):
-        print(str(self) + ".__accepted")
+        logger.debug("%s.__accepted", self)
         self.__on_closed()
 
     def on_resize(self):

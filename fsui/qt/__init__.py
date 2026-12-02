@@ -1,4 +1,4 @@
-import traceback
+import logging
 import queue
 
 from fsbc.signal import set_dispatch
@@ -15,12 +15,14 @@ from fsui.qt.qt import (
 from fsui.qt.qt import *
 from fsui.qt.helpers import QParent
 
+logger = logging.getLogger(__name__)
+
 
 def get_screen_size():
     application = init_qt()
     geometry = application.primaryScreen().virtualGeometry()
     size = geometry.width(), geometry.height()
-    print("using screen size", size)
+    logger.debug("using screen size %s", size)
     return size
 
 
@@ -49,8 +51,7 @@ class EventHandler(QObject):
             try:
                 function(*args, **kwargs)
             except Exception:
-                print("-- callback exception --")
-                traceback.print_exc()
+                logger.exception("Callback raised an exception")
 
     def post_callback(self, function, *args, **kwargs):
         self.queue.put((function, args, kwargs))

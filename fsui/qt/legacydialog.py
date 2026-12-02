@@ -1,6 +1,9 @@
+import logging
 import weakref
 from fsui.qt import QDialog, Signal
 from fsui.qt.helpers import QParent
+
+logger = logging.getLogger(__name__)
 
 
 class LegacyDialog(QDialog):
@@ -21,11 +24,11 @@ class LegacyDialog(QDialog):
         return None
 
     def closeEvent(self, event):
-        print("Dialog.closeEvent")
+        logger.debug("Dialog.closeEvent")
         self.closed.emit()
         self.on_close()
         for function in self.close_listeners:
-            print(function)
+            logger.debug("%s", function)
             function()
         event.accept()
         # remove close listeners so they will not keep the object alive
@@ -75,7 +78,7 @@ class LegacyDialog(QDialog):
         self.on_destroy()
 
     def __close_event(self, event):
-        print("__close_event")
+        logger.debug("__close_event")
         for function in self.close_listeners:
             function()
         self.on_close()
@@ -88,7 +91,7 @@ class LegacyDialog(QDialog):
         return self.width(), self.height()
 
     def resizeEvent(self, event):
-        print("resized..")
+        logger.debug("resized..")
         self.on_resize()
 
     def on_resize(self):

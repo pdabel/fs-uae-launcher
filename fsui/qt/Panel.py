@@ -1,9 +1,11 @@
 import weakref
-import traceback
+import logging
 from fsbc.util import unused
 from fsui.qt import Qt, QWidget, QPainter
 from fsui.qt.helpers import QParent
 from fsui.qt.widget import Widget
+
+logger = logging.getLogger(__name__)
 
 
 class Panel(Widget):
@@ -71,7 +73,7 @@ class WidgetWithEventHandlers(QWidget):
         try:
             self.owner().on_paint()
         except Exception:
-            traceback.print_exc()
+            logger.exception("Painting failed")
         finally:
             self.owner()._painter = None
 
@@ -82,7 +84,7 @@ class WidgetWithEventHandlers(QWidget):
             ignore = self.owner()._ignore_next_left_down_event
             self.owner()._ignore_next_left_down_event = False
             if ignore:
-                print("_ignore_next_left_down_event was True", self)
+                logger.debug("_ignore_next_left_down_event was True %s", self)
             else:
                 self.owner().on_left_down()
 

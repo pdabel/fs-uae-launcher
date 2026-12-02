@@ -1,4 +1,8 @@
+import logging
+
 from .spacer import Spacer
+
+logger = logging.getLogger(__name__)
 
 DEBUG = 0
 
@@ -42,7 +46,7 @@ class Layout(object):
         )
 
     def set_padding(self, *amount):
-        print("set_padding", amount)
+        logger.debug("set_padding %s", amount)
         try:
             self.padding_left = amount[0]
             self.padding_top = amount[1]
@@ -170,7 +174,7 @@ class Layout(object):
 
     def set_size(self, size):
         if DEBUG:
-            print("Layout.set_size", size)
+            logger.debug("Layout.set_size %s", size)
         self.size = size
         self.update()
 
@@ -195,7 +199,7 @@ class LinearLayout(Layout):
         else:
             available = available - self.padding_left - self.padding_right
         if DEBUG:
-            print("update, available =", available)
+            logger.debug("update, available = %s", available)
         expanding = 0
 
         last_margin = 0
@@ -228,15 +232,15 @@ class LinearLayout(Layout):
         available -= last_margin
 
         if DEBUG:
-            print("available", available, "expanding", expanding)
+            logger.debug("available %s expanding %s", available, expanding)
         if available > 0 and expanding > 0:
             if DEBUG:
-                print("distributing extra pixels:", available)
+                logger.debug("distributing extra pixels: %s", available)
             available2 = available
             for child in self.children:
                 extra = int(available2 * (abs(child.expand) / expanding))
                 if DEBUG:
-                    print(child.expand, expanding, extra)
+                    logger.debug("%s %s %s", child.expand, expanding, extra)
                 child.size += extra
                 available -= extra
             # some more pixels could be available due to rounding
@@ -269,7 +273,7 @@ class LinearLayout(Layout):
                     size[1] -= child.margin_top + child.margin_bottom
 
             if DEBUG:
-                print(child.element, size)
+                logger.debug("%s %s", child.element, size)
 
             self_pos = self.get_position()
             position = [self_pos[0] + x, self_pos[1] + y]

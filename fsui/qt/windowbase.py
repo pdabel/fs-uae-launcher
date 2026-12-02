@@ -1,5 +1,8 @@
+import logging
 from weakref import ref
 from .qt import Qt, QSignal
+
+logger = logging.getLogger(__name__)
 
 _windows: set = set()
 
@@ -47,11 +50,11 @@ def WindowBase(BaseClass):
             self._centered_on_initial_show = True
 
         def __closed(self):
-            print(str(self) + ".__closed")
+            logger.debug("%s.__closed", self)
             _windows.remove(self)
 
         def __destroyed(self):
-            print(str(self) + ".__destroyed")
+            logger.debug("%s.__destroyed", self)
 
         def get_parent(self):
             return None
@@ -141,22 +144,22 @@ def WindowBase(BaseClass):
             pass
 
         def closeEvent(self, event):
-            print(str(self) + ".closeEvent")
+            logger.debug("%s.closeEvent", self)
             event.accept()
             self.__on_close()
 
         def __rejected(self):
-            print(str(self) + ".__rejected")
+            logger.debug("%s.__rejected", self)
             self.__on_close()
 
         def __accepted(self):
-            print(str(self) + ".__accepted")
+            logger.debug("%s.__accepted", self)
             self.__on_close()
 
         def __on_close(self):
-            print("WindowMixin.cleanup_on_close_event")
+            logger.debug("WindowMixin.cleanup_on_close_event")
             if self.already_closed:
-                print("Looks like a duplicate event, ignoring this one")
+                logger.debug("Looks like a duplicate event, ignoring this one")
                 return
 
             self.closed.emit()

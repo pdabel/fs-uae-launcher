@@ -1,6 +1,10 @@
+import logging
+
 from fsui.qt import Qt, QSize, Signal, QFont
 from fsui.qt import QListView, QStandardItemModel, QStandardItem
 from .widget_mixin import WidgetMixin
+
+logger = logging.getLogger(__name__)
 
 BOLD_ROLE = Qt.ItemDataRole.UserRole + 1
 
@@ -21,7 +25,7 @@ class ListView(QListView, WidgetMixin):
         self._model = QStandardItemModel(self)
         self.setModel(self._model)
         selection_model = self.selectionModel()
-        print("QListView selectionModel", selection_model)
+        logger.debug("QListView selectionModel %s", selection_model)
         selection_model.selectionChanged.connect(self.__selection_changed)
         self.setEditTriggers(QListView.EditTrigger.NoEditTriggers)
         self.doubleClicked.connect(self.__double_clicked)
@@ -117,5 +121,5 @@ class ListView(QListView, WidgetMixin):
         self.set_index(index)
 
     def on_select_item(self, index):
-        print("calling item_selected.emit")
+        logger.debug("calling item_selected.emit")
         self.item_selected.emit(index)
