@@ -3,6 +3,7 @@ import logging
 import os
 import re
 import sys
+import time
 
 import pytest
 
@@ -119,6 +120,22 @@ def test_secrets_in_tracebacks_and_stacks_are_masked(log_env):
     for text in (console.getvalue(), "\n".join(read_lines(log_env))):
         assert "ValueError: bad password=***" in text
         assert "hunter2" not in text and "swordfish" not in text
+
+
+def test_quoted_arguments_with_spaces_or_commas_are_fully_masked():
+    text = fslog.redact_secrets(
+        "args = ['/srv', '--password=hun ter2', \"--password=a,b c\", '--x']"
+    )
+    assert "ter2" not in text and "b c" not in text
+    assert "'--password=***'" in text and '"--password=***"' in text
+    assert "'/srv'" in text and "'--x'" in text
+
+
+def test_long_keys_without_a_separator_do_not_stall():
+    start = time.perf_counter()
+    for text in ("password" + "_a1" * 300, "/plugins/" + "x_" * 5000):
+        assert fslog.redact_secrets(text) == text
+    assert time.perf_counter() - start < 1.0
 
 
 def test_secret_in_record_args_is_masked(log_env):

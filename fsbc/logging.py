@@ -89,14 +89,20 @@ class NullOutput(object):
 
 # Matches "<name> <separator> <value>" where the name contains a secret-like
 # word, e.g. password=x, --password=x, netplay_password = x, "host_token": "x".
+# The match starts at the word; text before it (netplay_, --) is kept as is.
 # The word may only be followed by "_" or "-" segments (host_token_2), so
-# plain words such as "author" or "tokens: 3" are left alone.
+# plain words such as "author" or "tokens: 3" are left alone. Segments are
+# letters and digits only, so the pattern can't backtrack exponentially.
+_SECRET_WORD = r"(?:password|token|authorization|auth(?!or)|email|username)"
+_SECRET_SUFFIX = r"(?:[_-][A-Za-z0-9]+)*"
+
 _SECRET_RE = re.compile(
     r"""
     (?P<key>
-        [\w-]*?
-        (?:password|token|authorization|auth(?!or)|email|username)
-        (?:[_-]\w+)*
+        """
+    + _SECRET_WORD
+    + _SECRET_SUFFIX
+    + r"""
         ["']?
         \s*[=:]\s*
     )
@@ -104,15 +110,39 @@ _SECRET_RE = re.compile(
         # Quoted values may contain escaped quotes ("a\"b").
         "(?:[^"\\]|\\.)*" | '(?:[^'\\]|\\.)*'
         # An HTTP auth scheme is followed by the credential itself.
-        | (?:Bearer|Basic|Digest|Token|Negotiate)\s+[^\s,;&)\]}]+
-        | [^\s,;&)\]}]+
+        | (?:Bearer|Basic|Digest|Token|Negotiate)\s+[^\s,;&)\]}"']+
+        | [^\s,;&)\]}"']+
     )
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+
+# A whole quoted argument such as '--password=two words' (as in a printed
+# argument list): everything up to the closing quote is the value, so a
+# space or comma in the password can't end the match early.
+_QUOTED_ARG_RE = re.compile(
+    r"""
+    (?P<quote>["'])
+    (?P<key>
+        -{0,2}(?:[A-Za-z0-9]+[_-])*
+        """
+    + _SECRET_WORD
+    + _SECRET_SUFFIX
+    + r"""
+        =
+    )
+    (?:\\.|(?!(?P=quote))[^\\])*
+    (?P=quote)
     """,
     re.IGNORECASE | re.VERBOSE,
 )
 
 
 def redact_secrets(text: str) -> str:
+    text = _QUOTED_ARG_RE.sub(
+        lambda m: m.group("quote") + m.group("key") + "***" + m.group("quote"),
+        text,
+    )
     return _SECRET_RE.sub(lambda m: m.group("key") + "***", text)
 
 
