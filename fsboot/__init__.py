@@ -22,6 +22,31 @@ logger = logging.getLogger(__name__)
 perf_counter_epoch = time.perf_counter()
 
 
+class EarlyRecords(logging.Handler):
+    """Holds fsboot's records from before fsbc.logging.setup_logging runs,
+    which replays them into the log file and console. Warnings and errors
+    are also shown right away, as Python does when nothing is set up."""
+
+    # Boot logs a few dozen records; the cap only guards programs that
+    # never set up logging.
+    limit = 500
+
+    def __init__(self) -> None:
+        super().__init__(logging.DEBUG)
+        self.records: List[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if len(self.records) < self.limit:
+            self.records.append(record)
+        if record.levelno >= logging.WARNING and logging.lastResort:
+            logging.lastResort.handle(record)
+
+
+early_records = EarlyRecords()
+logger.addHandler(early_records)
+logger.setLevel(logging.DEBUG)
+
+
 def init() -> None:
     global _argv, _cwd
     _cwd = os.getcwd()

@@ -16,12 +16,14 @@ LINE = r"^\[\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z\] - "
 @pytest.fixture
 def log_env(tmp_path):
     root = logging.getLogger()
+    boot = logging.getLogger("fsboot")
     saved = (
         root.handlers[:],
         root.level,
         sys.stdout,
         sys.stderr,
         fsboot.get("debug_logging"),
+        boot.handlers[:],
     )
     fsboot.set("debug_logging", "")
     yield tmp_path
@@ -33,6 +35,7 @@ def log_env(tmp_path):
     root.setLevel(saved[1])
     sys.stdout, sys.stderr = saved[2], saved[3]
     fsboot.set("debug_logging", saved[4])
+    boot.handlers[:] = saved[5]
     logging.captureWarnings(False)
 
 
@@ -75,6 +78,30 @@ def test_debug_only_reaches_console_with_debug_flag(log_env):
     console = setup(log_env)
     logging.getLogger("a").debug("loud detail")
     assert "DEBUG a: loud detail" in console.getvalue()
+
+
+def test_boot_records_before_setup_are_replayed(log_env):
+    boot = logging.getLogger("fsboot")
+    if fsboot.early_records not in boot.handlers:
+        boot.addHandler(fsboot.early_records)
+    fsboot.early_records.records.clear()
+    boot.debug("early detail")
+    boot.info("early info")
+    # Pin the event time so the check can't pass by landing in the same
+    # millisecond as the write.
+    fsboot.early_records.records[-1].created = 0.0
+    fsboot.set("debug_logging", "1")
+    console = setup(log_env)
+    boot.debug("late detail")
+    file_text = "\n".join(read_lines(log_env))
+    for text in (console.getvalue(), file_text):
+        assert text.count("DEBUG fsboot: early detail") == 1
+        assert text.count("INFO fsboot: early info") == 1
+        assert text.count("DEBUG fsboot: late detail") == 1
+    assert fsboot.early_records.records == []
+    # The file shows when the event happened, as the console does.
+    for text in (console.getvalue(), file_text):
+        assert "[1970-01-01T00:00:00.000Z] - INFO fsboot: early info" in text
 
 
 def test_print_gets_the_timestamp_prefix_in_the_file(log_env):
