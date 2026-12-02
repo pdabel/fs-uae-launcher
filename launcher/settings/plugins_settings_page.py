@@ -1,7 +1,11 @@
+import logging
+
 import fsui
 from fsgs.plugins.pluginmanager import PluginManager
 from launcher.res import gettext
 from launcher.settings.settings_page import SettingsPage
+
+logger = logging.getLogger(__name__)
 
 
 class PluginsSettingsPage(SettingsPage):
@@ -18,6 +22,6 @@ class PluginsSettingsPage(SettingsPage):
             text = f"{plugin.name} ({plugin.version})"
             if plugin.outdated:
                 text += " - " + gettext("This plugin is outdated").upper()
-            print(f"[PLUGINS] {text}")
+            logger.debug("%s", text)
             self.list_view.add_item(text, icon=image)
         self.layout.add(self.list_view, fill=True, expand=True)

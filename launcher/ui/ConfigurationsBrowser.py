@@ -1,3 +1,4 @@
+import logging
 import os
 import sqlite3
 import time
@@ -20,6 +21,8 @@ from ..launcher_settings import LauncherSettings
 from launcher.configuration_scanner import ConfigurationScanner
 from launcher.i18n import gettext
 from launcher.ui.empty_state import EmptyStateOverlay
+
+logger = logging.getLogger(__name__)
 
 
 class ConfigurationItemDelegate(QStyledItemDelegate):
@@ -386,7 +389,7 @@ class ConfigurationsBrowser(fsui.VerticalItemView):
 
     def update_search(self):
         search = LauncherSettings.get("config_search").strip().lower()
-        print("search for", search)
+        logger.debug("search for %s", search)
         words = []
         special = []
         for word in search.split(" "):
@@ -423,6 +426,6 @@ class ConfigurationsBrowser(fsui.VerticalItemView):
             config_path = Database.get_instance().decode_path(
                 item[str("path")]
             )
-            print("load config from", config_path)
+            logger.info("load config from %s", config_path)
             LauncherConfig.load_file(config_path)
             LauncherSettings.set("parent_uuid", "")

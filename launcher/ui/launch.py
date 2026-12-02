@@ -1,5 +1,5 @@
+import logging
 import sys
-
 import fsui
 from fsbc.application import app
 from fsgs.drivers.gamedriver import GameDriver
@@ -10,6 +10,8 @@ from launcher.option import Option
 from launcher.settings.override_warning import OverrideWarning
 from launcher.ui.behaviors.configbehavior import ConfigBehavior
 from launcher.ui.behaviors.settingsbehavior import SettingsBehavior
+
+logger = logging.getLogger(__name__)
 
 
 class LaunchGroup(fsui.Group):
@@ -89,11 +91,11 @@ class ScreenInfoLabel(fsui.Label):
         self.update_info()
 
     def on_screen_change(self, _):
-        print("-- screen changed --")
+        logger.debug("-- screen changed --")
         self.update_info()
 
     def on_screen_added(self, screen):
-        print("-- screen added --")
+        logger.debug("-- screen added --")
         screen.geometryChanged.connect(self.on_screen_change)
         screen.refreshRateChanged.connect(self.on_screen_change)
         self.update_info()
@@ -169,7 +171,7 @@ class FullscreenToggleButton(fsui.ImageButton):
 
 class LaunchDialog(fsui.Window):
     def __init__(self, parent, title, task):
-        print("LaunchDialog parent =", parent)
+        logger.debug("LaunchDialog parent = %s", parent)
         self.has_parent = parent is not None
         self.no_gui = "--no-gui" in sys.argv
         super().__init__(parent, title, maximizable=False)
@@ -224,7 +226,7 @@ class LaunchDialog(fsui.Window):
         self.netplay_port = LauncherConfig.get("__netplay_port")
 
     def complete(self):
-        print("TaskRunner.complete")
+        logger.debug("TaskRunner.complete")
         # Setting task to None so destructors are run now
         self.task = None
         self.was_closed = True
@@ -251,7 +253,7 @@ class LaunchDialog(fsui.Window):
                 LauncherConfig.set("__progress", gettext("Running: Emulator"))
             else:
                 if self.no_gui:
-                    print("[PROGRESS]", progress)
+                    logger.info("%s", progress)
                 else:
                     self.sub_title_label.set_text(progress)
                 LauncherConfig.set("__progress", f"Preparing: {progress}")
@@ -280,7 +282,7 @@ class LaunchDialog(fsui.Window):
         self.cancel()
 
     def cancel(self):
-        print("LaunchDialog.cancel")
+        logger.debug("LaunchDialog.cancel")
         if self.task is not None:
             self.task.stop()
         self.cancel_button.disable()

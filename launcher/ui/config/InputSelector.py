@@ -1,3 +1,4 @@
+import logging
 import sys
 
 import fsui
@@ -13,6 +14,8 @@ from launcher.ui.behaviors.platformbehavior import (
     AMIGA_PLATFORMS,
     AmigaShowBehavior,
 )
+
+logger = logging.getLogger(__name__)
 
 MIN_TYPE_CHOICE_WIDTH = 200
 
@@ -127,7 +130,7 @@ class InputSelector(fsui.Group):
         LauncherSignal.add_listener("device_list_updated", self)
 
     def on_destroy(self):
-        print("on_destroy")
+        logger.debug("on_destroy")
         LauncherConfig.remove_listener(self)
         LauncherSignal.remove_listener("settings_updated", self)
         LauncherSignal.remove_listener("device_list_updated", self)
@@ -196,7 +199,7 @@ class InputSelector(fsui.Group):
                             self.device_choice.enable(i != 0)
                     break
             else:
-                print("[INPUT] Unknown port mode", value)
+                logger.warning("Unknown port mode %s", value)
         elif key == self.device_option_key or key == "amiga_model":
             value_lower = value.lower()
             for i, name in enumerate(self.joystick_values):
@@ -364,7 +367,7 @@ class InputPortDeviceChoice(fsui.ComboBox):
         self.set_items(devices)
 
     def on_destroy(self):
-        print("on_destroy")
+        logger.debug("on_destroy")
         LauncherConfig.remove_listener(self)
         LauncherSignal.remove_listener("settings_updated", self)
         LauncherSignal.remove_listener("device_list_updated", self)

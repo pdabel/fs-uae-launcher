@@ -1,3 +1,5 @@
+import logging
+
 import fsui
 from fsgs.option import Option
 from launcher.devicemanager import DeviceManager
@@ -5,6 +7,8 @@ from launcher.i18n import gettext
 from launcher.launcher_settings import LauncherSettings
 from launcher.settings.settings_page import SettingsPage
 from workspace.apps.joystick_config_app import JoystickConfigWindow
+
+logger = logging.getLogger(__name__)
 
 
 class JoystickSettingsPage(SettingsPage):
@@ -41,7 +45,7 @@ class JoystickSettingsPage(SettingsPage):
 
     def on_joystick_activated(self, index):
         device_name = self.list_view.get_item(index)
-        print(self.get_window())
+        logger.debug("%s", self.get_window())
         JoystickConfigWindow(self.window, device_name).show()
 
 
@@ -115,7 +119,7 @@ class PreferredJoystickSelector(fsui.Group):
 
     def on_device_changed(self):
         value = self.device_choice.get_text()
-        print("on_device_change", value)
+        logger.debug("on_device_change %s", value)
         if value == get_keyboard_title():
             value = "keyboard"
         LauncherSettings.set(self.key, value)

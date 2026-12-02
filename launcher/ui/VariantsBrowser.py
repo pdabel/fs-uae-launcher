@@ -1,4 +1,4 @@
-import traceback
+import logging
 from launcher.ui.ConfigGroup import ConfigGroup
 from fsgs.context import fsgs
 from fsgs.Database import Database
@@ -6,6 +6,8 @@ import fsui
 from ..launcher_config import LauncherConfig
 from ..launcher_settings import LauncherSettings
 from ..launcher_signal import LauncherSignal
+
+logger = logging.getLogger(__name__)
 
 
 class VariantsBrowser(fsui.ItemChoice):
@@ -131,7 +133,7 @@ class VariantsBrowser(fsui.ItemChoice):
         return [None]
 
     def update_list(self, game_uuid):
-        print("VariantsBrowser.update_list, game_uuid=", game_uuid)
+        logger.debug("VariantsBrowser.update_list, game_uuid= %s", game_uuid)
         database = Database.get_instance()
         items = database.find_game_variants_new(game_uuid, have=0)
 
@@ -170,18 +172,25 @@ class VariantsBrowser(fsui.ItemChoice):
             list_variant_uuid = database.get_variant_for_list_and_game(
                 list_uuid, game_uuid
             )
-            print(
-                "game list", list_uuid, "override variant", list_variant_uuid
+            logger.debug(
+                "game list %s override variant %s",
+                list_uuid,
+                list_variant_uuid,
             )
         else:
             list_variant_uuid = None
         if list_variant_uuid:
             # override variant selection from list if possible
             for i, variant in enumerate(self.items):
-                print(variant["uuid"], variant["name"], list_variant_uuid)
+                logger.debug(
+                    "%s %s %s",
+                    variant["uuid"],
+                    variant["name"],
+                    list_variant_uuid,
+                )
                 if variant["uuid"] == list_variant_uuid:
                     select_index = i
-                    print("override select index", select_index)
+                    logger.debug("override select index %s", select_index)
                     break
         if select_index is None:
             # default index selection
@@ -208,7 +217,7 @@ class VariantsBrowser(fsui.ItemChoice):
 
         self.enable(len(self.items) > 0)
         if select_index is not None:
-            print("selecting variant index", select_index)
+            logger.debug("selecting variant index %s", select_index)
             self.select_item(select_index)
         else:
             ConfigGroup.new_config()
@@ -217,13 +226,13 @@ class VariantsBrowser(fsui.ItemChoice):
         try:
             self._load_variant(item)
         except Exception:
-            traceback.print_exc()
+            logger.exception("Could not load variant")
             LauncherConfig.load_default_config()
             LauncherConfig.load({"__error": "Error Loading Configuration"})
             self.select_item(None)
 
     def _load_variant(self, item):
-        print("_load_variant", item)
+        logger.debug("_load_variant %s", item)
         variant_uuid = item["uuid"]
         database_name = item["database"]
         personal_rating = item["personal_rating"]
@@ -236,15 +245,14 @@ class VariantsBrowser(fsui.ItemChoice):
         self, variant_uuid, database_name, personal_rating, have
     ):
         if LauncherConfig.get("variant_uuid") == variant_uuid:
-            print(f"Variant {variant_uuid} is already loaded")
+            logger.debug("Variant %s is already loaded", variant_uuid)
         game_database = fsgs.game_database(database_name)
 
         try:
             values = game_database.get_game_values_for_uuid(variant_uuid)
         except Exception:
             # game not found:
-            traceback.print_exc()
-            print("could not find game", repr(variant_uuid))
+            logger.exception("could not find game %r", variant_uuid)
             LauncherConfig.load_default_config()
             return
 
@@ -256,7 +264,7 @@ class VariantsBrowser(fsui.ItemChoice):
         LauncherSettings.set("__variant_rating", str(personal_rating))
 
         if int(have) < self.AVAILABLE:
-            print(" -- some files are missing --")
+            logger.warning("some files are missing")
             LauncherConfig.set("x_missing_files", "1")
 
     def get_min_width(self):

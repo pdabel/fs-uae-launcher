@@ -1,3 +1,4 @@
+import logging
 import fsui
 from fsgs.amiga.amiga import Amiga
 from fsui.qt import Qt
@@ -19,6 +20,8 @@ from launcher.ui.config.model_labels import (
     technical_tooltip,
     variant_label,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class ModelGroup(fsui.Group):
@@ -120,7 +123,7 @@ class ModelGroup(fsui.Group):
         self.model_layout.update()
 
     def on_model_changed(self):
-        print("ModelGroup.on_model_change\n")
+        logger.debug("ModelGroup.on_model_change")
         index = self.model_choice.get_index()
         model = self.model_ids[index]
         if model == "A500":
@@ -129,9 +132,9 @@ class ModelGroup(fsui.Group):
         LauncherConfig.set("amiga_model", model)
 
     def on_sub_model_changed(self):
-        print("ModelGroup.on_sub_model_change\n")
+        logger.debug("ModelGroup.on_sub_model_change")
         if self.sub_model_updating:
-            print("sub model list is currently updating")
+            logger.debug("sub model list is currently updating")
             return
         index = self.sub_model_choice.get_index()
         self.update_sub_model_tooltip(index)

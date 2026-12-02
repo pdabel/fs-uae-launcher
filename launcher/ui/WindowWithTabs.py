@@ -1,8 +1,11 @@
+import logging
 import fsui
 from .TabPanel import TabPanel
 from .TabButton import TabButton
 from .Constants import Constants
 from .skin import Skin
+
+logger = logging.getLogger(__name__)
 
 
 class WindowWithTabs(fsui.Window):
@@ -34,7 +37,7 @@ class WindowWithTabs(fsui.Window):
         if self.toolbar:
             pass
         else:
-            print("\n\n\nselect tab", index, group)
+            logger.debug("select tab %s %s", index, group)
             # noinspection PyUnresolvedReferences
             self.tab_groups[group][index].select()
 
@@ -76,8 +79,10 @@ class WindowWithTabs(fsui.Window):
         elif menu_function:
 
             def menu_wrapper():
-                print("menu button click")
-                print(menu_data[0] is not None and menu_data[0].is_open())
+                logger.debug("menu button click")
+                logger.debug(
+                    "%s", menu_data[0] is not None and menu_data[0].is_open()
+                )
                 if menu_data[0] is not None and menu_data[0].is_open():
                     menu_data[0].close()
                 else:

@@ -1,4 +1,4 @@
-import traceback
+import logging
 
 import fsui
 from fsgs.option import Option
@@ -19,6 +19,8 @@ from launcher.ui.behaviors.platformbehavior import (
     PlatformEnableBehavior,
 )
 from launcher.ui.behaviors.settingsbehavior import SettingsBehavior
+
+logger = logging.getLogger(__name__)
 
 
 class DisplaySettingsPanel(fsui.Panel):
@@ -73,8 +75,7 @@ class DisplaySettingsPanel(fsui.Panel):
                 try:
                     self.add_option(option, per_game=True)
                 except Exception:
-                    print("Error adding quick setting")
-                    traceback.print_exc()
+                    logger.exception("Error adding quick setting")
 
         self.layout.add(
             fsui.Label(self, gettext("Game Monitor")),

@@ -1,5 +1,8 @@
+import logging
 import fsui
 from launcher.i18n import gettext
+
+logger = logging.getLogger(__name__)
 
 
 class PrevButton(fsui.Button):
@@ -17,7 +20,7 @@ class CloseButton(fsui.Button):
         super().__init__(parent, gettext("Close"))
 
     def on_activate(self):
-        print(repr(self.window))
+        logger.debug("%r", self.window)
         self.window.close()
 
     @classmethod
