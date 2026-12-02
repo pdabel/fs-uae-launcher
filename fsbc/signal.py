@@ -1,8 +1,9 @@
+import logging
 import threading
-import traceback
 from weakref import ref
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+logger = logging.getLogger(__name__)
 main_thread_id = threading.current_thread().ident
 _signal_id = 0
 
@@ -146,7 +147,7 @@ class Signal:
                 if not result:
                     remove_listeners.append(listener)
             except Exception:
-                traceback.print_exc()
+                logger.exception("Signal listener failed")
         return remove_listeners
 
 

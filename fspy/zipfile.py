@@ -10,12 +10,15 @@ seems to detect UTF-8 in some zip files (based on a flag) and then
 automatically convert to/from unicode.
 """
 
+import logging
 import os
 import sys
 import zipfile
 import zlib
 
 from typing import List
+
+logger = logging.getLogger(__name__)
 
 
 class ZipFile(zipfile.ZipFile):
@@ -38,7 +41,7 @@ class ZipFile(zipfile.ZipFile):
     def namelist(self) -> List[str]:
         names = zipfile.ZipFile.namelist(self)
         for i, name in enumerate(names):
-            print("...", repr(name))
+            logger.debug("... %r", name)
             try:
                 name = name.encode("CP437").decode("UTF-8")
             except Exception:

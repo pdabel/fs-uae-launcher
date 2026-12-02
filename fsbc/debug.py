@@ -1,9 +1,11 @@
+import logging
 import os
 import sys
 import threading
 import traceback
 from .signal import Signal
 
+logger = logging.getLogger(__name__)
 main_thread_id = threading.current_thread().ident
 already_run = False
 
@@ -19,8 +21,8 @@ def enable_exception_handler(force=False):
     already_run = True
 
     if not force and is_running_in_debugger():
-        print(
-            "running in debugger, not enabling exception handler " "after all."
+        logger.debug(
+            "running in debugger, not enabling exception handler after all."
         )
         return False
 

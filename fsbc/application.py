@@ -10,7 +10,7 @@ from fsbc.settings import Settings
 from fsbc.system import windows, macosx
 from fsbc.util import memoize
 
-logger = logging.getLogger("APP")
+logger = logging.getLogger(__name__)
 
 
 class Application(object):

@@ -18,7 +18,7 @@ _cwd = os.getcwd()
 # Key-value store
 _values: Dict[str, str] = {}
 
-logger = logging.getLogger("BOOT")
+logger = logging.getLogger(__name__)
 perf_counter_epoch = time.perf_counter()
 
 
@@ -28,7 +28,7 @@ def init() -> None:
     _argv = sys.argv.copy()
 
     setup_python_path()
-    print("sys.path =", sys.path)
+    logger.debug("sys.path = %s", sys.path)
 
 
 def set(key: str, value: str) -> None:
@@ -60,13 +60,7 @@ def executable_dir() -> str:
     else:
         path = os.path.dirname(sys.executable)
     if not os.path.isabs(path):
-        logger.warning(
-            "WARNING: executable_dir %s is not absolute", repr(path)
-        )
-        print(
-            f"WARNING: executable_dir {repr(path)} is not absolute",
-            file=sys.stderr,
-        )
+        logger.warning("executable_dir %s is not absolute", repr(path))
     logger.debug("executable_dir = %s", repr(path))
     return path
 
@@ -259,7 +253,6 @@ def custom_path(name: str) -> Optional[str]:
         path = os.path.join(home_dir(), path[6:])
     elif path_lower.startswith("~/") or path_lower.startswith("~\\"):
         path = os.path.join(home_dir(), path[2:])
-    print(f"custom_path {name!r} -> {path!r}")
     logger.debug("custom_path %r -> %r", name, path)
     return path
 
@@ -299,9 +292,9 @@ def _getBaseDirectoryBeforeNormalization() -> str:
         # Check new ~/FS-UAE directory first
         path = os.path.join(home_dir(), "FS-UAE")
         if os.path.exists(path):
-            print("- using base_dir $HOME/FS-UAE")
+            logger.debug("- using base_dir $HOME/FS-UAE")
         else:
-            print("- using base_dir $DOCUMENTS/FS-UAE")
+            logger.debug("- using base_dir $DOCUMENTS/FS-UAE")
             # FS-UAE uses Documents/FS-UAE for legacy reasons
             path = os.path.join(documents_dir(), "FS-UAE")
 
@@ -313,12 +306,11 @@ def _getBaseDirectoryBeforeNormalization() -> str:
 @lru_cache()
 def base_dir() -> str:
     path = _getBaseDirectoryBeforeNormalization()
-    print("Using base_dir =", repr(path))
+    logger.debug("Using base_dir = %r", path)
     # It is important to remove any trailing slash, etc. since the exact
     # base_dir is used for removing base_dir prefix from other paths.
     # Case normalization is important too, but that's done by FSGSDirectories.
     path = os.path.normpath(path)
-    print("After normpath: base_dir =", repr(path))
     logger.debug("After normpath, base_dir = %r", path)
     if not os.path.exists(path):
         os.makedirs(path)
@@ -345,7 +337,7 @@ def is_macos() -> bool:
 
 def setup_python_path_frozen() -> None:
     """Allow overriding code from Plugin/Python directory."""
-    print("setup_python_path_frozen")
+    logger.debug("setup_python_path_frozen")
 
 
 def setup_python_path() -> None:
