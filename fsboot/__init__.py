@@ -39,19 +39,9 @@ def get(key: str, default: str = "") -> str:
     return _values.get(key, default)
 
 
-def setup_logging() -> None:
-    root = logging.getLogger()
-    root.setLevel(logging.DEBUG)
-
-    ch = logging.StreamHandler(sys.stdout)
-    ch.setLevel(logging.DEBUG)
-    formatter = logging.Formatter("[%(name)s] %(message)s")
-    ch.setFormatter(formatter)
-    root.addHandler(ch)
-
-
 if "--logging" in sys.argv:
-    setup_logging()
+    # Handled in one place by fsbc.logging.setup_logging.
+    set("debug_logging", "1")
     sys.argv.remove("--logging")
 
 

@@ -1,0 +1,126 @@
+import io
+import logging
+import os
+import re
+import sys
+
+import pytest
+
+import fsboot
+import fsbc.logging as fslog
+
+LINE = r"^\[\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z\] - "
+
+
+@pytest.fixture
+def log_env(tmp_path):
+    root = logging.getLogger()
+    saved = (
+        root.handlers[:],
+        root.level,
+        sys.stdout,
+        sys.stderr,
+        fsboot.get("debug_logging"),
+    )
+    fsboot.set("debug_logging", "")
+    yield tmp_path
+    for handler in root.handlers[:]:
+        root.removeHandler(handler)
+    sys.stdout = fslog._release_capture(sys.stdout)
+    sys.stderr = fslog._release_capture(sys.stderr)
+    root.handlers[:] = saved[0]
+    root.setLevel(saved[1])
+    sys.stdout, sys.stderr = saved[2], saved[3]
+    fsboot.set("debug_logging", saved[4])
+    logging.captureWarnings(False)
+
+
+def setup(tmp_path):
+    console = io.StringIO()
+    fslog.setup_logging("Test.log.txt", str(tmp_path), console=console)
+    return console
+
+
+def read_lines(tmp_path):
+    sys.stdout.flush()
+    path = os.path.join(tmp_path, "Test.log.txt")
+    with open(path, encoding="utf-8") as f:
+        return f.read().splitlines()
+
+
+def test_utc_timestamp_has_milliseconds_and_z():
+    assert fslog.utc_timestamp(1796246302.7916) == "2026-12-02T21:18:22.791Z"
+
+
+def test_info_record_appears_once_in_each_output(log_env):
+    console = setup(log_env)
+    logging.getLogger("launcher.settings").info("Loading from %s", "/x")
+    pattern = LINE + r"INFO launcher\.settings: Loading from /x$"
+    file_lines = [x for x in read_lines(log_env) if "Loading from" in x]
+    console_lines = [
+        x for x in console.getvalue().splitlines() if "Loading from" in x
+    ]
+    assert len(file_lines) == 1 and re.match(pattern, file_lines[0])
+    assert len(console_lines) == 1 and re.match(pattern, console_lines[0])
+
+
+def test_debug_only_reaches_console_with_debug_flag(log_env):
+    console = setup(log_env)
+    logging.getLogger("a").debug("quiet detail")
+    assert "quiet detail" not in console.getvalue()
+    assert any("DEBUG a: quiet detail" in x for x in read_lines(log_env))
+
+    fsboot.set("debug_logging", "1")
+    console = setup(log_env)
+    logging.getLogger("a").debug("loud detail")
+    assert "DEBUG a: loud detail" in console.getvalue()
+
+
+def test_print_gets_the_timestamp_prefix_in_the_file(log_env):
+    setup(log_env)
+    print("plain print")
+    lines = [x for x in read_lines(log_env) if "plain print" in x]
+    assert len(lines) == 1 and re.match(LINE + "plain print$", lines[0])
+
+
+def test_secrets_are_masked_in_both_outputs(log_env):
+    console = setup(log_env)
+    log = logging.getLogger("s")
+    log.info("starting with password=hunter2")
+    log.info("args %s", ["--password=hunter2"])
+    log.info("%s", '"host_token": "abc"')
+    log.info("author wrote tokens: 3")
+    for text in (console.getvalue(), "\n".join(read_lines(log_env))):
+        assert "hunter2" not in text and "abc" not in text
+        assert "starting with password=***" in text
+        assert "author wrote tokens: 3" in text
+
+
+def test_secret_in_record_args_is_masked(log_env):
+    console = setup(log_env)
+    logging.getLogger("s").info("--password=%s", "hunter2")
+    assert "hunter2" not in console.getvalue()
+    assert "--password=***" in console.getvalue()
+
+
+def test_setup_twice_does_not_duplicate_lines(log_env):
+    setup(log_env)
+    console = setup(log_env)
+    logging.getLogger("t").info("only once")
+    assert console.getvalue().count("only once") == 1
+    assert sum("only once" in x for x in read_lines(log_env)) == 1
+
+
+def test_noisy_loggers_are_capped_at_warning(log_env):
+    console = setup(log_env)
+    logging.getLogger("urllib3.connectionpool").debug("pool chatter")
+    assert "pool chatter" not in console.getvalue()
+    assert not any("pool chatter" in x for x in read_lines(log_env))
+
+
+def test_console_still_works_when_the_log_file_cannot_open(log_env):
+    console = io.StringIO()
+    missing = os.path.join(log_env, "missing")
+    fslog.setup_logging("Test.log.txt", missing, console=console)
+    logging.getLogger("c").info("still here")
+    assert "INFO c: still here" in console.getvalue()

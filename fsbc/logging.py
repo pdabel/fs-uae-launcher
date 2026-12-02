@@ -3,9 +3,24 @@ import sys
 import logging
 import threading
 
+import re
 import time
+from datetime import datetime, timezone
+from typing import Optional, TextIO
 
 import fsboot
+
+
+def utc_timestamp(epoch: float) -> str:
+    """ISO 8601, UTC, milliseconds, e.g. 2026-12-02T21:18:22.791Z. UTC keeps
+    logs from different machines and time zones comparable."""
+    t = datetime.fromtimestamp(epoch, timezone.utc)
+    return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}Z"
+
+
+def line_prefix(epoch: float) -> str:
+    return f"[{utc_timestamp(epoch)}] - "
+
 
 # using this lock to serialize logging from different threads
 lock = threading.RLock()
@@ -38,7 +53,7 @@ class MultiplexedOutput:
 class FileOutput(object):
     def __init__(self, file_obj):
         self.file = file_obj
-        self.new_line = False
+        self.new_line = True
 
     def flush(self):
         return self.file.flush()
@@ -55,8 +70,7 @@ class FileOutput(object):
             return
 
         if self.new_line:
-            elapsed = time.perf_counter() - fsboot.perf_counter_epoch
-            self.file.write(f"{elapsed:0.3f} ".encode("ASCII"))
+            self.file.write(line_prefix(time.time()).encode("ASCII"))
 
         self.file.write(msg)
         self.new_line = msg.endswith(b"\n")
@@ -73,7 +87,85 @@ class NullOutput(object):
         pass
 
 
-def setup_logging(log_name, logs_dir):
+# Matches "<name> <separator> <value>" where the name contains a secret-like
+# word, e.g. password=x, --password=x, netplay_password = x, "host_token": "x".
+# The word may only be followed by "_" or "-" segments (host_token_2), so
+# plain words such as "author" or "tokens: 3" are left alone.
+_SECRET_RE = re.compile(
+    r"""
+    (?P<key>
+        [\w-]*?
+        (?:password|token|authorization|auth(?!or)|email|username)
+        (?:[_-]\w+)*
+        ["']?
+        \s*[=:]\s*
+    )
+    (?P<value>
+        "[^"]*" | '[^']*' | [^\s,;&)\]}]+
+    )
+    """,
+    re.IGNORECASE | re.VERBOSE,
+)
+
+
+def redact_secrets(text: str) -> str:
+    return _SECRET_RE.sub(lambda m: m.group("key") + "***", text)
+
+
+class RedactSecrets(logging.Filter):
+    """Masks secret values in log records; never drops a record."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        try:
+            message = record.getMessage()
+        except Exception:
+            return True
+        redacted = redact_secrets(message)
+        if redacted != message:
+            # Arguments may hold the secret, so keep only the final text.
+            record.msg = redacted
+            record.args = ()
+        return True
+
+
+class _LockedStreamHandler(logging.StreamHandler):
+    """Writes under the module lock, like MultiplexedOutput does, so log
+    lines and print() output from other threads are never interleaved."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        with lock:
+            super().emit(record)
+
+
+class _ConsoleFormatter(logging.Formatter):
+    # The file gets its prefix from FileOutput; the console needs its own.
+    def __init__(self) -> None:
+        super().__init__("%(levelname)s %(name)s: %(message)s")
+
+    def format(self, record: logging.LogRecord) -> str:
+        return line_prefix(record.created) + super().format(record)
+
+
+def _release_capture(stream: object) -> TextIO:
+    """Undoes a previous capture so that calling setup_logging again does not
+    stack outputs (and duplicate lines). Returns the original stream."""
+    if isinstance(stream, MultiplexedOutput):
+        *captured, original = stream.files
+        for f in captured:
+            if isinstance(f, FileOutput):
+                try:
+                    f.file.close()
+                except Exception:
+                    pass
+        return original
+    return stream  # type: ignore[return-value]
+
+
+def setup_logging(
+    log_name: str, logs_dir: str, *, console: Optional[TextIO] = None
+) -> None:
+    sys.stdout = _release_capture(sys.stdout)
+    sys.stderr = _release_capture(sys.stderr)
     if sys.platform == "win32" and "FS_FORCE_STDOUT" not in os.environ:
         # noinspection PyUnresolvedReferences
         if hasattr(sys, "frozen"):
@@ -81,17 +173,59 @@ def setup_logging(log_name, logs_dir):
             sys.stdout = NullOutput()
             sys.stderr = NullOutput()
 
+    # Log records go to the console through this saved stream, never through
+    # the captured sys.stdout, which would also copy them into the file.
+    console_stream = console if console is not None else sys.stdout
+    if console_stream is None:
+        console_stream = NullOutput()  # type: ignore[assignment]
+
     log_file = os.path.join(logs_dir, log_name)
-    print("[LOGGING] Logging to", log_file)
+    file_output: Optional[FileOutput] = None
     try:
         f = open(log_file, "wb")
     except Exception:
-        print("[LOGGING] Could not open log file")
         # use MultiplexedOutput here too, for the mutex handling
         sys.stdout = MultiplexedOutput(sys.stdout)
         sys.stderr = MultiplexedOutput(sys.stderr)
     else:
-        sys.stdout = MultiplexedOutput(FileOutput(f), sys.stdout)
-        sys.stderr = MultiplexedOutput(FileOutput(f), sys.stderr)
+        file_output = FileOutput(f)
+        sys.stdout = MultiplexedOutput(file_output, sys.stdout)
+        sys.stderr = MultiplexedOutput(file_output, sys.stderr)
 
-    logging.basicConfig(stream=sys.stdout, level=logging.NOTSET)
+    file_formatter = logging.Formatter("%(levelname)s %(name)s: %(message)s")
+    console_formatter = _ConsoleFormatter()
+    redact = RedactSecrets()
+
+    # Drop handlers installed earlier (by a previous call or another
+    # library's basicConfig), otherwise every record would be printed twice.
+    root = logging.getLogger()
+    for old in root.handlers[:]:
+        root.removeHandler(old)
+    root.setLevel(logging.DEBUG)
+
+    console_handler = _LockedStreamHandler(console_stream)
+    console_handler.setLevel(
+        logging.DEBUG if fsboot.get("debug_logging") else logging.INFO
+    )
+    handlers: list[logging.Handler] = [console_handler]
+    if file_output is not None:
+        # The same FileOutput as the stdout capture: shared timestamp prefix
+        # and ordering with stray print() output.
+        file_handler = _LockedStreamHandler(file_output)  # type: ignore
+        file_handler.setLevel(logging.DEBUG)
+        file_handler.setFormatter(file_formatter)
+        handlers.append(file_handler)
+    console_handler.setFormatter(console_formatter)
+    for handler in handlers:
+        handler.addFilter(redact)
+        root.addHandler(handler)
+
+    for noisy in ("urllib3", "PIL", "asyncio"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
+    logging.captureWarnings(True)
+
+    logger = logging.getLogger(__name__)
+    if file_output is not None:
+        logger.info("Logging to %s", log_file)
+    else:
+        logger.warning("Could not open log file %s", log_file)
