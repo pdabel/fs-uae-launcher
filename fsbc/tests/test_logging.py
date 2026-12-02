@@ -158,6 +158,13 @@ def test_quoted_arguments_with_spaces_or_commas_are_fully_masked():
     assert "'/srv'" in text and "'--x'" in text
 
 
+def test_is_secret_key_matches_the_same_words_as_redaction():
+    for name in ("netplay_password", "GITHUB_TOKEN", "host_token_2", "Email"):
+        assert fslog.is_secret_key(name)
+    for name in ("author", "x_tokens", "floppy_drive_0", "passwordless"):
+        assert not fslog.is_secret_key(name)
+
+
 def test_long_keys_without_a_separator_do_not_stall():
     start = time.perf_counter()
     for text in ("password" + "_a1" * 300, "/plugins/" + "x_" * 5000):

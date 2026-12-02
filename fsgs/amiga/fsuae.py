@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 
 from fsbc.application import app
-from fsbc.logging import redact_secrets
+from fsbc.logging import is_secret_key, redact_secrets
 from fsbc.system import windows
 
 logger = logging.getLogger(__name__)
@@ -19,7 +19,11 @@ class FSUAE(object):
         config_file = tf.name
         with tf:
             for line in config:
-                logger.debug("%s", redact_secrets(line))
+                key, sep, _ = line.partition("=")
+                if sep and is_secret_key(key.strip()):
+                    logger.debug("%s = ***", key.strip())
+                else:
+                    logger.debug("%s", redact_secrets(line))
                 tf.write(line.encode("UTF-8"))
                 tf.write(b"\n")
         args = [config_file]
@@ -75,7 +79,9 @@ class FSUAE(object):
                     break
             else:
                 logger.debug(
-                    "Environment: %s", redact_secrets(f"{key} = {value}")
+                    "Environment: %s = %s",
+                    key,
+                    "***" if is_secret_key(key) else value,
                 )
                 env[key] = value
 

@@ -101,6 +101,7 @@ class NullOutput(object):
 # letters and digits only, so the pattern can't backtrack exponentially.
 _SECRET_WORD = r"(?:password|token|authorization|auth(?!or)|email|username)"
 _SECRET_SUFFIX = r"(?:[_-][A-Za-z0-9]+)*"
+_SECRET_KEY_RE = re.compile(_SECRET_WORD + _SECRET_SUFFIX + "$", re.IGNORECASE)
 
 _SECRET_RE = re.compile(
     r"""
@@ -142,6 +143,13 @@ _QUOTED_ARG_RE = re.compile(
     """,
     re.IGNORECASE | re.VERBOSE,
 )
+
+
+def is_secret_key(name: str) -> bool:
+    """True for names such as netplay_password or GITHUB_TOKEN, using the
+    same words redact_secrets masks. Callers log "***" instead of the value,
+    since a value with spaces or commas can't be fully masked as text."""
+    return _SECRET_KEY_RE.search(name) is not None
 
 
 def redact_secrets(text: str) -> str:
