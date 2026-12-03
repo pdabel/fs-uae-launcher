@@ -6,8 +6,9 @@ target-version = "py312"
 line-length = 79
 
 [tool.ruff.lint]
-# Ruff's defaults (pycodestyle errors and Pyflakes), plus string formatting.
-select = ["E4", "E7", "E9", "F", "UP031", "UP032"]
+# Ruff's defaults (pycodestyle errors and Pyflakes), string formatting, and
+# no print() for diagnostics (T20).
+select = ["E4", "E7", "E9", "F", "T20", "UP031", "UP032"]
 
 [tool.ruff.lint.per-file-ignores]
 # Package re-exports. fsui/qt/qt.py is the Qt import surface, re-exported
@@ -17,6 +18,22 @@ select = ["E4", "E7", "E9", "F", "UP031", "UP032"]
 "fsui/qt/qt.py" = ["E402", "F401", "F403", "F405"]
 "fsui/qt/signal.py" = ["F401"]
 "fsbc/desktop.py" = ["F403"]
+# print() stays where the output is the point: build and maintenance scripts,
+# command-line tools and tests.
+"fsbuild/**" = ["T201", "T203"]
+"docs/netplay-fixtures/extract_fixtures.py" = ["T201", "T203"]
+"po-update.py" = ["T201", "T203"]
+"**/tests/**" = ["T201", "T203"]
+"fsui/test/**" = ["T201", "T203"]
+"launcher/apps/listdirs.py" = ["T201", "T203"]
+"launcher/apps/listplugins.py" = ["T201", "T203"]
+# --help text.
+"launcher/apps/fs_uae_launcher.py" = ["T201"]
+# main() functions that print results or generated source.
+"fsgs/amiga/adf.py" = ["T201"]
+"fsgs/amiga/workbenchdata.py" = ["T201"]
+# The uncaught-exception hook writes straight to the console streams.
+"fsbc/debug.py" = ["T201"]
 
 [tool.mypy]
 python_version = "3.12"
