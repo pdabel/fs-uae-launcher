@@ -759,9 +759,8 @@ class LauncherConfig(object):
                 cls._game_override_values = game_override_store.get(identity)
             except (OSError, sqlite3.Error):
                 logging.exception(
-                    "Could not load game overrides for %r; "
-                    "using the game configuration without overrides",
-                    identity,
+                    f"Could not load game overrides for {identity!r}; using the "
+                    "game configuration without overrides",
                 )
             else:
                 cls._game_overrides_available = True
