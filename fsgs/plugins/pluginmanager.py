@@ -6,6 +6,7 @@ from configparser import ConfigParser, NoSectionError
 from operator import attrgetter
 
 import fsboot
+from fsbc.logging import redact_secrets
 from fsbc.util import Version
 
 from fsbc.system import System, windows, linux
@@ -204,7 +205,7 @@ class Executable:
         self.path = path
 
     def popen(self, args, env=None, **kwargs):
-        logger.info(f"[EXECUTE] {self.path} {args!r}")
+        logger.debug(f"Executing {self.path} {redact_secrets(repr(args))}")
         args = [self.path] + args
         if os.environ.get("FSGS_STRACE", "") == "1":
             args.insert(0, "strace")

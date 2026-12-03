@@ -219,7 +219,7 @@ class LockerUploaderTask(Task):
             except OGDClient.NonRetryableHTTPError as e:
                 raise e
             except Exception:
-                logger.exception("Upload failed, retrying")
+                logger.exception("Upload check failed, retrying")
                 self.progressed(
                     gettext("Re-trying in {0} seconds...").format(
                         retry_seconds
