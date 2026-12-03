@@ -1,3 +1,4 @@
+import atexit
 import functools
 import logging
 import os
@@ -107,6 +108,9 @@ def _qt_message_handler(mode, context, message):
 def init_qt():
     # Before the application exists, so its start-up messages are caught too.
     qInstallMessageHandler(_qt_message_handler)
+    # Qt calling a Python handler while the interpreter is shutting down
+    # segfaults, so hand messages back to Qt before then.
+    atexit.register(qInstallMessageHandler, None)
     fsbc.desktop.set_open_url_in_browser_function(open_url_in_browser)
     qapplication = QtBaseApplication(sys.argv)
     initialize_qt_style(qapplication)

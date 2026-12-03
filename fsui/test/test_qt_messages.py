@@ -1,5 +1,11 @@
 import logging
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
+from unittest import TestCase
 from unittest.mock import patch
 
 from fsui.qt.qt import QtMsgType, _qt_message_handler as handle
@@ -67,3 +73,36 @@ class QtMessageTest(WidgetTestCase):
         # The guard is released, so the next message is not lost.
         with self.assertLogs("qt", logging.DEBUG):
             handle(QtMsgType.QtWarningMsg, context("qt"), "after")
+
+
+# The object is only destroyed while the interpreter tears the module down,
+# which is after atexit callbacks have run.
+_WARN_DURING_SHUTDOWN = """
+from fsui.qt.qt import init_qt, qWarning
+
+application = init_qt()
+
+
+class WarnWhenDestroyed:
+    def __del__(self):
+        qWarning("late probe")
+
+
+keep = WarnWhenDestroyed()
+"""
+
+
+class QtMessageShutdownTest(TestCase):
+    def test_qt_message_during_shutdown_does_not_crash(self):
+        # A separate process, because the failure is a segfault on exit.
+        with tempfile.TemporaryDirectory() as home:
+            result = subprocess.run(
+                [sys.executable, "-c", _WARN_DURING_SHUTDOWN],
+                cwd=Path(__file__).resolve().parents[2],
+                env=dict(os.environ, HOME=home, QT_QPA_PLATFORM="offscreen"),
+                capture_output=True,
+                text=True,
+                timeout=60,
+            )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("late probe", result.stderr)
