@@ -192,7 +192,8 @@ timestamp with milliseconds, then the level and the module that wrote it:
 
 The file keeps full (debug) detail for bug reports. The console shows INFO and
 above; start the launcher with `--logging` to see debug detail there too.
-Passwords and tokens are masked in both.
+Log messages mask passwords and tokens, but check a log before sharing
+it: output that bypasses logging is not masked.
 
 ## CPU Performance (Linux)
 
