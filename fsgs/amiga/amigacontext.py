@@ -168,7 +168,7 @@ class AmigaContext(BaseContext):
                         checksums[path] = self._checksum_cd(path)
                     except Exception:
                         logger.exception(
-                            "Could not checksum CD image %r", path
+                            f"Could not checksum CD image {path!r}"
                         )
                         checksums[path] = ""
 
@@ -255,7 +255,7 @@ class AmigaContext(BaseContext):
             if len(embedded_files) > 0:
                 embedded_files.sort()
                 logger.debug("found embedded floppy images:")
-                logger.debug("%s", embedded_files)
+                logger.debug(f"{embedded_files}")
                 for file in embedded_files:
                     paths.append(file)
             else:

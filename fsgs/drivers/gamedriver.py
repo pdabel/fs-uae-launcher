@@ -123,29 +123,26 @@ class GameDriver:
             type_value = self.options[port.type_option]
             if type_value:
                 logger.debug(
-                    "Port option %s was set to %s",
-                    port.type_option,
-                    type_value,
+                    f"Port option {port.type_option} was set to {type_value}",
                 )
             else:
-                logger.debug("No value specified for %s", port.type_option)
+                logger.debug(f"No value specified for {port.type_option}")
 
             if not type_value:
                 type_value = port_info.get("type_default", "")
                 if not type_value:
                     logger.warning(
-                        "Could not find default for %s", port.type_option
+                        f"Could not find default for {port.type_option}"
                     )
             for j, port_type in enumerate(port.types):
-                logger.debug("%s %s", j, port_type["type"])
+                logger.debug(f"{j} {port_type['type']}")
                 if type_value == port_type["type"]:
-                    logger.debug("Set index %s for type %s", j, type_value)
+                    logger.debug(f"Set index {j} for type {type_value}")
                     port.index = j
                     break
             else:
                 logger.warning(
-                    "Could not find index for type %s",
-                    type_value,
+                    f"Could not find index for type {type_value}",
                 )
         self.ports.append(port)
 
@@ -295,7 +292,7 @@ class GameDriver:
         screens, _ = cls._screens()
         for i, screen in enumerate(screens):
             logger.debug(
-                "Screen %s refresh rate (Qt) = %s", i, screen.refreshRate()
+                f"Screen {i} refresh rate (Qt) = {screen.refreshRate()}"
             )
         if not screens:
             return 0
@@ -310,9 +307,8 @@ class GameDriver:
         rect = cls.screen_rect_for_monitor(monitor)
         for screen in xrandr_screens:
             logger.debug(
-                "Screen %s refresh rate (Xrandr) = %s",
-                screen,
-                xrandr_screens[screen]["refresh_rate"],
+                f"Screen {screen} refresh rate (Xrandr) = "
+                f"{xrandr_screens[screen]['refresh_rate']}",
             )
         for screen in xrandr_screens:
             if rect == screen:
@@ -483,7 +479,7 @@ class GameDriver:
                     logger.debug("using existing fullscreen window rect")
                 else:
                     env[key] = f"{x},{y},{w},{h}"
-            logger.debug("fullscreen rect: %s", env.get("FSGS_GEOMETRY", ""))
+            logger.debug(f"fullscreen rect: {env.get('FSGS_GEOMETRY', '')}")
             # SDL 1.2 multi-display support. Hopefully, SDL's display
             # enumeration is the same as QT's.
             env["SDL_VIDEO_FULLSCREEN_DISPLAY"] = str(self.screen_index())
@@ -636,9 +632,9 @@ class GameDriver:
         # Names only: this is the whole process environment, whose values
         # may hold unrelated credentials. Values the launcher adds itself
         # are logged where they are set.
-        logger.debug("Environment variables: %s", ", ".join(sorted(env)))
+        logger.debug(f"Environment variables: {', '.join(sorted(env))}")
         for arg in args:
-            logger.debug("Argument: %s", redact_secrets(repr(arg)))
+            logger.debug(f"Argument: {redact_secrets(repr(arg))}")
 
         kwargs = {}
         if env is not None:
@@ -647,7 +643,7 @@ class GameDriver:
             kwargs["cwd"] = cwd
         else:
             kwargs["cwd"] = self.cwd.path
-        logger.debug("cwd: %s", kwargs["cwd"])
+        logger.debug(f"cwd: {kwargs['cwd']}")
         if System.windows:
             kwargs["close_fds"] = True
         current_task.set_progress(f"Starting {emulator}")
@@ -723,7 +719,7 @@ class GameDriver:
         return None
 
     def set_vsync(self, vsync):
-        logger.debug("GameRunner - set vsync to %s", vsync)
+        logger.debug(f"GameRunner - set vsync to {vsync}")
         self.__vsync = vsync
 
     def abort(self):
@@ -732,7 +728,7 @@ class GameDriver:
     def cheats_file(self, name):
         dev_path = os.path.join("..", "cheats", name)
         if os.path.exists(dev_path):
-            logger.debug("Found cheats file: %s", dev_path)
+            logger.debug(f"Found cheats file: {dev_path}")
             return dev_path
         try:
             plugin = PluginManager.instance().plugin("Cheats")
@@ -741,9 +737,9 @@ class GameDriver:
             return None
         path = plugin.data_file_path(name)
         if os.path.exists(path):
-            logger.debug("Found cheats file: %s", path)
+            logger.debug(f"Found cheats file: {path}")
             return path
-        logger.debug("No cheats file found: %s", name)
+        logger.debug(f"No cheats file found: {name}")
         return None
 
     @property
@@ -827,7 +823,7 @@ class TemporaryItem:
             logger.debug("NOTICE: keeping temp files around...")
             return
         if self._path:
-            logger.debug("Removing %s", self._path)
+            logger.debug(f"Removing {self._path}")
             shutil.rmtree(self._path)
             self._path = None
 

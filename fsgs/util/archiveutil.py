@@ -32,7 +32,7 @@ class ArchiveUtil:
 
             class_ = Lhafile
         else:
-            logger.warning("Skipping %s", archive_name)
+            logger.warning(f"Skipping {archive_name}")
             return
 
         variant = {}
@@ -116,7 +116,7 @@ class ArchiveUtil:
                 "size": len(data),
             }
             if comment:
-                logger.debug("Comment %r", comment)
+                logger.debug(f"Comment {comment!r}")
                 assert isinstance(comment, str)
                 file_list_item["comment"] = comment
             file_list.append(file_list_item)

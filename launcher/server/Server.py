@@ -90,7 +90,7 @@ def find_server_executable():
         )
         if path.isfile(exe_file):
             return path.normpath(exe_file)
-        logger.debug("Netplay server is not built at %s", exe_file)
+        logger.debug(f"Netplay server is not built at {exe_file}")
     return PluginExecutableFinder().find_executable(EXECUTABLE_NAME)
 
 
@@ -167,13 +167,13 @@ class Server:
         log_file = log_file_path()
         if log_file:
             args.append(f"--log-file={log_file}")
-            logger.debug("Netplay server log: %s", log_file)
+            logger.debug(f"Netplay server log: {log_file}")
         # The game password must not reach the console or the log file.
         shown_args = [
             "--password=***" if arg.startswith("--password=") else arg
             for arg in args
         ]
-        logger.debug("Starting netplay server, args = %s", shown_args)
+        logger.debug(f"Starting netplay server, args = {shown_args}")
         # The server logs to stderr, which is inherited so its output shows
         # up alongside the launcher's own. Only the readiness line goes to
         # stdout, so this pipe cannot fill up and block the server.
@@ -240,9 +240,9 @@ class Server:
         # --port=0 is ever used, where the server picks the port itself.
         port = event.get("port")
         if port and int(port) != int(self.port):
-            logger.info("Netplay server is listening on port %s", port)
+            logger.info(f"Netplay server is listening on port {port}")
             self.port = int(port)
-        logger.info("Netplay server is listening on port %s", self.port)
+        logger.info(f"Netplay server is listening on port {self.port}")
 
     def __read_ready_line(self):
         """Read the server's one-line readiness event from stdout.

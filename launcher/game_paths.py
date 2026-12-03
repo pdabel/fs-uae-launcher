@@ -206,7 +206,7 @@ class GamePaths(object):
 
     def load_cover(self):
         path = self.get_cover_path()
-        logger.debug("%s", path)
+        logger.debug(f"{path}")
         if path:
             return fsui.Image(path)
 

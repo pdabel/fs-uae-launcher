@@ -78,7 +78,7 @@ class FileScanner(object):
 
         for dir_ in scan_dirs:
             if not os.path.exists(dir_):
-                logger.warning("Scanner: Directory does not exist: %s", dir_)
+                logger.warning(f"Scanner: Directory does not exist: {dir_}")
                 continue
             # this is important to make sure the database is portable across
             # operating systems
@@ -90,7 +90,7 @@ class FileScanner(object):
 
             self.scan_dir(file_database, dir_)
 
-            logger.debug("Remaining files: %s", self.database_file_ids)
+            logger.debug(f"Remaining files: {self.database_file_ids}")
             self.purge_file_ids(self.database_file_ids)
 
             self.set_status(
@@ -142,7 +142,7 @@ class FileScanner(object):
             try:
                 self.scan_file(file_database, path)
             except Exception:
-                logger.exception("Could not scan file %s", path)
+                logger.exception(f"Could not scan file {path}")
 
     def scan_file(self, file_database, path):
         name = os.path.basename(path)
@@ -158,7 +158,7 @@ class FileScanner(object):
         try:
             st = os.stat(path)
         except Exception:
-            logger.warning("Error stat-ing file %r", path)
+            logger.warning(f"Error stat-ing file {path!r}")
             return
         size = st.st_size
         mtime = int(st.st_mtime)
@@ -214,21 +214,21 @@ class FileScanner(object):
             f = archive.open(path)
             data = f.read(16)
             if len(data) == 16 and data.startswith(b"NES\x1a"):
-                logger.debug("Stripping iNES header for %s", path)
+                logger.debug(f"Stripping iNES header for {path}")
                 filter_name = "Skip(16)"
             raw_sha1_obj.update(data)
         elif ext == ".a78":
             f = archive.open(path)
             data = f.read(128)
             if len(data) == 128 and data[1:10] == b"ATARI7800":
-                logger.debug("Stripping A78 header for %s", path)
+                logger.debug(f"Stripping A78 header for {path}")
                 filter_name = "Skip(128)"
             raw_sha1_obj.update(data)
         elif ext == ".smc":
             f = archive.open(path)
             data = f.read(512)
             if len(data) == 512 and all(map(lambda x: x == 0, data[48:])):
-                logger.debug("Stripping SMC header for %s", path)
+                logger.debug(f"Stripping SMC header for {path}")
                 filter_name = "Skip(512)"
             raw_sha1_obj.update(data)
         elif ext in [".v64", ".n64"]:
@@ -299,12 +299,12 @@ class FileScanner(object):
                 filter_sha1 = filter_data["sha1"]
                 filter_size = len(filter_data["data"])
             except Exception:
-                logger.exception("Could not decrypt ROM %s", path)
+                logger.exception(f"Could not decrypt ROM {path}")
                 filter_sha1 = None
             if filter_sha1:
                 if filter_sha1 != sha1:
                     logger.debug(
-                        "Found encrypted rom %s => %s", sha1, filter_sha1
+                        f"Found encrypted rom {sha1} => {filter_sha1}"
                     )
                     # sha1 is now the decrypted sha1, not the actual sha1 of the
                     # file itself, a bit ugly, since md5 and crc32 are still

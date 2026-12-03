@@ -97,7 +97,7 @@ class DeviceManager:
         except Exception:
             logger.exception("exception while listing joysticks and devices")
             return
-        logger.debug("%r", joysticks)
+        logger.debug(f"{joysticks!r}")
         # If the character conversion fails, replace will ensure that
         # as much as possible succeeds. The joystick in question will
         # not be pre-selectable in the launcher, but the other ones will
@@ -296,14 +296,14 @@ class DeviceManager:
         for port_ in range(1, 4 + 1):
             key = f"{platform}_port_{port_}"
             value = config.get(key)
-            logger.debug("%s = %s", key, value)
+            logger.debug(f"{key} = {value}")
             for device in cls.devices:
                 if device.id == value:
                     device.port = port_
                     break
 
         logger.debug("before auto-fill")
-        logger.debug("%s", ports)
+        logger.debug(f"{ports}")
 
         def auto_fill(port, type):
             mode = config.get(f"{platform}_port_{port}_type")
@@ -314,7 +314,7 @@ class DeviceManager:
                 except KeyError:
                     mode = ""
 
-            logger.debug("mode for %s is %s", port, mode)
+            logger.debug(f"mode for {port} is {mode}")
             if cls.is_mouse_device(mode):
                 mode = "mouse"
 
@@ -366,13 +366,13 @@ class DeviceManager:
             auto_fill(p, "mouse")
         for p in [1, 2, 3, 4]:
             auto_fill(p, "joystick")
-            logger.debug("auto-fill %s = %s", p, ports[p])
+            logger.debug(f"auto-fill {p} = {ports[p]}")
         return ports
 
     @classmethod
     def get_non_amiga_device_for_port(cls, config, port):
         ports = cls.get_non_amiga_devices_for_ports(config)
-        logger.debug("%s %s", ports, port)
+        logger.debug(f"{ports} {port}")
         return ports[port]
 
     @classmethod

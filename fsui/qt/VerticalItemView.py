@@ -48,7 +48,7 @@ class VerticalItemView(QListView, WidgetMixin):
         self.model = Model(self)
         self.setModel(self.model)
         selection_model = self.selectionModel()
-        logger.debug("VerticalItemView selectionModel = %s", selection_model)
+        logger.debug(f"VerticalItemView selectionModel = {selection_model}")
         selection_model.selectionChanged.connect(self.__selection_changed)
         self.doubleClicked.connect(self.__double_clicked)
         self._row_height = 26

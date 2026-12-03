@@ -40,7 +40,7 @@ class Task(object):
 
     def stop_check(self):
         if self.stop_flag:
-            logger.debug("raising TaskStopped for %s", self)
+            logger.debug(f"raising TaskStopped for {self}")
             raise TaskStopped()
 
     def start(self):
@@ -52,30 +52,30 @@ class Task(object):
     def __run(self):
         local_tasks.task = self
         try:
-            logger.debug("%s starting", self)
+            logger.debug(f"{self} starting")
             self.started()
             try:
                 self.run()
             except TaskStopped:
                 self.stopped()
             except TaskFailure as e:
-                logger.error("%s failed: %s", self, e.message)
+                logger.error(f"{self} failed: {e.message}")
                 self.failed(e.message)
             except Exception as e:
-                logger.exception("%s failed: %r", self, str(e))
+                logger.exception(f"{self} failed: {str(e)!r}")
                 self.failed(
                     f"Task: {self.get_task_name()}\nError: {type(e).__name__}\nMessage: {str(e)}\n\n"
                     "See the log file for more details."
                 )
             else:
-                logger.debug("%s succeeded", self)
+                logger.debug(f"{self} succeeded")
                 self.succeeded()
             self.finished.notify()
         finally:
             del local_tasks.task
 
     def set_progress(self, text):
-        logger.debug(" -- %s --", text)
+        logger.debug(f" -- {text} --")
         self.progressed.notify(text)
 
     def run(self):

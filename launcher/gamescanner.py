@@ -203,7 +203,7 @@ class GameScanner(object):
                     game_database, variant_id
                 )
             except IncompleteGameException as e:
-                logger.warning("Skipping incomplete game: %s", e)
+                logger.warning(f"Skipping incomplete game: {e}")
                 continue
 
             file_list_json = doc.get("file_list", "")
@@ -409,7 +409,7 @@ class GameScanner(object):
                     max_players = int(parts2[0].strip())
                     sim_players = int(parts2[1].strip(" )"))
                 except Exception as e:
-                    logger.warning("error parsing players: %s", e)
+                    logger.warning(f"error parsing players: {e}")
             if min_players > 0:
                 if max_players > 0:
                     # we ignore players = 1 here, that is reserved for games
@@ -534,7 +534,7 @@ class ScanHelper(object):
             "FROM game_variant WHERE game_uuid = game.uuid))"
         )
         update_rows = database_cursor.fetchone()[0]
-        logger.debug("%s game entries need update for have field", update_rows)
+        logger.debug(f"{update_rows} game entries need update for have field")
         if update_rows > 0:
             database_cursor.execute(
                 "UPDATE game SET have = (SELECT coalesce(max(have), 0) FROM "

@@ -61,13 +61,13 @@ class BaseDatabase(object):
         path = self.get_path()
         with global_database_lock:
             try:
-                logger.debug("Opening database %s", path)
+                logger.debug(f"Opening database {path}")
                 self.connection = sqlite3.connect(path)
                 # noinspection PyPropertyAccess
                 self.connection.row_factory = sqlite3.Row
                 self.updated_database_if_needed()
             except ResetException:
-                logger.debug("Re-opening database %s", path)
+                logger.debug(f"Re-opening database {path}")
                 self.connection = sqlite3.connect(path)
                 # noinspection PyPropertyAccess
                 self.connection.row_factory = sqlite3.Row
@@ -121,7 +121,7 @@ class BaseDatabase(object):
                 "application. Have you started an older version?"
             )
         if 0 < version < self.get_reset_version():
-            logger.info("Resetting database %s", self.get_path())
+            logger.info(f"Resetting database {self.get_path()}")
             self.connection.close()
             self.connection = None
             os.unlink(self.get_path())
@@ -134,7 +134,7 @@ class BaseDatabase(object):
 
     def update_database(self, old, new):
         for i in range(old + 1, new + 1):
-            logger.info("Upgrading database to version %s", i)
+            logger.info(f"Upgrading database to version {i}")
             getattr(self, f"update_database_to_version_{i}")()
             cursor = self.create_cursor()
             cursor.execute("UPDATE metadata SET version = ?", (i,))
@@ -152,11 +152,11 @@ class DebuggingCursor(object):
         return self._cursor.__iter__()
 
     def execute(self, query, *args, **kwargs):
-        logger.debug("%s %s", query, args)
+        logger.debug(f"{query} {args}")
         if log_query_plans():
             self._cursor.execute(
                 "EXPLAIN QUERY PLAN " + query, *args, **kwargs
             )
             for row in self._cursor:
-                logger.debug("%s %s %s %s", row[0], row[1], row[2], row[3])
+                logger.debug(f"{row[0]} {row[1]} {row[2]} {row[3]}")
         return self._cursor.execute(query, *args, **kwargs)

@@ -37,7 +37,7 @@ def get_file_for_sha1_cached(sha1, size_arg, cache_ext):
             return cache_file
 
     url = f"{openretro_url_prefix()}/image/{sha1}{size_arg}"
-    logger.debug("Image %s", url)
+    logger.debug(f"Image {url}")
 
     r = requests.get(url, stream=True)
     try:

@@ -25,7 +25,7 @@ class ListView(QListView, WidgetMixin):
         self._model = QStandardItemModel(self)
         self.setModel(self._model)
         selection_model = self.selectionModel()
-        logger.debug("QListView selectionModel %s", selection_model)
+        logger.debug(f"QListView selectionModel {selection_model}")
         selection_model.selectionChanged.connect(self.__selection_changed)
         self.setEditTriggers(QListView.EditTrigger.NoEditTriggers)
         self.doubleClicked.connect(self.__double_clicked)

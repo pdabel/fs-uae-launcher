@@ -147,7 +147,7 @@ class ADFFile(object):
         type = b.ulong(0)
         secondary_type = b.ulong(B_SIZE - 4)
         if type != T_HEADER:
-            logger.debug("Root block type %s, expected %s", type, T_HEADER)
+            logger.debug(f"Root block type {type}, expected {T_HEADER}")
             self.warnings.append("root block does not have T_HEADER type")
         if secondary_type != ST_ROOT:
             self.warnings.append(

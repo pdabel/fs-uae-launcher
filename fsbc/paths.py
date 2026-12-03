@@ -59,9 +59,9 @@ class Paths(object):
             # is an URI, and not a path, so we do not do anything with it
             return path
         if force_real_case:
-            logger.debug("before %s", path)
+            logger.debug(f"before {path}")
             path = cls.get_real_case(path)
-            logger.debug("after %s", path)
+            logger.debug(f"after {path}")
         if default_dir is not None:
             default_dir += "/"
             if path.startswith(default_dir):

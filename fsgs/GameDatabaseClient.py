@@ -196,7 +196,7 @@ class GameDatabaseClient(object):
                 return values
             if parent_uuid:
                 logger.warning(
-                    "cannot find parent for %s %s", game_id, parent_uuid
+                    f"cannot find parent for {game_id} {parent_uuid}"
                 )
                 cursor.execute(
                     self.database.query("SELECT id FROM game WHERE uuid = %s"),

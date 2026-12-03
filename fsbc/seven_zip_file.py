@@ -22,14 +22,14 @@ class SevenZipFile:
         args = [seven_zip_exe, "l", "-slt", self.path]
         for i, arg in enumerate(args):
             args[i] = arg.encode(sys.getfilesystemencoding())
-        logger.debug("%s", args)
+        logger.debug(f"{args}")
         p = subprocess.Popen(args, stdout=subprocess.PIPE)
         output = p.stdout.read()
         names = []
         last_name = None
         for line in output.split("\n"):
             name = line.strip().decode("UTF-8")
-            logger.debug("%s", name)
+            logger.debug(f"{name}")
             if name.startswith("Path = "):
                 last_name = name[7:]
             elif name.startswith("Attributes = "):
@@ -43,7 +43,7 @@ class SevenZipFile:
         # sort the name list so directory names are listed before contained
         # files
         self.names.sort()
-        logger.debug("%s", self.names)
+        logger.debug(f"{self.names}")
         status = p.wait()
         if status != 0:
             raise Exception("7z status code not 0")
@@ -55,7 +55,7 @@ class SevenZipFile:
         args = [seven_zip_exe, "x", "-so", self.path, name]
         for i, arg in enumerate(args):
             args[i] = arg.encode(sys.getfilesystemencoding())
-        logger.debug("%s", args)
+        logger.debug(f"{args}")
         p = subprocess.Popen(args, stdout=subprocess.PIPE)
         output = p.stdout.read()
         status = p.wait()

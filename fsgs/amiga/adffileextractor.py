@@ -110,7 +110,7 @@ def adf_find_file(name, hashtable, data):
     hash = adf_hash_name(name)
     name = name.upper()
     index = hash * AMIGA_ULONG_SIZE
-    logger.debug("index %r", index)
+    logger.debug(f"index {index!r}")
     sector_number = convert_big_endian(
         hashtable[index : index + AMIGA_ULONG_SIZE]
     )
