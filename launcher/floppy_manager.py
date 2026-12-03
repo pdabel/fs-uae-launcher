@@ -1,3 +1,5 @@
+import logging
+
 from fsbc.paths import Paths
 from fsgs.archive import Archive
 from fsgs.checksumtool import ChecksumTool
@@ -7,6 +9,8 @@ from fsgs.context import fsgs
 from .i18n import gettext
 from .launcher_config import LauncherConfig
 from .ui.LauncherFilePicker import LauncherFilePicker
+
+logger = logging.getLogger(__name__)
 
 
 class FloppyManager(object):
@@ -51,8 +55,8 @@ class FloppyManager(object):
                 embedded_files = Amiga.get_floppy_files(files)
             if len(embedded_files) > 0:
                 embedded_files.sort()
-                print("found embedded floppy images:")
-                print(embedded_files)
+                logger.debug("found embedded floppy images:")
+                logger.debug(f"{embedded_files}")
                 for file in embedded_files:
                     paths.append(file)
             else:

@@ -66,7 +66,7 @@ def test_plugin_registration_and_reload(tmp_path, monkeypatch):
     assert plugin.loads == 2
 
 
-def test_failed_plugin_import_is_removed(tmp_path, monkeypatch, capsys):
+def test_failed_plugin_import_is_removed(tmp_path, monkeypatch, caplog):
     path = tmp_path / "broken.py"
     path.write_text("raise RuntimeError('plugin failed')\n")
     name = "plugin_" + hashlib.sha1(str(path).encode("UTF-8")).hexdigest()
@@ -74,4 +74,4 @@ def test_failed_plugin_import_is_removed(tmp_path, monkeypatch, capsys):
     sys.modules.pop(name)
     LauncherApp._load_plugins(str(tmp_path))
     assert name not in sys.modules
-    assert "plugin failed" in capsys.readouterr().err
+    assert "plugin failed" in caplog.text

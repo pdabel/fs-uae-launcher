@@ -1,4 +1,4 @@
-import traceback
+import logging
 import weakref
 
 import fsui
@@ -7,6 +7,8 @@ from launcher.launcher_config import LauncherConfig
 from launcher.launcher_settings import LauncherSettings
 from launcher.ui.config.expand import expand_config, AbstractExpandFunctions
 from launcher.ui.config.model import ImplicitConfig, normalize
+
+logger = logging.getLogger(__name__)
 
 
 class ImplicitConfigHandler:
@@ -19,7 +21,7 @@ class ImplicitConfigHandler:
         parent.destroyed.connect(self.on_parent_destroyed)
 
     def on_parent_destroyed(self):
-        print("ImplicitConfigHandler.on_parent_destroyed")
+        logger.debug("ImplicitConfigHandler.on_parent_destroyed")
         LauncherConfig.remove_listener(self)
         LauncherSettings.remove_listener(self)
 
@@ -35,8 +37,7 @@ class ImplicitConfigHandler:
         try:
             expand_config(implicit, ExpandFunctions())
         except Exception:
-            traceback.print_exc()
-            print("expand_config failed")
+            logger.exception("expand_config failed")
         implicit_config = {
             key: ""
             for key in LauncherConfig.keys()

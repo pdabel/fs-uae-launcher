@@ -52,7 +52,7 @@ def test_update_check_does_not_announce_old_or_placeholder_versions(
 
 @pytest.mark.parametrize("failure", ["timeout", "http"])
 def test_update_check_reports_request_errors_without_announcing(
-    update_check, failure, capsys
+    update_check, failure, caplog
 ):
     get, response, set_setting, broadcast = update_check
     if failure == "timeout":
@@ -65,7 +65,7 @@ def test_update_check_reports_request_errors_without_announcing(
     UpdateManager.update_thread_function()
 
     assert ("check timed out" if failure == "timeout" else "bad status") in (
-        capsys.readouterr().err
+        caplog.text
     )
     set_setting.assert_not_called()
     broadcast.assert_not_called()
