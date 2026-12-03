@@ -1,7 +1,8 @@
+import logging
 import threading
-import traceback
 from .signal import Signal
 
+logger = logging.getLogger(__name__)
 local_tasks = threading.local()
 
 
@@ -39,7 +40,7 @@ class Task(object):
 
     def stop_check(self):
         if self.stop_flag:
-            print("raising TaskStopped for", self)
+            logger.debug(f"raising TaskStopped for {self}")
             raise TaskStopped()
 
     def start(self):
@@ -51,31 +52,30 @@ class Task(object):
     def __run(self):
         local_tasks.task = self
         try:
-            print(self, "starting")
+            logger.debug(f"{self} starting")
             self.started()
             try:
                 self.run()
             except TaskStopped:
                 self.stopped()
             except TaskFailure as e:
-                print(self, "failed", e.message)
+                logger.error(f"{self} failed: {e.message}")
                 self.failed(e.message)
             except Exception as e:
-                print(self, "failed", repr(str(e)))
-                traceback.print_exc()
+                logger.exception(f"{self} failed: {str(e)!r}")
                 self.failed(
                     f"Task: {self.get_task_name()}\nError: {type(e).__name__}\nMessage: {str(e)}\n\n"
                     "See the log file for more details."
                 )
             else:
-                print(self, "succeeded")
+                logger.debug(f"{self} succeeded")
                 self.succeeded()
             self.finished.notify()
         finally:
             del local_tasks.task
 
     def set_progress(self, text):
-        print(" --", text, "--")
+        logger.debug(f" -- {text} --")
         self.progressed.notify(text)
 
     def run(self):

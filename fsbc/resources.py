@@ -1,7 +1,10 @@
+import logging
 import os
 from importlib.resources import files
 
 from .application import Application
+
+logger = logging.getLogger(__name__)
 
 
 class Resources(object):
@@ -16,12 +19,14 @@ class Resources(object):
         return resource
 
     def stream(self, resource):
-        print("Resources.stream", resource)
+        logger.debug(f"Resources.stream {resource}")
         resource_name = self.resource_name(resource)
         try:
             return files(self.package).joinpath(resource_name).open("rb")
         except Exception as e:
-            print(e)
+            logger.warning(
+                f"Resource {resource} not in package {self.package}: {e}"
+            )
         try:
             return open(self.path(resource), "rb")
         except FileNotFoundError:
@@ -35,8 +40,8 @@ class Resources(object):
     def path(self, resource):
         application = Application.get_instance()
         resource_name = self.resource_name(resource)
-        print("looking up resource", resource_name)
-        print("- package:", self.package)
+        logger.debug(f"looking up resource {resource_name}")
+        logger.debug(f"- package: {self.package}")
 
         relative_path = os.path.join(self.package, resource_name)
         try:

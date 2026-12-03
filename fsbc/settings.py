@@ -1,8 +1,8 @@
 import atexit
+import logging
 import os
 import shutil
 import sys
-import traceback
 from configparser import ConfigParser, NoSectionError
 
 # noinspection PyUnresolvedReferences
@@ -11,6 +11,8 @@ from typing import Dict, Optional, Tuple
 import fsboot
 from fsbc.signal import Signal
 from fsbc.util import Version
+
+logger = logging.getLogger(__name__)
 
 
 class Settings(object):
@@ -51,7 +53,7 @@ class Settings(object):
             return
         if not self._loading and not self._atexit_registered:
             if self.verbose:
-                print("[SETTINGS] Register atexit save path =", self.path)
+                logger.debug(f"Register atexit save path = {self.path}")
             atexit.register(self.save)
             self._atexit_registered = True
         self.log_key_value(key, value)
@@ -79,7 +81,7 @@ class Settings(object):
 
     def save(self, extra: Optional[Dict[str, str]] = None) -> None:
         if self.verbose:
-            print("[SETTINGS] Save", self)
+            logger.debug(f"Save {self}")
         self._provider.save(self, extra)
 
     def log_key_value(self, key, value, extra=""):
@@ -93,7 +95,7 @@ class Settings(object):
         if extra:
             extra = " " + extra
         if self.verbose:
-            print(f"[SETTINGS] Set {key} = {value}{extra}")
+            logger.debug(f"Set {key} = {value}{extra}")
 
 
 class SettingsProvider:
@@ -109,23 +111,23 @@ class SettingsProvider:
             path = settings.app.get_settings_path()
         if not path:
             if verbose:
-                print("[SETTINGS] No settings path specified")
+                logger.warning("No settings path specified")
             path = os.path.join(fsboot.base_dir(), "Data", "Settings.ini")
             if verbose:
-                print("[SETTINGS] Using default", path)
+                logger.warning(f"Using default {path}")
         if os.path.exists(path):
             if verbose:
-                print("[SETTINGS] Loading from", path)
+                logger.info(f"Loading from {path}")
         else:
             if verbose:
-                print("[SETTINGS] File", path, "does not exist")
+                logger.warning(f"File {path} does not exist")
         # Write current settings path back to Settings instance
         settings.path = path
         try:
             cp.read([path], encoding="UTF-8")
         except Exception as e:
             if verbose:
-                print("[SETTINGS] Error loading", repr(e))
+                logger.warning(f"Error loading settings: {e}")
             return
         try:
             keys = cp.options("settings")
@@ -136,7 +138,7 @@ class SettingsProvider:
         for key in sorted(keys):
             if key.startswith("__"):
                 if verbose:
-                    print("[SETTINGS] Ignoring", key)
+                    logger.warning(f"Ignoring setting {key}")
                 continue
             value = cp.get("settings", key)
             values[key] = value
@@ -160,8 +162,7 @@ class SettingsProvider:
         try:
             fix_settings(settings, version)
         except Exception:
-            print("[SETTINGS] Error fixing settings")
-            traceback.print_exc()
+            logger.exception("Error fixing settings")
 
     def rewrite_key(self, key):
         try:
@@ -171,7 +172,7 @@ class SettingsProvider:
 
     def save(self, settings, extra=None):
         partial_path = settings.path + ".partial"
-        print("[SETTINGS] Writing to", partial_path)
+        logger.debug(f"Writing to {partial_path}")
 
         save_values: Dict[Tuple[str, str], str] = {}
         for key, value in settings.values.items():
@@ -212,7 +213,7 @@ class SettingsProvider:
             os.makedirs(os.path.dirname(partial_path))
         with open(partial_path, "w", encoding="UTF-8", newline="\n") as f:
             cp.write(f)
-        print("[SETTINGS] Moving to", settings.path)
+        logger.debug(f"Moving to {settings.path}")
         shutil.move(partial_path, settings.path)
 
 
@@ -246,7 +247,7 @@ def fix_settings(settings, version_str):
     old = Version(version_str)
     if old < Version("2.9.10"):
         if settings.get("fullscreen_mode"):
-            print("[SETTINGS] Reverting fullscreen_mode to default")
+            logger.info("Reverting fullscreen_mode to default")
             settings.set("fullscreen_mode", "")
 
 
