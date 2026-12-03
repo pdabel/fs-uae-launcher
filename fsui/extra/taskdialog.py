@@ -1,6 +1,10 @@
+import logging
+
 import fsui
 from fsui.extra.iconheader import IconHeader
 from fsui.res import gettext
+
+logger = logging.getLogger(__name__)
 
 
 class TaskDialog(fsui.Window):
@@ -37,7 +41,7 @@ class TaskDialog(fsui.Window):
         self.task.start()
 
     def __del__(self):
-        print("TaskDialog.__del__")
+        logger.debug("TaskDialog.__del__")
 
     def on_close(self):
         self.task.stop()

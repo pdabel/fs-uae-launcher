@@ -1,3 +1,4 @@
+import logging
 from typing import Tuple
 
 from fsui.common.layout import Layout
@@ -6,6 +7,8 @@ from fsui.qt import Qt, QObject, QFontMetrics, QWidget, QPalette
 from fsui.qt.Color import Color
 from fsui.qt.DrawingContext import Font
 from fsui.qt.signal import Signal
+
+logger = logging.getLogger(__name__)
 
 
 # noinspection PyPep8Naming
@@ -35,7 +38,7 @@ class Widget(QObject):
         widget.destroyed.connect(self.on_destroy)
 
     def on_destroy(self):
-        print("Widget.on_destroy", self)
+        logger.debug(f"Widget.on_destroy {self}")
         self.destroyed.emit()
 
     def explicitly_hidden(self):

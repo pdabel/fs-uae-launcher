@@ -1,6 +1,9 @@
+import logging
 import weakref
 from fsui.qt import Qt, QSize, QAbstractListModel, QListView, QBrush, Signal
 from .widget_mixin import WidgetMixin
+
+logger = logging.getLogger(__name__)
 
 
 class Model(QAbstractListModel):
@@ -45,7 +48,7 @@ class VerticalItemView(QListView, WidgetMixin):
         self.model = Model(self)
         self.setModel(self.model)
         selection_model = self.selectionModel()
-        print("VerticalItemView selectionModel = ", selection_model)
+        logger.debug(f"VerticalItemView selectionModel = {selection_model}")
         selection_model.selectionChanged.connect(self.__selection_changed)
         self.doubleClicked.connect(self.__double_clicked)
         self._row_height = 26
