@@ -142,7 +142,7 @@ class SaveHandler(object):
 
     def cleanup(self):
         save_dir = self.save_dir_path()
-        logger.debug("Cleanup %s", save_dir)
+        logger.debug(f"Cleanup {save_dir}")
         if not os.path.exists(save_dir):
             logger.debug("Save dir does not exist, no need to clean up")
             return
@@ -168,7 +168,7 @@ class SaveHandler(object):
             for _ in file_names:
                 # At least one file was found
                 return
-        logger.debug("Removing empty dir %s", sub_dir)
+        logger.debug(f"Removing empty dir {sub_dir}")
         shutil.rmtree(sub_dir)
 
     # -------------------------------------------------------------- legacy ---

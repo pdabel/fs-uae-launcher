@@ -116,7 +116,7 @@ class FileContext(BaseContext):
             return Archive(uri).open(uri)
 
     def open(self, uri, prefer_path=False):
-        logger.debug("Open %s", uri)
+        logger.debug(f"Open {uri}")
         while isinstance(uri, str):
             uri = self.convert_uri(uri, prefer_path=prefer_path)
         if prefer_path and isinstance(uri, File):
@@ -158,7 +158,7 @@ class FileContext(BaseContext):
                     license_status["done"] = True
 
             if license_code:
-                logger.info("URL %s has license code %s", url, license_code)
+                logger.info(f"URL {url} has license code {license_code}")
                 call_after(show_license_code)
                 while not license_status["done"]:
                     time.sleep(0.1)
@@ -206,7 +206,7 @@ class FileContext(BaseContext):
             raise NotFoundError(f"Could not find file for {src}")
 
         if os.path.exists(dst):
-            logger.debug("Removing existing file %s", dst)
+            logger.debug(f"Removing existing file {dst}")
             os.remove(dst)
 
         if isinstance(ifs, str):
@@ -233,17 +233,17 @@ class FileContext(BaseContext):
                     if not data:
                         break
                     ofs.write(data)
-            logger.debug("Rename file from %s to %s", dst_partial, dst)
+            logger.debug(f"Rename file from {dst_partial} to {dst}")
             os.rename(dst_partial, dst)
 
     def download_game_file_archive(self, url):
-        logger.debug("Download game file archive %s", url)
+        logger.debug(f"Download game file archive {url}")
         archive_path = Downloader.cache_file_from_url(url)
         archive = Archive(archive_path)
         archive_files = archive.list_files()
-        logger.debug("Archive files: %s", archive_files)
+        logger.debug(f"Archive files: {archive_files}")
         for name in archive_files:
-            logger.debug("Archive file: %s", name)
+            logger.debug(f"Archive file: {name}")
             ifs = archive.open(name)
             data = ifs.read()
             Downloader.cache_data(data)
@@ -346,17 +346,17 @@ class FSGameSystemContext(object):
 
     # noinspection PyMethodMayBeStatic
     def find_preferred_game_variant(self, game_uuid):
-        logger.debug("Find preferred game variant game_uuid = %s", game_uuid)
+        logger.debug(f"Find preferred game variant game_uuid = {game_uuid}")
         return self.get_ordered_game_variants(game_uuid)[0]["uuid"]
 
     # noinspection PyMethodMayBeStatic
     def get_ordered_game_variants(self, game_uuid):
-        logger.debug("Get ordered game variants game_uuid = %s", game_uuid)
+        logger.debug(f"Get ordered game variants game_uuid = {game_uuid}")
         from .Database import Database
 
         database = Database.instance()
         variants = database.find_game_variants_new(game_uuid=game_uuid)
-        logger.debug("Variants: %s", variants)
+        logger.debug(f"Variants: {variants}")
         sortable_items = []
         for i, variant in enumerate(variants):
             game_database = self.game_database(variant["database"])
@@ -387,7 +387,7 @@ class FSGameSystemContext(object):
         ordered_list = [x[2] for x in sorted(sortable_items)]
         logger.debug("Ordered variant list:")
         for variant in ordered_list:
-            logger.debug("- %s", variant["name"])
+            logger.debug(f"- {variant['name']}")
         select_index = None
         if select_index is None:
             # default index selection
@@ -480,9 +480,7 @@ class GameContext(object):
         return doc
 
     def set_from_variant_uuid(self, database_name, variant_uuid):
-        logger.debug(
-            "Set from variant uuid %s %s", database_name, variant_uuid
-        )
+        logger.debug(f"Set from variant uuid {database_name} {variant_uuid}")
         game_database = self.fsgs.game_database(database_name)
         doc = self.get_game_values_for_uuid(game_database, variant_uuid)
 
@@ -490,7 +488,7 @@ class GameContext(object):
             return {}
         for key in sorted(doc.keys()):
             logger.debug(
-                "%s = %s", key, "***" if is_secret_key(key) else doc[key]
+                f"{key} = {'***' if is_secret_key(key) else doc[key]}"
             )
 
         platform_id = doc["platform"]

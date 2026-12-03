@@ -26,18 +26,16 @@ class StartupScan:
         cls._config_scanned = True
 
         configs_dir = FSGSDirectories.get_configurations_dir()
-        logger.debug("config_startup_scan %s", configs_dir)
+        logger.debug(f"config_startup_scan {configs_dir}")
         # Key names only: the values may hold secrets.
         logger.debug(
-            "Settings keys: %s", ", ".join(sorted(LauncherSettings.settings))
+            "Settings keys: " f"{', '.join(sorted(LauncherSettings.settings))}"
         )
 
         settings_mtime = LauncherSettings.get("configurations_dir_mtime")
         dir_mtime = cls.get_dir_mtime_str(configs_dir)
         if settings_mtime == dir_mtime + "+" + str(Database.VERSION):
-            logger.debug(
-                "... mtime not changed %s %s", settings_mtime, dir_mtime
-            )
+            logger.debug(f"... mtime not changed {settings_mtime} {dir_mtime}")
             return
 
         database = Database.get_instance()
@@ -57,7 +55,7 @@ class StartupScan:
                     continue
                 name, ext = os.path.splitext(file_name)
                 scanner = ConfigurationScanner()
-                logger.debug("adding config %s", path)
+                logger.debug(f"adding config {path}")
                 file_database.delete_file(path=path)
                 with open(path, "rb") as f:
                     sha1 = hashlib.sha1(f.read()).hexdigest()
@@ -72,7 +70,7 @@ class StartupScan:
 
         for path, config_id in local_configs.items():
             if config_id is not None:
-                logger.debug("removing configuration %s", path)
+                logger.debug(f"removing configuration {path}")
                 database.delete_game(id=config_id)
                 file_database.delete_file(path=path)
         logger.debug("... commit")
@@ -111,12 +109,12 @@ class StartupScan:
                         local_roms[path] = None
                         # already exists in database
                         continue
-                    logger.debug("adding kickstart %s", path)
+                    logger.debug(f"adding kickstart {path}")
                     ROMManager.add_rom_to_database(path, file_database)
-            logger.debug("%s", local_roms)
+            logger.debug(f"{local_roms}")
             for path, file_id in local_roms.items():
                 if file_id is not None:
-                    logger.debug("removing kickstart %s", path)
+                    logger.debug(f"removing kickstart {path}")
                     file_database.delete_file(id=file_id)
             logger.debug("... commit")
             file_database.commit()
@@ -148,7 +146,7 @@ class StartupScan:
                 path = Paths.join(dir_path, file_name)
                 if file_database.find_file(path=path):
                     continue
-                logger.debug("[startup] adding kickstart %s", path)
+                logger.debug(f"[startup] adding kickstart {path}")
                 ROMManager.add_rom_to_database(path, file_database)
 
     @staticmethod

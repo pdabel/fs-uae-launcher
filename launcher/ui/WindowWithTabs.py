@@ -37,7 +37,7 @@ class WindowWithTabs(fsui.Window):
         if self.toolbar:
             pass
         else:
-            logger.debug("select tab %s %s", index, group)
+            logger.debug(f"select tab {index} {group}")
             # noinspection PyUnresolvedReferences
             self.tab_groups[group][index].select()
 
@@ -81,7 +81,7 @@ class WindowWithTabs(fsui.Window):
             def menu_wrapper():
                 logger.debug("menu button click")
                 logger.debug(
-                    "%s", menu_data[0] is not None and menu_data[0].is_open()
+                    f"{menu_data[0] is not None and menu_data[0].is_open()}"
                 )
                 if menu_data[0] is not None and menu_data[0].is_open():
                     menu_data[0].close()

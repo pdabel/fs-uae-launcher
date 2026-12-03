@@ -19,13 +19,13 @@ class Resources(object):
         return resource
 
     def stream(self, resource):
-        logger.debug("Resources.stream %s", resource)
+        logger.debug(f"Resources.stream {resource}")
         resource_name = self.resource_name(resource)
         try:
             return files(self.package).joinpath(resource_name).open("rb")
         except Exception as e:
             logger.warning(
-                "Resource %s not in package %s: %s", resource, self.package, e
+                f"Resource {resource} not in package {self.package}: {e}"
             )
         try:
             return open(self.path(resource), "rb")
@@ -40,8 +40,8 @@ class Resources(object):
     def path(self, resource):
         application = Application.get_instance()
         resource_name = self.resource_name(resource)
-        logger.debug("looking up resource %s", resource_name)
-        logger.debug("- package: %s", self.package)
+        logger.debug(f"looking up resource {resource_name}")
+        logger.debug(f"- package: {self.package}")
 
         relative_path = os.path.join(self.package, resource_name)
         try:

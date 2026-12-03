@@ -22,7 +22,7 @@ def get_screen_size():
     application = init_qt()
     geometry = application.primaryScreen().virtualGeometry()
     size = geometry.width(), geometry.height()
-    logger.debug("using screen size %s", size)
+    logger.debug(f"using screen size {size}")
     return size
 
 

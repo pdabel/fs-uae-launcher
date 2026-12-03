@@ -171,7 +171,7 @@ class FullscreenToggleButton(fsui.ImageButton):
 
 class LaunchDialog(fsui.Window):
     def __init__(self, parent, title, task):
-        logger.debug("LaunchDialog parent = %s", parent)
+        logger.debug(f"LaunchDialog parent = {parent}")
         self.has_parent = parent is not None
         self.no_gui = "--no-gui" in sys.argv
         super().__init__(parent, title, maximizable=False)
@@ -253,7 +253,7 @@ class LaunchDialog(fsui.Window):
                 LauncherConfig.set("__progress", gettext("Running: Emulator"))
             else:
                 if self.no_gui:
-                    logger.info("%s", progress)
+                    logger.info(f"{progress}")
                 else:
                     self.sub_title_label.set_text(progress)
                 LauncherConfig.set("__progress", f"Preparing: {progress}")

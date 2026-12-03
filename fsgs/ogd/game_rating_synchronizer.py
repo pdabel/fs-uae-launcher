@@ -35,7 +35,7 @@ class GameRatingSynchronizer(GameDatabaseSynchronizer):
                 break
             last_json_data = json_data
             num_changes = len(json_data["ratings"])
-            logger.debug("Processing %s entries", num_changes)
+            logger.debug(f"Processing {num_changes} entries")
             t1 = time.time()
             for update in json_data["ratings"]:
                 cursor = self.database.cursor()
@@ -67,7 +67,7 @@ class GameRatingSynchronizer(GameDatabaseSynchronizer):
                     ),
                 )
             t2 = time.time()
-            logger.debug("%0.2f seconds", t2 - t1)
+            logger.debug(f"{t2 - t1:0.2f} seconds")
 
     def fetch_rating_entries(self):
         cursor = self.database.cursor()
@@ -80,6 +80,6 @@ class GameRatingSynchronizer(GameDatabaseSynchronizer):
             gettext("Fetching user game ratings ({0})").format(last_time)
         )
         url = f"{self.url_prefix()}/api/1/user_ratings?from={quote_plus(last_time)}"
-        logger.debug("Fetching %s", url)
+        logger.debug(f"Fetching {url}")
         json_data = self.fetch_json(url)
         return json_data

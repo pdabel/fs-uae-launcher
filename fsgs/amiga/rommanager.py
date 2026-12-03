@@ -14,13 +14,13 @@ class ROMManager(object):
             archive = Archive(path)
             rom = ROMManager.decrypt_archive_rom(archive, path)
         except Exception:
-            logger.exception("Error reading ROM %s", path)
+            logger.exception(f"Error reading ROM {path}")
             return
         try:
             st = os.stat(path)
         except Exception:
             if log_function is None:
-                logger.warning("Error stat-ing file %s", repr(path))
+                logger.warning(f"Error stat-ing file {path!r}")
             else:
                 log_function(f"Error stat-ing file {repr(path)}")
             return
@@ -32,7 +32,7 @@ class ROMManager(object):
 
     @classmethod
     def decrypt_archive_rom(cls, archive, path, file=None):
-        logger.debug("decrypt_archive_rom %s", path)
+        logger.debug(f"decrypt_archive_rom {path}")
         result = {}
         f = archive.open(path)
         data = f.read(len("AMIROMTYPE1"))
@@ -58,7 +58,7 @@ class ROMManager(object):
             f2 = key_archive.open(key_path)
         except Exception:
             raise Exception("did not find rom.key to decrypt ROM with")
-        logger.debug("using key file %s", key_path)
+        logger.debug(f"using key file {key_path}")
         key_data = f2.read()
         f2.close()
 

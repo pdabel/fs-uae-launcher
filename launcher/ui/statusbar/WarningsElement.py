@@ -430,13 +430,13 @@ class WarningsElement(StatusElement):
         DownloadGameWindow(self.get_window(), fsgs).show()
 
     def on_uae_config(self):
-        logger.debug("Custom config keys: %s", self.custom_config)
-        logger.debug("Custom uae config keys: %s", self.custom_uae_config)
+        logger.debug(f"Custom config keys: {self.custom_config}")
+        logger.debug(f"Custom uae config keys: {self.custom_uae_config}")
         ConfigDialog.run(self.get_window())
 
     def on_advanced_settings(self):
         dialog = SettingsDialog.open(self.get_window())
-        logger.debug("Config keys in settings: %s", self.settings_config_keys)
+        logger.debug(f"Config keys in settings: {self.settings_config_keys}")
         dialog.set_page_by_title(gettext("Advanced Settings"))
 
 

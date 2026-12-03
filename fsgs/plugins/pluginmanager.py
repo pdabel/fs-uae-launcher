@@ -53,7 +53,7 @@ class BasePlugin:
                 pass
 
     def add_provide(self, key, value):
-        logger.debug("%s -> %s", key, value)
+        logger.debug(f"{key} -> {value}")
         self.provides[key] = value
 
     def data_file_path(self, name):
@@ -66,7 +66,7 @@ class Plugin(BasePlugin):
         self.load_provides(cp)
 
     def load_provides(self, cp):
-        logger.debug("loading provides for %s %s", self.path, self.platform())
+        logger.debug(f"loading provides for {self.path} {self.platform()}")
         try:
             for key, value in cp.items(self.platform()):
                 self._provides[key] = value
@@ -129,7 +129,7 @@ class Expansion(BasePlugin):
         self._arch_path = arch_path
 
     def load_provides(self):
-        logger.debug("Loading provides for %s", repr(self.path))
+        logger.debug(f"Loading provides for {self.path!r}")
         if os.path.exists(self._arch_path):
             self.load_arch_provides()
         self.load_sha1_provides()
@@ -204,7 +204,7 @@ class Executable:
         self.path = path
 
     def popen(self, args, env=None, **kwargs):
-        logger.info("[EXECUTE] %s %s", self.path, repr(args))
+        logger.info(f"[EXECUTE] {self.path} {args!r}")
         args = [self.path] + args
         if os.environ.get("FSGS_STRACE", "") == "1":
             args.insert(0, "strace")
@@ -297,14 +297,13 @@ class PluginManager:
 
     def load_plugins(self):
         plugin_path = self.plugin_path()
-        logger.info("Executable dir: %s", fsboot.executable_dir())
-        logger.info("Path: %s", plugin_path)
-        logger.info("Machine: %s", platform.machine().lower())
-        logger.info("Architecture: %s", platform.architecture()[0])
+        logger.info(f"Executable dir: {fsboot.executable_dir()}")
+        logger.info(f"Path: {plugin_path}")
+        logger.info(f"Machine: {platform.machine().lower()}")
+        logger.info(f"Architecture: {platform.architecture()[0]}")
         logger.info(
-            "Plugin OS/arch: %s/%s",
-            Plugin.os_name(True),
-            Plugin.arch_name(True),
+            f"Plugin OS/arch: {Plugin.os_name(True)}/"
+            f"{Plugin.arch_name(True)}",
         )
 
         # I guess we should sort the list by version number and only load the
@@ -320,12 +319,12 @@ class PluginManager:
                 try:
                     plugin = self.load_plugin(plugin_dir)
                 except Exception:
-                    logger.exception("Could not load %s", plugin_dir)
+                    logger.exception(f"Could not load {plugin_dir}")
                     continue
                 if plugin is None:
-                    logger.debug("No plugin in %s", plugin_dir)
+                    logger.debug(f"No plugin in {plugin_dir}")
                     continue
-                logger.debug("Found plugin in %s", plugin_dir)
+                logger.debug(f"Found plugin in {plugin_dir}")
                 self._plugins.append(plugin)
                 self._plugins_map[plugin.name] = plugin
             self._plugins.sort(key=attrgetter("name"))
@@ -334,7 +333,7 @@ class PluginManager:
         return self.load_expansion(plugin_dir)
 
     def load_expansion(self, path):
-        logger.info("Load expansion %s", path)
+        logger.info(f"Load expansion {path}")
         arch_path = os.path.join(
             path, Plugin.os_name(pretty=True), Plugin.arch_name(pretty=True)
         )
@@ -369,7 +368,7 @@ class PluginManager:
         return PluginResource(plugin, name)
 
     def find_executable(self, name):
-        logger.debug("PluginManager.find_executable %s", repr(name))
+        logger.debug(f"PluginManager.find_executable {name!r}")
         try:
             plugin = self.provides()["executable:" + name]
         except KeyError:
@@ -380,9 +379,9 @@ class PluginManager:
             else:
                 exe_name = name
             path = os.path.join(fsboot.executable_dir(), exe_name)
-            logger.debug("Checking %s", path)
+            logger.debug(f"Checking {path}")
             if os.path.exists(path):
-                logger.debug("Found non-plugin executable %s", path)
+                logger.debug(f"Found non-plugin executable {path}")
                 return Executable(path)
             if fsboot.development():
                 if name == "x64sc-fs":
@@ -391,15 +390,15 @@ class PluginManager:
                 path = os.path.join(
                     fsboot.executable_dir(), "..", name, exe_name
                 )
-                logger.debug("Checking %s", path)
+                logger.debug(f"Checking {path}")
                 if os.path.exists(path):
-                    logger.debug("Found non-plugin executable %s", path)
+                    logger.debug(f"Found non-plugin executable {path}")
                     return Executable(path)
             return None
         return plugin.executable(name)
 
     def find_library_path(self, name):
-        logger.debug("PluginManager.find_library_path %s", repr(name))
+        logger.debug(f"PluginManager.find_library_path {name!r}")
         try:
             plugin = self.provides()["library:" + name]
         except KeyError:
@@ -411,7 +410,7 @@ class PluginManager:
                 module_name = name + ".so"
             path = os.path.join(fsboot.executable_dir(), module_name)
             if os.path.exists(path):
-                logger.debug("Found non-plugin module %s", path)
+                logger.debug(f"Found non-plugin module {path}")
                 return path
             return None
         return plugin.library_path(name)
@@ -423,5 +422,5 @@ class PluginManager:
             path = None
         else:
             path = plugin.sha1_path(sha1)
-        logger.debug("PluginManager.find_file_by_sha1 %s -> %s", sha1, path)
+        logger.debug(f"PluginManager.find_file_by_sha1 {sha1} -> {path}")
         return path

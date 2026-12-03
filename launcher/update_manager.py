@@ -48,15 +48,14 @@ class UpdateManager:
         r = requests.get(url, timeout=10)
         r.raise_for_status()
         version_str = r.text.strip()
-        logger.debug("latest version available: %s", version_str)
-        logger.debug("current version: %s", launcher.version.VERSION)
+        logger.debug(f"latest version available: {version_str}")
+        logger.debug(f"current version: {launcher.version.VERSION}")
         result = compare_versions(version_str, launcher.version.VERSION)
         update_available = result > 0 and version_str != "9.9.9"
         # Info only when an update exists; otherwise routine detail.
         logger.log(
             logging.INFO if update_available else logging.DEBUG,
-            "update check result: %s",
-            result,
+            f"update check result: {result}",
         )
         if update_available:
             web_url = f"https://fs-uae.net/{cls.series()}/download/"

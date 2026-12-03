@@ -30,11 +30,11 @@ known_executables = {
 
 class PluginExecutableFinder:
     def find_executable(self, name: str):
-        logger.debug("Find executable: %s", name)
+        logger.debug(f"Find executable: {name}")
         exe_file = find_executable(name)
         if exe_file:
             exe_file = path.normpath(exe_file)
-            logger.debug("-> %s", exe_file)
+            logger.debug(f"-> {exe_file}")
             return exe_file
         logger.debug("-> None")
         return None
@@ -197,8 +197,8 @@ def arch_name() -> str:
 
 def check_executable(exe_file: str) -> bool:
     if path.isfile(exe_file):
-        logger.debug("  Check executable %s: YES", exe_file)
+        logger.debug(f"  Check executable {exe_file}: YES")
         return True
     else:
-        logger.debug("  Check executable %s: NO", exe_file)
+        logger.debug(f"  Check executable {exe_file}: NO")
         return False

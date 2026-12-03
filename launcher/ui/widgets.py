@@ -20,7 +20,7 @@ class CloseButton(fsui.Button):
         super().__init__(parent, gettext("Close"))
 
     def on_activate(self):
-        logger.debug("%r", self.window)
+        logger.debug(f"{self.window!r}")
         self.window.close()
 
     @classmethod

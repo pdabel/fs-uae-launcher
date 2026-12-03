@@ -160,7 +160,7 @@ class LauncherApp(ApplicationMixin, fsui.Application):
                     cdrom_image_paths.append(arg)
 
         if config_path:
-            logger.debug("Config path given: %s", config_path)
+            logger.debug(f"Config path given: {config_path}")
             if not os.path.exists(config_path):
                 logger.warning("Config path does not exist")
                 return True
@@ -169,7 +169,7 @@ class LauncherApp(ApplicationMixin, fsui.Application):
             return cls.run_config_directly()
 
         if archive_path:
-            logger.debug("Archive path given: %s", archive_path)
+            logger.debug(f"Archive path given: {archive_path}")
             if not os.path.exists(archive_path):
                 logger.warning("Archive path does not exist")
                 return True
@@ -190,12 +190,11 @@ class LauncherApp(ApplicationMixin, fsui.Application):
                     archive_util = ArchiveUtil(archive_path)
                     archive_uuid = archive_util.create_variant_uuid()
                     logger.debug(
-                        "Try auto-detecting variant, uuid = %s",
-                        archive_uuid,
+                        f"Try auto-detecting variant, uuid = {archive_uuid}",
                     )
                     LauncherSettings.set("config_path", "")
                     if fsgs.load_game_variant(archive_uuid):
-                        logger.debug("Auto-detected variant %s", archive_uuid)
+                        logger.debug(f"Auto-detected variant {archive_uuid}")
                         LauncherConfig.apply_game_overrides()
                         logger.debug("Adding archive files to file index")
                         for archive_file in archive.list_files():
@@ -242,7 +241,7 @@ class LauncherApp(ApplicationMixin, fsui.Application):
             return cls.run_config_directly_with_values(values)
 
         if config_uuid:
-            logger.debug("Config uuid given: %s", config_uuid)
+            logger.debug(f"Config uuid given: {config_uuid}")
             variant_uuid = config_uuid
             LauncherSettings.set("config_path", "")
             if fsgs.load_game_variant(variant_uuid):
@@ -251,7 +250,7 @@ class LauncherApp(ApplicationMixin, fsui.Application):
                 logger.warning("Could not load variant, try to load game")
                 game_uuid = config_uuid
                 variant_uuid = fsgs.find_preferred_game_variant(game_uuid)
-                logger.debug("Preferred variant: %s", variant_uuid)
+                logger.debug(f"Preferred variant: {variant_uuid}")
                 fsgs.load_game_variant(variant_uuid)
             LauncherConfig.apply_game_overrides()
             fsgs.config.add_from_argv()
@@ -294,9 +293,9 @@ class LauncherApp(ApplicationMixin, fsui.Application):
             if ext.lower() != ".py":
                 continue
             path = os.path.join(plugins_dir, full_name)
-            logger.debug("Loading %s", path)
+            logger.debug(f"Loading {path}")
             name = "plugin_" + hashlib.sha1(path.encode("UTF-8")).hexdigest()
-            logger.debug("%s", name)
+            logger.debug(f"{name}")
             try:
                 loader = importlib.machinery.SourceFileLoader(name, path)
                 spec = importlib.util.spec_from_file_location(
@@ -317,16 +316,16 @@ class LauncherApp(ApplicationMixin, fsui.Application):
                     else:
                         sys.modules[name] = previous
                     raise
-                logger.debug("Name: %s", getattr(plugin, "name", ""))
-                logger.debug("Version: %s", getattr(plugin, "version", ""))
+                logger.debug(f"Name: {getattr(plugin, 'name', '')}")
+                logger.debug(f"Version: {getattr(plugin, 'version', '')}")
                 plugin.fsgs = fsgs
                 plugin.plugin_dir = os.path.dirname(path)
                 plugin.fsgs_init()
             except Exception:
-                logger.exception("Could not load plugin %s", path)
+                logger.exception(f"Could not load plugin {path}")
                 continue
             else:
-                logger.debug("%s initialized", name)
+                logger.debug(f"{name} initialized")
 
     settings_loaded = False
 
@@ -339,7 +338,7 @@ class LauncherApp(ApplicationMixin, fsui.Application):
         settings = Settings.instance()
         settings.load()
         path = settings.path
-        logger.debug("loading last config from %r", path)
+        logger.debug(f"loading last config from {path!r}")
         if not os.path.exists(path):
             logger.info("settings file does not exist")
         # noinspection PyArgumentList
@@ -347,14 +346,14 @@ class LauncherApp(ApplicationMixin, fsui.Application):
         try:
             cp.read([path])
         except Exception as e:
-            logger.warning("Could not read settings: %s", e)
+            logger.warning(f"Could not read settings: {e}")
             return
 
         # Before the old keys go: irc_nick is one of them.
         LauncherSettings.copy_irc_nick_to_netplay_name()
         for key in LauncherSettings.old_keys:
             if app.settings.get(key):
-                logger.debug("Removing old key %s", key)
+                logger.debug(f"Removing old key {key}")
                 app.settings.set(key, "")
 
         if fsgs.config.add_from_argv():
@@ -419,7 +418,7 @@ class LauncherApp(ApplicationMixin, fsui.Application):
     def start_local_game(cls):
         logger.info("START LOCAL GAME")
         logger.debug(
-            "x_missing_files %s", LauncherConfig.get("x_missing_files")
+            f"x_missing_files {LauncherConfig.get('x_missing_files')}"
         )
 
         if LauncherConfig.get("x_missing_files"):
@@ -602,7 +601,7 @@ class LauncherApp(ApplicationMixin, fsui.Application):
         if config.get("__netplay_game", ""):
             logger.debug("fixing config for netplay game")
             for key in [x for x in config.keys() if x.startswith("uae_")]:
-                logger.debug("* removing option %s", key)
+                logger.debug(f"* removing option {key}")
                 del config[key]
 
         return config

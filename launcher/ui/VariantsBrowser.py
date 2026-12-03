@@ -133,7 +133,7 @@ class VariantsBrowser(fsui.ItemChoice):
         return [None]
 
     def update_list(self, game_uuid):
-        logger.debug("VariantsBrowser.update_list, game_uuid= %s", game_uuid)
+        logger.debug(f"VariantsBrowser.update_list, game_uuid= {game_uuid}")
         database = Database.get_instance()
         items = database.find_game_variants_new(game_uuid, have=0)
 
@@ -173,9 +173,7 @@ class VariantsBrowser(fsui.ItemChoice):
                 list_uuid, game_uuid
             )
             logger.debug(
-                "game list %s override variant %s",
-                list_uuid,
-                list_variant_uuid,
+                f"game list {list_uuid} override variant {list_variant_uuid}",
             )
         else:
             list_variant_uuid = None
@@ -183,14 +181,11 @@ class VariantsBrowser(fsui.ItemChoice):
             # override variant selection from list if possible
             for i, variant in enumerate(self.items):
                 logger.debug(
-                    "%s %s %s",
-                    variant["uuid"],
-                    variant["name"],
-                    list_variant_uuid,
+                    f"{variant['uuid']} {variant['name']} {list_variant_uuid}",
                 )
                 if variant["uuid"] == list_variant_uuid:
                     select_index = i
-                    logger.debug("override select index %s", select_index)
+                    logger.debug(f"override select index {select_index}")
                     break
         if select_index is None:
             # default index selection
@@ -217,7 +212,7 @@ class VariantsBrowser(fsui.ItemChoice):
 
         self.enable(len(self.items) > 0)
         if select_index is not None:
-            logger.debug("selecting variant index %s", select_index)
+            logger.debug(f"selecting variant index {select_index}")
             self.select_item(select_index)
         else:
             ConfigGroup.new_config()
@@ -232,7 +227,7 @@ class VariantsBrowser(fsui.ItemChoice):
             self.select_item(None)
 
     def _load_variant(self, item):
-        logger.debug("_load_variant %s", item)
+        logger.debug(f"_load_variant {item}")
         variant_uuid = item["uuid"]
         database_name = item["database"]
         personal_rating = item["personal_rating"]
@@ -245,14 +240,14 @@ class VariantsBrowser(fsui.ItemChoice):
         self, variant_uuid, database_name, personal_rating, have
     ):
         if LauncherConfig.get("variant_uuid") == variant_uuid:
-            logger.debug("Variant %s is already loaded", variant_uuid)
+            logger.debug(f"Variant {variant_uuid} is already loaded")
         game_database = fsgs.game_database(database_name)
 
         try:
             values = game_database.get_game_values_for_uuid(variant_uuid)
         except Exception:
             # game not found:
-            logger.exception("could not find game %r", variant_uuid)
+            logger.exception(f"could not find game {variant_uuid!r}")
             LauncherConfig.load_default_config()
             return
 

@@ -427,7 +427,9 @@ class LauncherConfig(object):
                 return ""
             return ChecksumTool(None).checksum_rom(resolved_path)
         except Exception as e:
-            logger.warning("could not checksum kickstart ROM: %r: %r", path, e)
+            logger.warning(
+                f"could not checksum kickstart ROM: {path!r}: {e!r}"
+            )
             return ""
 
     @classmethod
@@ -473,7 +475,7 @@ class LauncherConfig(object):
 
     @classmethod
     def load_default_config(cls, platform=""):
-        logger.debug("load_default_config platform = %s", platform)
+        logger.debug(f"load_default_config platform = {platform}")
         if platform:
             cls.load({Option.PLATFORM: platform})
         else:
@@ -539,7 +541,7 @@ class LauncherConfig(object):
         if "__changed" in update_config:
             # We specifically loaded __changed, probably in fix_loaded_config.
             logger.debug(
-                "__changed was explicitly set: %s", update_config["__changed"]
+                f"__changed was explicitly set: {update_config['__changed']}"
             )
         else:
             # Mark config as unchanged (i.e. does not need to be saved).
@@ -552,8 +554,8 @@ class LauncherConfig(object):
 
     @classmethod
     def fix_joystick_ports(cls, config):
-        logger.debug("--- %s", config["joystick_port_0"])
-        logger.debug("--- %s", config["joystick_port_1"])
+        logger.debug(f"--- {config['joystick_port_0']}")
+        logger.debug(f"--- {config['joystick_port_1']}")
 
         from .devicemanager import DeviceManager
 
@@ -588,8 +590,8 @@ class LauncherConfig(object):
                     index = available_lower.index(want)
                 except ValueError:
                     index = -1
-                logger.debug("available %s", available_lower)
-                logger.debug("want %r index %s", want, index)
+                logger.debug(f"available {available_lower}")
+                logger.debug(f"want {want!r} index {index}")
                 if index == -1:
                     index = len(available) - 1
                 if index >= 0:
@@ -631,7 +633,7 @@ class LauncherConfig(object):
             return cls._load_file(path, "")
         except Exception:
             cls.load_default_config()
-            logger.exception("Could not load config %s", path)
+            logger.exception(f"Could not load config {path}")
         return False
 
     @classmethod
@@ -664,9 +666,9 @@ class LauncherConfig(object):
         if data:
             logger.debug("loading config from data")
         else:
-            logger.debug("loading config from %r", path)
+            logger.debug(f"loading config from {path!r}")
             if not os.path.exists(path):
-                logger.warning("config file does not exist: %r", path)
+                logger.warning(f"config file does not exist: {path!r}")
         if data:
             raise Exception("_load_file (data) not implemented")
         else:
@@ -676,7 +678,7 @@ class LauncherConfig(object):
                 with open(path, "r", encoding="UTF-8") as f:
                     cp.read_file(f)
             except Exception as e:
-                logger.warning("could not read config %r: %s", path, e)
+                logger.warning(f"could not read config {path!r}: {e}")
                 return False
             config = {}
             try:
@@ -699,9 +701,9 @@ class LauncherConfig(object):
         )
         LauncherSettings.set("config_path", stored_path)
 
-        logger.debug("__changed before load: %s", cls.get("__changed"))
+        logger.debug(f"__changed before load: {cls.get('__changed')}")
         cls.load(config)
-        logger.debug("__changed after load: %s", cls.get("__changed"))
+        logger.debug(f"__changed after load: {cls.get('__changed')}")
         # Changed may have been set by fix_loaded_config
         changed = cls.get("__changed", "0")
 
@@ -758,9 +760,8 @@ class LauncherConfig(object):
                 cls._game_override_values = game_override_store.get(identity)
             except (OSError, sqlite3.Error):
                 logger.exception(
-                    "Could not load game overrides for %r; "
-                    "using the game configuration without overrides",
-                    identity,
+                    f"Could not load game overrides for {identity!r}; using the "
+                    "game configuration without overrides",
                 )
             else:
                 cls._game_overrides_available = True
@@ -913,16 +914,16 @@ class LauncherConfig(object):
                 # same worker used when inserting media.
                 return
             if not os.path.exists(path):
-                logger.debug("%r does not exist", path)
+                logger.debug(f"{path!r} does not exist")
                 path = os.path.join(base_dir, path)
                 if not os.path.exists(path):
-                    logger.warning("%r does not exist", path)
+                    logger.warning(f"{path!r} does not exist")
                     return
             if os.path.isdir(path):
                 # could set a fake checksum here or something, to indicate
                 # that it isn't supposed to be set..
                 return
-            logger.debug("checksumming %r", path)
+            logger.debug(f"checksumming {path!r}")
             size = os.path.getsize(path)
             if size > 64 * 1024 * 1024:
                 # not checksumming large files right now

@@ -87,7 +87,7 @@ class SaveButton(IconButton):
 
         file_database = FileDatabase.get_instance()
         scanner = ConfigurationScanner()
-        logger.info("adding config %s", path)
+        logger.info(f"adding config {path}")
         file_database.delete_file(path=path)
         with open(path, "rb") as f:
             sha1 = hashlib.sha1(f.read()).hexdigest()

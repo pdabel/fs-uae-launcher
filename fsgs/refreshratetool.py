@@ -92,7 +92,7 @@ class RefreshRateTool(object):
             width, height = resolution.split("x")
             width = int(width)
             height = int(height)
-            logger.debug("Rates: %s", rates)
+            logger.debug(f"Rates: {rates}")
             for rate in rates:
                 if rate[-1] == "*":
                     refresh = float(rate[:-1])
@@ -158,7 +158,7 @@ class RefreshRateTool(object):
                     if "x" not in part or "+" not in part:
                         continue
                     geom = part.replace("x", " ").replace("+", " ")
-                    logger.debug("Geometry: %s", geom)
+                    logger.debug(f"Geometry: {geom}")
                     w, h, x, y = geom.split(" ")
                     w = int(w)
                     h = int(h)
@@ -173,7 +173,7 @@ class RefreshRateTool(object):
                         "refresh_rate": 0.0,
                     }
                     screens[(x, y, w, h)] = screen
-        logger.debug("Screens: %s", screens)
+        logger.debug(f"Screens: {screens}")
         return screens
 
 

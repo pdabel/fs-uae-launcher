@@ -288,7 +288,7 @@ class Database(BaseDatabase):
     def find_games_new(
         self, search="", have=3, list_uuid="", database_only=False
     ):
-        logger.debug("Database.find_games_new search = %r", search)
+        logger.debug(f"Database.find_games_new search = {search!r}")
         non_database_only = False
         if list_uuid == self.GAME_LIST_GAMES:
             database_only = True
@@ -415,7 +415,7 @@ class Database(BaseDatabase):
         args.extend(additional_args)
         query += " sort_key, platform"
 
-        logger.debug("%s", query.replace("?", "{}").format(*args))
+        logger.debug(f"{query.replace('?', '{}').format(*args)}")
         cursor.execute(query, args)
         return cursor.fetchall()
 

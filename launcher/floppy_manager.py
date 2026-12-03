@@ -56,7 +56,7 @@ class FloppyManager(object):
             if len(embedded_files) > 0:
                 embedded_files.sort()
                 logger.debug("found embedded floppy images:")
-                logger.debug("%s", embedded_files)
+                logger.debug(f"{embedded_files}")
                 for file in embedded_files:
                     paths.append(file)
             else:

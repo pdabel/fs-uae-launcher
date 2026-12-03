@@ -99,9 +99,9 @@ class ImageLoader(object):
             path = request.path
         if not path:
             return
-        logger.debug("Loading %s", request.path)
+        logger.debug(f"Loading {request.path}")
         image = fsui.Image(path)
-        logger.debug("%s %s", image.size, request.size)
+        logger.debug(f"{image.size} {request.size}")
         if request.size is not None:
             dest_size = request.size
         else:

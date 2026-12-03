@@ -12,12 +12,10 @@ class GameChangeHandler(object):
 
     def init(self, state_dir, ignore=[]):
         logger.debug("CHANGEHANDLER INIT")
-        logger.debug("%s", self._preserve_changes_dir)
+        logger.debug(f"{self._preserve_changes_dir}")
         path = self._preserve_changes_dir
         if os.path.exists(state_dir):
-            logger.debug(
-                "Merging preserved changes in %s to %s", state_dir, path
-            )
+            logger.debug(f"Merging preserved changes in {state_dir} to {path}")
             if state_dir[-1] == "/" or state_dir[-1] == "\\":
                 state_dir = state_dir[:-1]
             lstate_dir = len(state_dir)
@@ -30,7 +28,7 @@ class GameChangeHandler(object):
                             assert ig[0] == "*"
                             dummy, ext = os.path.splitext(file_name)
                             if ext.lower() == ig[1:]:
-                                logger.debug("ignoring %s", file_name)
+                                logger.debug(f"ignoring {file_name}")
                                 ignore_file = True
                                 break
                     if ignore_file:
@@ -41,8 +39,7 @@ class GameChangeHandler(object):
                         with open(sourcepath, "rb") as f:
                             if f.read() == "FILE_IS_DELETED":
                                 logger.debug(
-                                    "- removing file %s",
-                                    sourcepath[lstate_dir + 1 :],
+                                    f"- removing file {sourcepath[lstate_dir + 1 :]}",
                                 )
                                 if os.path.exists(destpath):
                                     os.remove(destpath)
@@ -50,7 +47,7 @@ class GameChangeHandler(object):
                                     logger.debug("  (already gone)")
                                 continue
                     logger.debug(
-                        "- updating file %s", sourcepath[lstate_dir + 1 :]
+                        f"- updating file {sourcepath[lstate_dir + 1 :]}"
                     )
                     if not os.path.isdir(os.path.dirname(destpath)):
                         os.makedirs(os.path.dirname(destpath))
@@ -63,8 +60,8 @@ class GameChangeHandler(object):
 
     def update(self, state_dir):
         logger.debug("CHANGEHANDLER UPDATE")
-        logger.debug("SRC %s", self._preserve_changes_dir)
-        logger.debug("DST %s", state_dir)
+        logger.debug(f"SRC {self._preserve_changes_dir}")
+        logger.debug(f"DST {state_dir}")
         oldfiles = self._preserve_changes_files
         newfiles = self.create_file_version_list(self._preserve_changes_dir)
         logger.debug("Checking files")
@@ -72,21 +69,21 @@ class GameChangeHandler(object):
             try:
                 oldcs = oldfiles[filename]
             except KeyError:
-                logger.debug("New file: %s", filename)
+                logger.debug(f"New file: {filename}")
                 oldcs = None
             if newcs != oldcs:
-                logger.debug("File changed: %s", filename)
-                logger.debug("- %s vs %s", newcs, oldcs)
+                logger.debug(f"File changed: {filename}")
+                logger.debug(f"- {newcs} vs {oldcs}")
                 sourcepath = os.path.join(self._preserve_changes_dir, filename)
                 destpath = os.path.join(state_dir, filename)
-                logger.debug("Writing file %s", destpath)
+                logger.debug(f"Writing file {destpath}")
                 if not os.path.exists(os.path.dirname(destpath)):
                     os.makedirs(os.path.dirname(destpath))
                 shutil.copyfile(sourcepath, destpath)
 
         for filename in oldfiles:
             if filename not in newfiles:
-                logger.debug("File removed %s", filename)
+                logger.debug(f"File removed {filename}")
                 destpath = os.path.join(state_dir, filename)
                 if not os.path.exists(os.path.dirname(destpath)):
                     os.makedirs(os.path.dirname(destpath))
@@ -105,7 +102,7 @@ class GameChangeHandler(object):
                 filepath = os.path.join(dirpath, filename)
                 checksum = self.md5file(filepath)
                 files[filepath[lpath + 1 :]] = checksum
-        logger.debug("Found %s files (checksummed)", len(files))
+        logger.debug(f"Found {len(files)} files (checksummed)")
         return files
 
     def md5file(self, file):

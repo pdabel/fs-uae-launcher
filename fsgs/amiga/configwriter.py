@@ -97,7 +97,7 @@ class ConfigWriter(object):
                 continue
             value = self.config[key]
             # Keys such as netplay_password are masked, not printed.
-            logger.debug("%s", redact_secrets(f"{key} = {value!r}"))
+            logger.debug(f"{redact_secrets(f'{key} = {value!r}')}")
             value = value.replace("\\", "\\\\")
             if value:
                 c.append(f"{key} = {value}")

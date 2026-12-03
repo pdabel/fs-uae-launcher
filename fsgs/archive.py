@@ -225,7 +225,7 @@ def filter_open(path, stream=None):
 
 class SkipFilter:
     def __init__(self, stream, count):
-        logger.debug("Skip(%s) filter for %s", count, stream)
+        logger.debug(f"Skip({count}) filter for {stream}")
         self.stream = stream
         self.count = count
         self.strip_left = count
@@ -242,7 +242,7 @@ class SkipFilter:
 
 class ByteSwapWordsFilter:
     def __init__(self, stream):
-        logger.debug("ByteSwapWords filter for %s", stream)
+        logger.debug(f"ByteSwapWords filter for {stream}")
         self.stream = stream
         self._pending = b""
         self._buffer = bytearray()
@@ -292,7 +292,7 @@ class Archive(object):
         return os.path.dirname(path)
 
     def split_path(self, path):
-        logger.debug("Split path %s", path)
+        logger.debug(f"Split path {path}")
         if "#/" in path:
             parts = path.rsplit("#/", 1)
             archive = parts[0]
@@ -315,7 +315,7 @@ class Archive(object):
     def get_handler(self):
         if self._handler is not None:
             return self._handler
-        logger.debug("Get handler %s", self.path)
+        logger.debug(f"Get handler {self.path}")
         name, ext = os.path.splitext(self.path)
         ext = ext.lower()
         if ext == ".7z" and SevenZipFile is not None:
@@ -331,20 +331,18 @@ class Archive(object):
             self._handler = ZipHandler(self.path)
         except Exception as e:
             if ext == ".zip":
-                logger.warning("Could not read %s as zip: %s", self.path, e)
+                logger.warning(f"Could not read {self.path} as zip: {e}")
             try:
                 self._handler = LhaHandler(self.path)
             except Exception as e:
                 if ext == ".lha":
-                    logger.warning(
-                        "Could not read %s as lha: %s", self.path, e
-                    )
+                    logger.warning(f"Could not read {self.path} as lha: {e}")
                 self._handler = NullHandler(self.path)
         return self._handler
 
     def list_files(self):
         result = []
-        logger.debug("Handler: %s", self.get_handler())
+        logger.debug(f"Handler: {self.get_handler()}")
         for item in self.get_handler().list_files(self.sub_path):
             result.append(self.path + "#/" + item)
         return result
@@ -368,7 +366,7 @@ class Archive(object):
         return self.get_handler().getinfo(sub_path)
 
     def open(self, path):
-        logger.debug("Open %r", path)
+        logger.debug(f"Open {path!r}")
         path, sub_path = self.split_path(path)
         assert path == self.path
         if not sub_path:

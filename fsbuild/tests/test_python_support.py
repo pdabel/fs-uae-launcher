@@ -131,9 +131,7 @@ def test_translation_precedes_template_substitution():
         assert actual == expected, filename
 
 
-def test_whdload_logging_uses_lazy_arguments():
-    import logging
-
+def test_whdload_logging_uses_f_string():
     root = Path(__file__).resolve().parents[2]
     filename = "fsgs/amiga/whdload.py"
     tree = ast.parse((root / filename).read_bytes())
@@ -144,8 +142,11 @@ def test_whdload_logging_uses_lazy_arguments():
         and isinstance(node.func, ast.Attribute)
         and node.func.attr == "debug"
         and node.args
-        and isinstance(node.args[0], ast.Constant)
-        and node.args[0].value == "%s => %s"
+        and isinstance(node.args[0], ast.JoinedStr)
+        and any(
+            isinstance(part, ast.Constant) and part.value == " => "
+            for part in node.args[0].values
+        )
     )
     captured = []
     namespace = {
@@ -154,17 +155,7 @@ def test_whdload_logging_uses_lazy_arguments():
         "logger": SimpleNamespace(debug=lambda *args: captured.append(args)),
     }
     eval(compile(ast.Expression(body=call), filename, "eval"), namespace)
-    assert captured == [("%s => %s", "Game.lha", "CUSTOM1=1 PRELOAD")]
-    record = logging.LogRecord(
-        "test",
-        logging.DEBUG,
-        filename,
-        0,
-        captured[0][0],
-        captured[0][1:],
-        None,
-    )
-    assert record.getMessage() == "Game.lha => CUSTOM1=1 PRELOAD"
+    assert captured == [("Game.lha => CUSTOM1=1 PRELOAD",)]
 
 
 def test_bootstrap_f_string_templates():

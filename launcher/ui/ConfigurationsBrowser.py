@@ -389,7 +389,7 @@ class ConfigurationsBrowser(fsui.VerticalItemView):
 
     def update_search(self):
         search = LauncherSettings.get("config_search").strip().lower()
-        logger.debug("search for %s", search)
+        logger.debug(f"search for {search}")
         words = []
         special = []
         for word in search.split(" "):
@@ -426,6 +426,6 @@ class ConfigurationsBrowser(fsui.VerticalItemView):
             config_path = Database.get_instance().decode_path(
                 item[str("path")]
             )
-            logger.info("load config from %s", config_path)
+            logger.info(f"load config from {config_path}")
             LauncherConfig.load_file(config_path)
             LauncherSettings.set("parent_uuid", "")

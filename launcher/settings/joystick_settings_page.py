@@ -45,7 +45,7 @@ class JoystickSettingsPage(SettingsPage):
 
     def on_joystick_activated(self, index):
         device_name = self.list_view.get_item(index)
-        logger.debug("%s", self.get_window())
+        logger.debug(f"{self.get_window()}")
         JoystickConfigWindow(self.window, device_name).show()
 
 
@@ -119,7 +119,7 @@ class PreferredJoystickSelector(fsui.Group):
 
     def on_device_changed(self):
         value = self.device_choice.get_text()
-        logger.debug("on_device_change %s", value)
+        logger.debug(f"on_device_change {value}")
         if value == get_keyboard_title():
             value = "keyboard"
         LauncherSettings.set(self.key, value)

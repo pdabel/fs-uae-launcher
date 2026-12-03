@@ -52,7 +52,7 @@ class ConfigurationScanner:
                 game_id, self.create_search_terms(name)
             )
 
-            logger.debug("%s", config_path_ids)
+            logger.debug(f"{config_path_ids}")
             try:
                 del config_path_ids[path]
             except KeyError:
@@ -162,7 +162,7 @@ class ConfigurationScanner:
         finally:
             if removed and os.path.lexists(backup):
                 logger.warning(
-                    "Configuration recovery copy retained at %s", backup
+                    f"Configuration recovery copy retained at {backup}"
                 )
             else:
                 shutil.rmtree(temporary)

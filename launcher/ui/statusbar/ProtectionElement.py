@@ -27,7 +27,7 @@ class ProtectionElement(StatusElement):
 
     def on_config(self, key, value):
         if key == "protection":
-            logger.debug("-- protection -- %s", value)
+            logger.debug(f"-- protection -- {value}")
             if value != self.protection:
                 self.protection = value
                 if not value:

@@ -244,7 +244,7 @@ class ChoiceControl(fsui.Choice):
         OptionsBehavior(self, options, [key, "__implicit_" + key])
 
     def on_explicit_option(self, value):
-        logger.debug("ChoiceControl %s %s", self.key, value)
+        logger.debug(f"ChoiceControl {self.key} {value}")
         self.set_from_value(value)
         if self.use_checkbox:
             self.set_enabled(bool(value))
@@ -279,9 +279,7 @@ class ChoiceControl(fsui.Choice):
             # only an unsupported explicit value is worth a warning.
             logger.log(
                 logging.WARNING if explicit_value else logging.DEBUG,
-                "Could not find value %r key = %s",
-                value,
-                self.key,
+                f"Could not find value {value!r} key = {self.key}",
             )
             self.set_invalid_item(value)
 
@@ -349,12 +347,12 @@ class SpinValueControl(fsui.SpinCtrl):
         self.options.set(self.key, str(val))
 
     def on_explicit_option(self, value):
-        logger.debug("SpinValueControl %s %s", self.key, value)
+        logger.debug(f"SpinValueControl {self.key} {value}")
         self.set_from_value(value)
         self.set_enabled(bool(value))
 
     def on_implicit_option(self, value):
-        logger.debug("SpinValueControl implicit value %s", value)
+        logger.debug(f"SpinValueControl implicit value {value}")
         self.implicit_value = value
         self.set_from_value()
 
@@ -362,7 +360,7 @@ class SpinValueControl(fsui.SpinCtrl):
         try:
             int_value = int(value)
         except ValueError:
-            logger.exception("Could not convert spin value %r", value)
+            logger.exception(f"Could not convert spin value {value!r}")
             int_value = self.min
         return int_value
 

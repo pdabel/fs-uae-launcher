@@ -45,7 +45,7 @@ def retry(f):
             except NonRetryableHTTPError as e:
                 raise e
             except Exception as e:
-                logger.warning("Request failed, will retry: %r", e)
+                logger.warning(f"Request failed, will retry: {e!r}")
                 time.sleep(i * 0.5)
         return f(*args, **kwargs)
 
@@ -112,7 +112,7 @@ class OGDClient(object):
         if not data and params:
             data = urlencode(params)
             headers["Content-Type"] = "application/x-www-form-urlencoded"
-        logger.debug("POST %s", url)
+        logger.debug(f"POST {url}")
         r = requests.post(
             url,
             data,

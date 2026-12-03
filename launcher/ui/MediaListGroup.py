@@ -161,7 +161,7 @@ class MediaListGroup(fsui.Group):
         logger.debug("dialog.show returned true")
         paths = dialog.get_paths()
         paths.sort()
-        logger.debug("%s", paths)
+        logger.debug(f"{paths}")
 
         checksum_tool = ChecksumTool(self.get_window())
         for i, path in enumerate(paths):

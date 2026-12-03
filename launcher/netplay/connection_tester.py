@@ -107,7 +107,7 @@ class ConnectionTester:
             s = None
             try:
                 try:
-                    logger.debug("trying %s %s", host, port)
+                    logger.debug(f"trying {host} {port}")
                     s = socket.create_connection((host, port), TIMEOUT)
                     s.send(b"PING")
                     data = s.recv(4)
@@ -122,7 +122,7 @@ class ConnectionTester:
                     # Expected while trying a game's addresses (the reason is
                     # kept in __netplay_host_last_error), so not an error.
                     logger.debug(
-                        "Connection to %s:%s failed", host, port, exc_info=True
+                        f"Connection to {host}:{port} failed", exc_info=True
                     )
             finally:
                 if s is not None:
@@ -130,5 +130,5 @@ class ConnectionTester:
                         s.close()
                     except Exception:
                         pass
-        logger.debug("test connection - verified host: %s", verified_host)
+        logger.debug(f"test connection - verified host: {verified_host}")
         return verified_host, last_error

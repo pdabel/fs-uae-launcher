@@ -22,6 +22,6 @@ class PluginsSettingsPage(SettingsPage):
             text = f"{plugin.name} ({plugin.version})"
             if plugin.outdated:
                 text += " - " + gettext("This plugin is outdated").upper()
-            logger.debug("%s", text)
+            logger.debug(f"{text}")
             self.list_view.add_item(text, icon=image)
         self.layout.add(self.list_view, fill=True, expand=True)
