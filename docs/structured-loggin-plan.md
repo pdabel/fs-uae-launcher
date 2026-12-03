@@ -75,10 +75,16 @@ Noisiest lines in the issue's sample: `fsbc/resources.py:19`,
 | C2 logging core | **Sonnet 5.5** | Interacts with stdout capture, threads, frozen Windows, double-setup in `fsboot`; easy to cause duplicate lines or lose output |
 | C3-C9 per-package migration | **Haiku 5.5** | Mechanical, rule-driven rewrites with clear checks; each commit is independent |
 | C10 ruff `T20` guard | **Haiku 5.5** | Config plus allowlist, verified by `ruff check` |
+| C11 review follow-ups | **Haiku 5.5** | Four small edits, each spelled out below |
+| C12 Qt messages | **Sonnet 5.5** | Runs inside Qt's C++ callback: must never raise or recurse, and must be installed before the application exists |
+| C13 early warnings | **Haiku 5.5** | Moves one helper and changes one method, with exact code given |
+| C14 crash handler | **Sonnet 5.5** | Runs as `sys.excepthook`; a mistake hides crashes, including before logging is set up |
+| C15 netplay server output (optional) | **Sonnet 5.5** | Threads and pipes: a reader that stops can stall the server |
 | Review of each Haiku PR | **Sonnet 5.5** (fsl-code-review skill) | Catches wrong levels, swallowed exceptions, leaked secrets |
 
-Haiku is enough for the bulk of the work. Only the logging core (C2) and
-the reviews need Sonnet.
+Haiku is enough for the bulk of the work. The logging core (C2), the code
+that runs inside Qt or the exception hook (C12, C14), the server pipe (C15)
+and the reviews need Sonnet. Nothing here needs Opus.
 
 ## Commit and PR stack
 
@@ -98,7 +104,12 @@ whole stack in one go. Every commit must pass all checks on its own.
 | C8 | `refactor/logging-launcher-ui` | Log through `logging` in launcher/ui, panels, settings | Haiku | C7 |
 | C9 | `refactor/logging-workspace` | Log through `logging` in workspace | Haiku | C8 |
 | C10 | `chore/ruff-no-print` | Block new print() calls with ruff T20 | Haiku | C9 |
-| -- | `feat/structured-logging` | Integration PR into `main` (all of C1-C10) | -- | C10 |
+| C11 | `fix/logging-review-followups` | Fix review findings on the logging stack | Haiku | C10 |
+| C12 | `fix/logging-qt-messages` | Route Qt's own messages through logging | Sonnet | C11 |
+| C13 | `fix/logging-early-warnings` | Give early start-up warnings the standard format | Haiku | C12 |
+| C14 | `fix/logging-crash-handler` | Log uncaught exceptions through logging | Sonnet | C13 |
+| C15 | `fix/logging-netplay-server-output` | Relog the netplay server's output (optional) | Sonnet | C14 |
+| -- | `feat/structured-logging` | Integration PR into `main` (all of C1-C15) | -- | C15, or C14 without the optional step |
 
 C1 is useful by itself; it can merge first if wanted.
 
@@ -282,6 +293,158 @@ Never use `pipenv run`; never touch `Pipfile.lock`.
 
 ---
 
+## C11 -- Review follow-ups (Haiku)
+
+Findings from the reviews of #231, #232 and the stack as a whole.
+
+**Files:** `workspace/apps/locker_uploader.py`, `fsgs/amiga/adf.py`,
+`fsgs/amiga/workbenchdata.py`, `pyproject.toml`,
+`fsgs/plugins/pluginmanager.py`, `README`, this plan.
+
+1. `locker_uploader.py`, in `upload_check`: change
+   `logger.exception("Upload failed, retrying")` to
+   `logger.exception("Upload check failed, retrying")`. Only that one; the
+   same text in `upload_prefix` is correct.
+2. `pyproject.toml`: delete the `"fsgs/amiga/adf.py"` and
+   `"fsgs/amiga/workbenchdata.py"` entries and their comment line. Add
+   `  # noqa: T201` to each `print(` inside `main()` in `adf.py` and inside
+   `update_files()` and `main()` in `workbenchdata.py`. Nothing else.
+3. `pluginmanager.py`, `Executable.popen`: replace
+   `logger.info(f"[EXECUTE] {self.path} {args!r}")` with
+   `logger.debug(f"Executing {self.path} {redact_secrets(repr(args))}")`
+   and add `from fsbc.logging import redact_secrets` to the imports.
+4. `README`, "Logs" section: replace "Passwords and tokens are masked in
+   both." with "Log messages mask passwords and tokens, but check a log
+   before sharing it: output that bypasses logging is not masked."
+5. This plan: in the delegation template, point at
+   `docs/structured-loggin-plan.md` and drop the co-author trailer.
+
+**Tests:** none new; `git grep -n '\[EXECUTE\]'` prints nothing.
+
+## C12 -- Route Qt's own messages through logging (Sonnet)
+
+Qt's C++ code writes lines such as `qt.qpa.wayland.textinput: ...` straight
+to the process's stderr. They have no timestamp or level, and they are
+missing from the log file, because the capture only replaces Python's
+`sys.stderr`.
+
+**Files:** `fsui/qt/qt.py`, new `fsui/test/test_qt_messages.py`.
+
+1. In `fsui/qt/qt.py` add a module function `_qt_message_handler(mode,
+   context, message)` and install it with
+   `QtCore.qInstallMessageHandler(_qt_message_handler)` at the top of
+   `init_qt()`, before `QtBaseApplication(sys.argv)`. `init_qt` is
+   `functools.lru_cache`d, so this runs once per process.
+2. Logger name: `context.category`, or `"qt"` when empty or `"default"`.
+3. Levels: `QtDebugMsg` DEBUG, `QtInfoMsg` INFO, `QtWarningMsg` WARNING,
+   `QtCriticalMsg` ERROR (`QtSystemMsg` is the same value), `QtFatalMsg`
+   CRITICAL. Unknown values: WARNING.
+4. Categories starting with `qt.qpa.wayland.textinput` log at DEBUG whatever
+   their level: they repeat on every focus change.
+5. Wrap the body in `try`/`except Exception: pass` and use a module-level
+   flag to drop messages raised while the handler is already running, so
+   logging can't recurse into Qt or raise into C++.
+6. Tests (offscreen, like the other `fsui/test` files): call `init_qt()`,
+   then `QtCore.qWarning("probe")` and `qDebug`, and assert with
+   `assertLogs` the logger name `qt` and levels. Use
+   `QtCore.QLoggingCategory("qt.qpa.wayland.textinput")` with the handler
+   called directly to check the Wayland downgrade. Uninstall nothing: the
+   handler is process-wide by design.
+
+**Done when:** a Wayland session shows no bare `qt.` lines on the console,
+and the log file holds them with timestamps.
+
+## C13 -- Early start-up warnings (Haiku)
+
+`fsboot.EarlyRecords.emit` shows warnings logged before setup through
+`logging.lastResort`, which prints the bare message with no timestamp,
+level or source.
+
+**Files:** `fsboot/__init__.py`, `fsbc/logging.py`,
+`fsbc/tests/test_logging.py`.
+
+1. Move `utc_timestamp` and `line_prefix` from `fsbc/logging.py` to
+   `fsboot/__init__.py` unchanged (add `from datetime import datetime,
+   timezone`). In `fsbc/logging.py` replace them with
+   `from fsboot import line_prefix, utc_timestamp  # noqa: F401` (the
+   existing test reads `fsbc.logging.utc_timestamp`). `fsboot` must not
+   import `fsbc`: `fsbc` imports `fsboot`.
+2. In `EarlyRecords.emit`, replace the `logging.lastResort.handle(record)`
+   branch with: build the text as
+   `line_prefix(record.created) + f"{record.levelname} {record.name}: "
+   f"{record.getMessage()}"` and write it plus `"\n"` to `sys.stderr`,
+   inside `try`/`except Exception: pass`.
+3. Test: with `fsboot.early_records` attached (see
+   `test_boot_records_before_setup_are_replayed` for the fixture),
+   `logging.getLogger("fsboot").warning("probe")` with `capsys`, and assert
+   stderr matches
+   `^\[\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z\] - WARNING fsboot: probe$`.
+
+## C14 -- Crash handler through logging (Sonnet)
+
+`fsbc/debug.py` `_handle_exception` prints uncaught exceptions to stdout and
+stderr with `print()`, so they carry no level, aren't masked, and appear
+twice in the log file.
+
+**Files:** `fsbc/debug.py`, `pyproject.toml`, new
+`fsbc/tests/test_debug.py`.
+
+1. Replace the four `print` calls with one
+   `logger.critical(f"Unhandled exception in thread {thread.name}: "
+   f"{error_id}", exc_info=(exc_type, exc_value, exc_traceback))`.
+2. If the root logger has no handlers (logging never set up), also write
+   `message` and `backtrace_string` to `sys.__stderr__`, so a crash during
+   start-up is never silent.
+3. `KeyboardInterrupt`: `logger.info(...)` instead of the print, then
+   `sys.exit(1)` as now. `print(repr(e))` after the quit signal:
+   `logger.exception("Could not send the quit signal")`.
+4. Keep the quit signal and everything else unchanged. Remove the
+   `"fsbc/debug.py"` entry and its comment from `pyproject.toml`.
+5. Tests: call `_handle_exception` with a raised `ValueError` whose text
+   contains `password=hunter2`. With logging set up (reuse the `log_env`
+   fixture from `fsbc/tests/test_logging.py`), the file has one `CRITICAL`
+   entry with the traceback and `hunter2` is masked. With no root
+   handlers, stderr still gets the traceback. Patch `fsbc.debug.Signal` so
+   no real quit is sent.
+
+## C15 -- Netplay server output (Sonnet, optional)
+
+`fsnp-server` writes `time=... level=...` lines (Go `slog` text) to the
+inherited stderr; with `--log-file` it also writes them to
+`fsnp-server.log.txt`. Load the `fsl-netplay` skill first.
+
+**Files:** `launcher/server/Server.py`,
+`launcher/server/tests/test_server_start.py`.
+
+1. Add `stderr=subprocess.PIPE` to the `Popen` in `Server.start`, and start
+   a daemon thread (name `fsnp-server-stderr`) that reads lines until EOF
+   for the life of the process. It must never stop early, or the server
+   blocks once the pipe fills.
+2. Relog each line under `logging.getLogger("fsnp-server")`. Take the level
+   from `level=DEBUG|INFO|WARN|ERROR` in the line (WARN -> WARNING), default
+   INFO, and pass the line through `redact_secrets`.
+3. Keep the last 20 lines; when the server exits before the readiness line,
+   add them to the `ServerError` text instead of "its own error message has
+   already gone to stderr".
+4. Update the comments at the top of the file and above `Popen`: the
+   server's output now reaches the launcher log even in frozen builds.
+5. Leave the Go server unchanged: it also runs standalone and in a
+   container.
+6. Tests: a fake server script that prints the readiness line on stdout
+   and `level=WARN msg=x` lines on stderr; assert they are logged at
+   WARNING under `fsnp-server`; a script that writes 1 MiB to stderr still
+   starts (no deadlock); a script that fails includes its stderr in the
+   `ServerError`.
+
+**Trade-off:** lines are kept in both `fsnp-server.log.txt` and the
+launcher log.
+
+## Left as it is
+
+- FS-UAE emulator output: a separate program with its own `fs-uae.log.txt`.
+- Command-line output allowed by `T20` (`list-dirs`, `--help` and so on).
+- Traceback continuation lines: they belong to the timestamped entry above.
+
 ## Acceptance criteria for #177
 
 - Every launcher log line in the file and console starts with
@@ -294,19 +457,24 @@ Never use `pipenv run`; never touch `Pipfile.lock`.
 - Starting the launcher, opening Settings, starting a game and quitting
   produces no duplicate log lines (manual check after C2 and after C9).
 - `ruff check` fails if someone adds a diagnostic `print()`.
+- Qt messages and uncaught exceptions appear in the log file in the standard
+  format.
 - README, `docs/architecture.md` and AGENTS.md (+ copy) describe the
   logging setup and convention.
 - All CI jobs green for every commit in the stack.
 
-## Delegation prompt template (Haiku, C3-C9)
+## Delegation prompt template (Haiku steps)
 
-> Repository: /home/dave/fs-uae-launcher. Work in a new branch
-> `<branch>` created with `git switch -c <branch> --no-track <previous branch>`.
-> Task: commit `<C#>` from the plan at
-> `/home/dave/.copilot/session-state/bc0b796c-61e7-4186-a687-f94a20cf5114/files/issue-177-structured-logging-plan.md`.
-> Read the "Target design" and "C3-C9 -- Per-package migration" sections and follow
-> the rules exactly, only for these paths: `<paths>`. Run every command in
-> "Checks before each commit"; fix failures by amending this commit. Make one
-> commit titled `<title>`, with the Co-authored-by trailer. Push and open a PR
-> against `<previous branch>` that links #177. Stop and report if a rule
-> doesn't fit a case, rather than guessing.
+Used for C3-C11 and C13. Fill in the step's values from the stack table.
+
+> Repository: /home/dave/fs-uae-launcher. Create branch `<branch>` with
+> `git switch -c <branch> --no-track <previous branch>`.
+> Task: step `<C#>` of `docs/structured-loggin-plan.md`. Read "Target
+> design" and the step's own section, and follow it exactly, changing only
+> the files it lists. Run every command in "Checks before each commit";
+> fix failures by amending the commit. Make one commit titled `<title>`,
+> with no co-author or other attribution lines. Push and open a PR against
+> `<previous branch>` that links #177. Stop and report if the plan doesn't
+> fit what you find, rather than guessing.
+
+A Sonnet reviewer then runs the `fsl-code-review` skill on the PR.
