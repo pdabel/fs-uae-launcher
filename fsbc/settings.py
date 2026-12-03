@@ -53,7 +53,7 @@ class Settings(object):
             return
         if not self._loading and not self._atexit_registered:
             if self.verbose:
-                logger.debug("Register atexit save path = %s", self.path)
+                logger.debug(f"Register atexit save path = {self.path}")
             atexit.register(self.save)
             self._atexit_registered = True
         self.log_key_value(key, value)
@@ -81,7 +81,7 @@ class Settings(object):
 
     def save(self, extra: Optional[Dict[str, str]] = None) -> None:
         if self.verbose:
-            logger.debug("Save %s", self)
+            logger.debug(f"Save {self}")
         self._provider.save(self, extra)
 
     def log_key_value(self, key, value, extra=""):
@@ -95,7 +95,7 @@ class Settings(object):
         if extra:
             extra = " " + extra
         if self.verbose:
-            logger.debug("Set %s = %s%s", key, value, extra)
+            logger.debug(f"Set {key} = {value}{extra}")
 
 
 class SettingsProvider:
@@ -114,20 +114,20 @@ class SettingsProvider:
                 logger.warning("No settings path specified")
             path = os.path.join(fsboot.base_dir(), "Data", "Settings.ini")
             if verbose:
-                logger.warning("Using default %s", path)
+                logger.warning(f"Using default {path}")
         if os.path.exists(path):
             if verbose:
-                logger.info("Loading from %s", path)
+                logger.info(f"Loading from {path}")
         else:
             if verbose:
-                logger.warning("File %s does not exist", path)
+                logger.warning(f"File {path} does not exist")
         # Write current settings path back to Settings instance
         settings.path = path
         try:
             cp.read([path], encoding="UTF-8")
         except Exception as e:
             if verbose:
-                logger.warning("Error loading settings: %s", e)
+                logger.warning(f"Error loading settings: {e}")
             return
         try:
             keys = cp.options("settings")
@@ -138,7 +138,7 @@ class SettingsProvider:
         for key in sorted(keys):
             if key.startswith("__"):
                 if verbose:
-                    logger.warning("Ignoring setting %s", key)
+                    logger.warning(f"Ignoring setting {key}")
                 continue
             value = cp.get("settings", key)
             values[key] = value
@@ -172,7 +172,7 @@ class SettingsProvider:
 
     def save(self, settings, extra=None):
         partial_path = settings.path + ".partial"
-        logger.debug("Writing to %s", partial_path)
+        logger.debug(f"Writing to {partial_path}")
 
         save_values: Dict[Tuple[str, str], str] = {}
         for key, value in settings.values.items():
@@ -213,7 +213,7 @@ class SettingsProvider:
             os.makedirs(os.path.dirname(partial_path))
         with open(partial_path, "w", encoding="UTF-8", newline="\n") as f:
             cp.write(f)
-        logger.debug("Moving to %s", settings.path)
+        logger.debug(f"Moving to {settings.path}")
         shutil.move(partial_path, settings.path)
 
 
