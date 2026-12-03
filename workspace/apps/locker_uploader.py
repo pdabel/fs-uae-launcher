@@ -1,5 +1,5 @@
+import logging
 import time
-import traceback
 from binascii import hexlify
 from io import BytesIO as StringIO
 
@@ -14,6 +14,8 @@ from fsui.extra.iconheader import IconHeader
 from launcher.res import gettext
 from launcher.ui.widgets import CloseButton
 from workspace.ui.theme import WorkspaceTheme
+
+logger = logging.getLogger(__name__)
 
 
 class LockerUploaderWindow(fsui.DialogWindow):
@@ -64,7 +66,7 @@ class LockerUploaderWindow(fsui.DialogWindow):
         self.task = None
 
     def __del__(self):
-        print("LockerUploaderWindow.__del__")
+        logger.debug("LockerUploaderWindow.__del__")
 
     def on_close(self):
         if self.task is not None:
@@ -127,7 +129,7 @@ class LockerUploaderTask(Task):
     def upload_prefix(self, prefix):
         self.stop_check()
         result = self.upload_check(prefix)
-        print(len(result))
+        logger.debug(f"{len(result)}")
         for k in range(0, len(result), 20):
             self.stop_check()
 
@@ -140,9 +142,9 @@ class LockerUploaderTask(Task):
                 archive = Archive(path)
                 data = ROMManager.decrypt_archive_rom(archive, path)["data"]
             except Exception:
-                traceback.print_exc()
+                logger.exception("Could not read ROM from archive")
                 uri = f"sha1://{bytes_to_hex(sha1)}"
-                print(uri)
+                logger.debug(f"{uri}")
                 try:
                     input_stream = fsgs.file.open(uri)
                     data = input_stream.read()
@@ -150,7 +152,7 @@ class LockerUploaderTask(Task):
                     continue
                 assert not input_stream.read()
 
-            print("uploading file of size ", len(data))
+            logger.debug(f"uploading file of size {len(data)}")
 
             self.progressed(
                 gettext("Uploading {name}").format(name=bytes_to_hex(sha1))
@@ -158,9 +160,9 @@ class LockerUploaderTask(Task):
             import hashlib
 
             new_hash = hashlib.sha1(data).hexdigest()
-            print(new_hash, "vs", bytes_to_hex(sha1))
+            logger.debug(f"{new_hash} vs {bytes_to_hex(sha1)}")
             if hashlib.sha1(data).hexdigest() != bytes_to_hex(sha1):
-                print("hash mismatch, probably Cloanto ROM...")
+                logger.warning("hash mismatch, probably Cloanto ROM...")
                 continue
 
             retry_seconds = 1
@@ -170,7 +172,7 @@ class LockerUploaderTask(Task):
                 except OGDClient.NonRetryableHTTPError as e:
                     raise e
                 except Exception:
-                    traceback.print_exc()
+                    logger.exception("Upload failed, retrying")
                     self.progressed(
                         gettext("Re-trying in {0} seconds...").format(
                             retry_seconds
@@ -217,7 +219,7 @@ class LockerUploaderTask(Task):
             except OGDClient.NonRetryableHTTPError as e:
                 raise e
             except Exception:
-                traceback.print_exc()
+                logger.exception("Upload failed, retrying")
                 self.progressed(
                     gettext("Re-trying in {0} seconds...").format(
                         retry_seconds

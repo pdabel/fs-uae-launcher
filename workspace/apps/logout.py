@@ -1,3 +1,4 @@
+import logging
 from fsgs.ogd.client import OGDClient
 import fsui
 from fsbc.application import app
@@ -5,6 +6,8 @@ from fsbc.application import app
 from launcher.res import gettext
 from launcher.ui.widgets import CloseButton
 from workspace.ui.theme import WorkspaceTheme
+
+logger = logging.getLogger(__name__)
 
 
 class LogoutWindow(fsui.Window):
@@ -62,7 +65,7 @@ class LogoutWindow(fsui.Window):
             hori_layout.add(self.close_button, fill=True, margin_left=10)
 
     def __del__(self):
-        print("LogoutWindow.__del__")
+        logger.debug("LogoutWindow.__del__")
 
     def __logout_activated(self):
         auth_token = app.settings["database_auth"]
