@@ -157,13 +157,13 @@ def calculate_whdload_args(archive_path: str) -> str:
                 args = strip_whdload_slave_prefix(args)
             except Exception as e:
                 logging.warning(
-                    "[WHDLOAD] WARNING: Error reading args: %s", repr(e)
+                    f"[WHDLOAD] WARNING: Error reading args: {e!r}"
                 )
             else:
                 if args:
                     archive_name = path.rsplit("#/", 1)[1]
                     logging.debug(
-                        "[WHDLOAD] %s => %s", archive_name, " ".join(args)
+                        f"[WHDLOAD] {archive_name} => {' '.join(args)}"
                     )
                     slave_args[archive_name] = args
     if len(slave_args) == 0:
@@ -172,7 +172,7 @@ def calculate_whdload_args(archive_path: str) -> str:
         logging.debug("[WHDLOAD] Multiple WHDLoad icons found")
         for icon, args in slave_args.items():
             if icon.lower() in primary_icons:
-                logging.debug("[WHDLOAD] Choosing %s as primary icon", icon)
+                logging.debug(f"[WHDLOAD] Choosing {icon} as primary icon")
                 return fix_whdload_args(args)
         raise Exception("Multiple slaves found")
     return fix_whdload_args(slave_args.popitem()[1])
@@ -181,7 +181,7 @@ def calculate_whdload_args(archive_path: str) -> str:
 def generate_config_for_archive(
     path: str, model_config: bool = True
 ) -> Dict[str, str]:
-    logging.debug("[WHDLOAD] Generate config for archive %s", path)
+    logging.debug(f"[WHDLOAD] Generate config for archive {path}")
     config = {}
     whdload_args = ""
     dummy, ext = os.path.splitext(path)
