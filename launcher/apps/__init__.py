@@ -39,6 +39,9 @@ def main():
         elif len(sys.argv) > 1:
             app_main = find_app(sys.argv[1])
             if app_main is not None:
+                # A positional command names the app too, so logging is
+                # set up for it (--logging needs that) as with --app=.
+                app_name = sys.argv[1]
                 # Remove app name from sys.argv
                 del sys.argv[1]
 

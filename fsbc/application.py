@@ -138,7 +138,7 @@ class Application(object):
             )
         for dir_name in base_dirs:
             data_dir = os.path.join(dir_name, self.name)
-            logger.debug("* checking for data dir %s", data_dir)
+            logger.debug(f"* checking for data dir {data_dir}")
             if os.path.exists(data_dir):
                 data_dirs.append(data_dir)
 
@@ -150,7 +150,7 @@ class Application(object):
                 data_dirs.append(data_dir)
 
         self._data_dirs = data_dirs
-        logger.debug("data dirs: %s", repr(data_dirs))
+        logger.debug(f"data dirs: {data_dirs!r}")
         return data_dirs
 
     @memoize
