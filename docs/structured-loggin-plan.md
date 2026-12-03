@@ -338,12 +338,15 @@ missing from the log file, because the capture only replaces Python's
 5. Wrap the body in `try`/`except Exception: pass` and use a module-level
    flag to drop messages raised while the handler is already running, so
    logging can't recurse into Qt or raise into C++.
+   Register `qInstallMessageHandler(None)` with `atexit`: a message that
+   reaches a Python handler during interpreter shutdown segfaults.
 6. Tests (offscreen, like the other `fsui/test` files): call `init_qt()`,
    then `QtCore.qWarning("probe")` and `qDebug`, and assert with
    `assertLogs` the logger name `qt` and levels. Use
    `QtCore.QLoggingCategory("qt.qpa.wayland.textinput")` with the handler
-   called directly to check the Wayland downgrade. Uninstall nothing: the
-   handler is process-wide by design.
+   called directly to check the Wayland downgrade. Tests uninstall nothing:
+   the handler is process-wide until exit. A subprocess test logs a warning
+   during shutdown and expects exit code 0.
 
 **Done when:** a Wayland session shows no bare `qt.` lines on the console,
 and the log file holds them with timestamps.
