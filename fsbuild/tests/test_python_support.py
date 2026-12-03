@@ -152,10 +152,10 @@ def test_whdload_logging_uses_f_string():
     namespace = {
         "archive_name": "Game.lha",
         "args": ["CUSTOM1=1", "PRELOAD"],
-        "logging": SimpleNamespace(debug=lambda *args: captured.append(args)),
+        "logger": SimpleNamespace(debug=lambda *args: captured.append(args)),
     }
     eval(compile(ast.Expression(body=call), filename, "eval"), namespace)
-    assert captured == [("[WHDLOAD] Game.lha => CUSTOM1=1 PRELOAD",)]
+    assert captured == [("Game.lha => CUSTOM1=1 PRELOAD",)]
 
 
 def test_bootstrap_f_string_templates():

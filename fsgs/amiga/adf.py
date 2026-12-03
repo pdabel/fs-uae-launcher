@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 
+import logging
 import os
 import sys
 import hashlib
@@ -7,6 +8,8 @@ from io import BytesIO
 
 # noinspection PyUnresolvedReferences
 from typing import List, Dict
+
+logger = logging.getLogger(__name__)
 
 B_SIZE = 512
 B_COUNT = 880 * 2
@@ -144,7 +147,7 @@ class ADFFile(object):
         type = b.ulong(0)
         secondary_type = b.ulong(B_SIZE - 4)
         if type != T_HEADER:
-            print(type, T_HEADER)
+            logger.debug(f"Root block type {type}, expected {T_HEADER}")
             self.warnings.append("root block does not have T_HEADER type")
         if secondary_type != ST_ROOT:
             self.warnings.append(
