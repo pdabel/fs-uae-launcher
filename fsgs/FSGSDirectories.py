@@ -29,7 +29,7 @@ class FSGSDirectories(object):
         # Configuration and file database depends on path normalization,
         # especially for cross-platform portable mode.
         path = Paths.get_real_case(path)
-        logger.debug("FSGSDirectories.get_base_dir = %r", path)
+        logger.debug(f"FSGSDirectories.get_base_dir = {path!r}")
         return path
 
     @classmethod

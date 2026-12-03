@@ -41,7 +41,7 @@ class FileDialog(QFileDialog):
 
     def show_modal(self):
         result = self.exec()
-        logger.debug("File dialog result is %s", result)
+        logger.debug(f"File dialog result is {result}")
         return result
 
 
@@ -84,7 +84,7 @@ def pick_file(parent=None, message="", directory="", what=FILE):
         else:
             result = dialog.selectedFiles()[0]
         dialog.destroy()
-    logger.debug("return file/dir dialog result: %s", result)
+    logger.debug(f"return file/dir dialog result: {result}")
     return result
 
 

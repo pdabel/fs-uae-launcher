@@ -91,7 +91,7 @@ class Config(ContextAware):
                     )
                 ):
                     shown = "*CENSORED*"
-                logger.debug("Set %s to %s", changed_key, shown)
+                logger.debug(f"Set {changed_key} to {shown}")
             add_changed_key(changed_key)
             self.values[changed_key] = changed_value
 

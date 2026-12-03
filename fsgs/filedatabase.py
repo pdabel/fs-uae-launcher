@@ -216,12 +216,7 @@ class FileDatabase(BaseDatabase):
         path = self.encode_path(path)
         cursor = self.internal_cursor()
         logger.debug(
-            "Add file %r %r %r %r %r",
-            path,
-            sha1,
-            mtime,
-            size,
-            parent,
+            f"Add file {path!r} {sha1!r} {mtime!r} {size!r} {parent!r}",
         )
         if sha1:
             sha1 = unhexlify(sha1)

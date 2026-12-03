@@ -13,7 +13,7 @@ class ChecksumTool:
         self.parent = parent
 
     def checksum(self, path):
-        logger.debug("Checksum %r", path)
+        logger.debug(f"Checksum {path!r}")
         archive = Archive(path)
         if os.path.exists(path):
             size = os.path.getsize(path)
@@ -33,6 +33,6 @@ class ChecksumTool:
         return s.hexdigest()
 
     def checksum_rom(self, path):
-        logger.debug("Checksum ROM %r", path)
+        logger.debug(f"Checksum ROM {path!r}")
         archive = Archive(path)
         return ROMManager.decrypt_archive_rom(archive, path)["sha1"]

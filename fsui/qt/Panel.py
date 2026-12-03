@@ -84,7 +84,7 @@ class WidgetWithEventHandlers(QWidget):
             ignore = self.owner()._ignore_next_left_down_event
             self.owner()._ignore_next_left_down_event = False
             if ignore:
-                logger.debug("_ignore_next_left_down_event was True %s", self)
+                logger.debug(f"_ignore_next_left_down_event was True {self}")
             else:
                 self.owner().on_left_down()
 

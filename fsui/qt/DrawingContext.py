@@ -25,12 +25,12 @@ class Font(object):
 
     def adjust_size(self, increment=1):
         size = self.font.pointSize()
-        logger.debug("pontSize is %s", size)
+        logger.debug(f"pontSize is {size}")
         self.font.setPointSize(size + increment)
 
     def increase_size(self, increment=1):
         size = self.font.pointSize()
-        logger.debug("pontSize is %s", size)
+        logger.debug(f"pontSize is {size}")
         self.font.setPointSize(size + increment)
 
 

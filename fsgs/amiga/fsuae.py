@@ -21,9 +21,9 @@ class FSUAE(object):
             for line in config:
                 key, sep, _ = line.partition("=")
                 if sep and is_secret_key(key.strip()):
-                    logger.debug("%s = ***", key.strip())
+                    logger.debug(f"{key.strip()} = ***")
                 else:
-                    logger.debug("%s", redact_secrets(line))
+                    logger.debug(f"{redact_secrets(line)}")
                 tf.write(line.encode("UTF-8"))
                 tf.write(b"\n")
         args = [config_file]
@@ -31,26 +31,24 @@ class FSUAE(object):
 
     @classmethod
     def start_with_args(cls, args, cwd=None, monitor="", **kwargs):
-        logger.debug("FSUAE.start_with_args: %s", redact_secrets(str(args)))
+        logger.debug(f"FSUAE.start_with_args: {redact_secrets(str(args))}")
         exe = PluginExecutableFinder().find_executable("fs-uae")
         if exe is None:
             raise Exception("Could not find fs-uae executable")
-        logger.debug("current dir (cwd): %s", os.getcwd())
+        logger.debug(f"current dir (cwd): {os.getcwd()}")
         if cwd is not None:
-            logger.debug("cwd override: %s", cwd)
-        logger.info("using fs-uae executable: %s", exe)
+            logger.debug(f"cwd override: {cwd}")
+        logger.info(f"using fs-uae executable: {exe}")
         args = [exe] + args
 
-        logger.debug("Arguments: %s", redact_secrets(str(args)))
+        logger.debug(f"Arguments: {redact_secrets(str(args))}")
         for name in ["SDL_VIDEODRIVER", "__GL_SYNC_TO_VBLANK"]:
             if name in os.environ:
-                logger.warning(
-                    "%s was present in environment, removing!", name
-                )
+                logger.warning(f"{name} was present in environment, removing!")
                 del os.environ[name]
         env = os.environ.copy()
         # Names only: the values may hold secrets.
-        logger.debug("Environment variables: %s", ", ".join(sorted(env)))
+        logger.debug(f"Environment variables: {', '.join(sorted(env))}")
         try:
             cls.center_window(args, env, monitor=monitor)
         except Exception:
@@ -79,9 +77,8 @@ class FSUAE(object):
                     break
             else:
                 logger.debug(
-                    "Environment: %s = %s",
-                    key,
-                    "***" if is_secret_key(key) else value,
+                    f"Environment: {key} = "
+                    f"{'***' if is_secret_key(key) else value}",
                 )
                 env[key] = value
 

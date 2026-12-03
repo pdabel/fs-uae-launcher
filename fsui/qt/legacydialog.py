@@ -28,7 +28,7 @@ class LegacyDialog(QDialog):
         self.closed.emit()
         self.on_close()
         for function in self.close_listeners:
-            logger.debug("%s", function)
+            logger.debug(f"{function}")
             function()
         event.accept()
         # remove close listeners so they will not keep the object alive

@@ -92,9 +92,9 @@ class LaunchHandler(object):
         logger.debug("LaunchHandler.prepare")
         if not self.temp_dir:
             self.temp_dir = tempfile.mkdtemp(prefix="fs-uae-")
-        logger.debug("temp dir %s", self.temp_dir)
+        logger.debug(f"temp dir {self.temp_dir}")
         self.config["floppies_dir"] = self.temp_dir
-        logger.debug("state dir %s", self.get_state_dir())
+        logger.debug(f"state dir {self.get_state_dir()}")
         self.config["state_dir"] = self.get_state_dir()
         self.config["save_states_dir"] = ""
         self.config["floppy_overlays_dir"] = ""
@@ -197,17 +197,17 @@ class LaunchHandler(object):
         use_temp_kickstarts_dir = False
 
         for config_key, default_roms in roms:
-            logger.debug("ROM %s %s", config_key, default_roms)
+            logger.debug(f"ROM {config_key} {default_roms}")
             src = self.config[config_key]
-            logger.debug("%s", src)
+            logger.debug(f"{src}")
             if not src:
                 for sha1 in default_roms:
-                    logger.debug("Trying %s", sha1)
+                    logger.debug(f"Trying {sha1}")
                     if is_sha1(sha1):
                         rom_src = self.fsgs.file.find_by_sha1(sha1)
                         if rom_src:
                             src = rom_src
-                            logger.debug("Found %s", rom_src)
+                            logger.debug(f"Found {rom_src}")
                             break
                     else:
                         # loop up file in roms dir instead
@@ -239,7 +239,7 @@ class LaunchHandler(object):
                 dirs = [self.fsgs.amiga.get_kickstarts_dir()]
                 for dir_ in dirs:
                     path = os.path.join(dir_, src)
-                    logger.debug("Checking %s", repr(path))
+                    logger.debug(f"Checking {path!r}")
                     archive = Archive(path)
                     if archive.exists(path):
                         return path
@@ -263,10 +263,10 @@ class LaunchHandler(object):
                         )
                         if os.path.exists(path):
                             src = path
-                            logger.debug("Found %s", path)
+                            logger.debug(f"Found {path}")
                             break
                         else:
-                            logger.debug("Trying %s", path)
+                            logger.debug(f"Trying {path}")
             stream = None
             if not src or not os.path.exists(src):
                 try:
@@ -335,7 +335,7 @@ class LaunchHandler(object):
 
             with open(dest, "wb") as f:
                 if stream:
-                    logger.debug("From stream => %s", dest)
+                    logger.debug(f"From stream => {dest}")
                     rom = {}
                     rom["data"] = stream.read()
                     rom["sha1"] = hashlib.sha1(rom["data"]).hexdigest()
@@ -522,12 +522,12 @@ class LaunchHandler(object):
             return
 
         if ext in Archive.extensions:
-            logger.debug("zipped hard drive %s", src)
+            logger.debug(f"zipped hard drive {src}")
             self.unpack_hard_drive(index, src)
             self.disable_save_states()
 
         elif src.endswith("HardDrive"):
-            logger.debug("XML-described hard drive %s", src)
+            logger.debug(f"XML-described hard drive {src}")
             self.unpack_hard_drive(index, src)
             self.disable_save_states()
         else:
@@ -563,15 +563,15 @@ class LaunchHandler(object):
         else:
             workbench = "Minimal Workbench v1.3"
 
-        logger.debug("Try to find pre-configured hard drive %s", workbench)
+        logger.debug(f"Try to find pre-configured hard drive {workbench}")
         src_dir = os.path.join(
             self.fsgs.amiga.get_hard_drives_dir(), workbench
         )
         if src_dir and os.path.exists(src_dir):
-            logger.debug("found %s", src_dir)
+            logger.debug(f"found {src_dir}")
             self.copy_folder_tree(src_dir, dir_path)
         else:
-            logger.warning("Pre-configured hard drive %s not found", workbench)
+            logger.warning(f"Pre-configured hard drive {workbench} not found")
             raise Exception(
                 "Did not found pre-configured hard drive " + repr(workbench)
             )
@@ -615,7 +615,7 @@ class LaunchHandler(object):
         return json.loads(values["cue_sheets"])
 
     def unpack_game_hard_drive(self, drive_index, src):
-        logger.debug("unpack_game_hard_drive %s %s", drive_index, src)
+        logger.debug(f"unpack_game_hard_drive {drive_index} {src}")
         if src.startswith("file_list:"):
             _scheme, dummy, drive = src.split("/")
             file_list = json.loads(self.fsgs.config.get("file_list"))
@@ -641,7 +641,7 @@ class LaunchHandler(object):
             amiga_rel_path = amiga_path_to_host_path(name[len(drive_prefix) :])
 
             dst_file = os.path.join(dir_path, amiga_rel_path)
-            logger.debug("%s", repr(dst_file))
+            logger.debug(f"{dst_file!r}")
             if name.endswith("/"):
                 os.makedirs(Paths.str(dst_file))
                 continue
@@ -710,7 +710,7 @@ class LaunchHandler(object):
             self.config["hard_drive_0"] = dest_dir
             self.config["hard_drive_0_label"] = "Workbench"
 
-        logger.debug("copy_hd_files, dest_dir = %s", dest_dir)
+        logger.debug(f"copy_hd_files, dest_dir = {dest_dir}")
 
         s_dir = os.path.join(dest_dir, "S")
         if not os.path.exists(s_dir):
@@ -814,7 +814,7 @@ class LaunchHandler(object):
                 whdload_args += " PRELOAD"
 
         current_task.set_progress(gettext("Preparing WHDLoad..."))
-        logger.debug("copy_whdload_files, dest_dir = %s", dest_dir)
+        logger.debug(f"copy_whdload_files, dest_dir = {dest_dir}")
 
         whdload_dir = ""
         slave_original_name = whdload_args.split(" ", 1)[0]
@@ -823,7 +823,7 @@ class LaunchHandler(object):
         for dir_path, dir_names, file_names in os.walk(dest_dir):
             for name in file_names:
                 if name.lower() == slave:
-                    logger.debug("Found %s", name)
+                    logger.debug(f"Found {name}")
                     found_slave = True
                     whdload_dir = dir_path[len(dest_dir) :]
                     whdload_dir = whdload_dir.replace("\\", "/")
@@ -840,8 +840,8 @@ class LaunchHandler(object):
                 f"Did not find the specified WHDLoad slave {repr(slave_original_name)}. "
                 "Check the WHDLoad arguments"
             )
-        logger.debug("WHDLoad slave directory: %s", repr(whdload_dir))
-        logger.debug("WHDLoad slave arguments: %s", whdload_args)
+        logger.debug(f"WHDLoad slave directory: {whdload_dir!r}")
+        logger.debug(f"WHDLoad slave arguments: {whdload_args}")
 
         self.copy_whdload_kickstart(
             dest_dir,
@@ -883,7 +883,7 @@ class LaunchHandler(object):
                 self.fsgs.amiga.get_base_dir(), "WHDLoad.key"
             )
             if os.path.exists(key_file):
-                logger.debug("found WHDLoad.key at %s", key_file)
+                logger.debug(f"found WHDLoad.key at {key_file}")
                 shutil.copy(key_file, os.path.join(s_dir, "WHDLoad.key"))
             else:
                 logger.debug("Key file not found in base dir (FS-UAE dir)")
@@ -894,7 +894,7 @@ class LaunchHandler(object):
                 self.fsgs.amiga.get_base_dir(), "WHDLoad.prefs"
             )
             if os.path.exists(prefs_file):
-                logger.debug("found WHDLoad.prefs at %s", prefs_file)
+                logger.debug(f"found WHDLoad.prefs at {prefs_file}")
                 shutil.copy(prefs_file, os.path.join(s_dir, "WHDLoad.prefs"))
             else:
                 logger.debug(
@@ -916,7 +916,7 @@ class LaunchHandler(object):
                 os.path.join(dest_dir, "C", "kgiconload"),
             )
             icon_path = os.path.join(dest_dir, icon)
-            logger.debug("Create icon at %s", icon_path)
+            logger.debug(f"Create icon at {icon_path}")
             create_slave_icon(icon_path, whdload_args)
             self.write_startup_sequence(
                 s_dir,
@@ -974,11 +974,11 @@ class LaunchHandler(object):
         for checksum in workbench_disks_with_setpatch_39_6:
             path = self.fsgs.file.find_by_sha1(checksum)
             if path:
-                logger.debug("found WB DISK with SetPatch 39.6 at %s", path)
+                logger.debug(f"found WB DISK with SetPatch 39.6 at {path}")
                 try:
                     input_stream = self.fsgs.file.open(path)
                 except Exception:
-                    logger.exception("Could not open WB disk %s", path)
+                    logger.exception(f"Could not open WB disk {path}")
                 else:
                     wb_data = input_stream.read()
                     if self.extract_setpatch_39_6(wb_data, dest):
@@ -999,7 +999,7 @@ class LaunchHandler(object):
             return False
         s = hashlib.sha1()
         s.update(setpatch_data)
-        logger.debug("SetPatch SHA-1: %s", s.hexdigest())
+        logger.debug(f"SetPatch SHA-1: {s.hexdigest()}")
         # noinspection SpellCheckingInspection
         if s.hexdigest() != "4d4aae988310b07726329e436b2250c0f769ddff":
             return False
@@ -1015,12 +1015,12 @@ class LaunchHandler(object):
         for checksum in checksums:
             path = self.fsgs.file.find_by_sha1(checksum)
             if path:  # and os.path.exists(path):
-                logger.debug("found kickstart for %s at %s", name, path)
+                logger.debug(f"found kickstart for {name} at {path}")
                 archive = Archive(path)
                 if archive.exists(path):
                     with open(dest, "wb") as f:
                         ROMManager.decrypt_archive_rom(archive, path, file=f)
-                    logger.debug("%s", repr(dest))
+                    logger.debug(f"{dest!r}")
                     break
                 else:
                     stream = self.fsgs.file.open(path)
@@ -1030,7 +1030,7 @@ class LaunchHandler(object):
                         f.write(stream.read())
 
         else:
-            logger.debug("did not find kickstart for %s", name)
+            logger.debug(f"did not find kickstart for {name}")
 
     def get_state_dir(self):
         return self.game_paths.get_state_dir()
@@ -1060,10 +1060,10 @@ class LaunchHandler(object):
             # this will only succeed if the directory is empty -we don't
             # want to leave unnecessary empty state directories
             os.rmdir(state_dir)
-            logger.debug("removed %s", repr(state_dir))
+            logger.debug(f"removed {state_dir!r}")
             # also try to remove the parent (letter dir)
             os.rmdir(os.path.dirname(state_dir))
-            logger.debug("removed %s", repr(os.path.dirname(state_dir)))
+            logger.debug(f"removed {os.path.dirname(state_dir)!r}")
         except OSError:
             # could not delete directories - ok - probably has content
             pass
@@ -1116,29 +1116,29 @@ class LaunchHandler(object):
         GameDriver.remove_emulator_pid_file(pid_file)
         logger.debug("LaunchHandler.start is done")
         if os.environ.get("FSGS_CLEANUP", "") == "0":
-            logger.debug("Not removing %s", config_file)
+            logger.debug(f"Not removing {config_file}")
         else:
-            logger.debug("removing %s", config_file)
+            logger.debug(f"removing {config_file}")
             try:
                 os.remove(config_file)
             except Exception:
-                logger.warning("could not remove config file %s", config_file)
+                logger.warning(f"could not remove config file {config_file}")
 
     def unpack_archive(self, path, destination):
-        logger.debug("unpack %s to %s", path, destination)
+        logger.debug(f"unpack {path} to {destination}")
         archive = Archive(path)
-        logger.debug("%s", archive)
-        logger.debug("%s", archive.get_handler())
+        logger.debug(f"{archive}")
+        logger.debug(f"{archive.get_handler()}")
         for entry in archive.list_files():
             if self.stop_flag:
                 return
 
-            logger.debug("%s", entry)
+            logger.debug(f"{entry}")
             n = entry[len(path) + 2 :]
             amiga_rel_path = amiga_path_to_host_path(n)
 
             out_path = os.path.join(destination, amiga_rel_path)
-            logger.debug("out path %s", out_path)
+            logger.debug(f"out path {out_path}")
 
             if entry.endswith("/"):
                 os.makedirs(out_path)
@@ -1184,14 +1184,12 @@ class LaunchHandler(object):
                     return
             else:
                 if overwrite or not os.path.exists(dest_item_path):
-                    logger.debug(
-                        "copy %s to %s", repr(item_path), repr(dest_item_path)
-                    )
+                    logger.debug(f"copy {item_path!r} to {dest_item_path!r}")
                     shutil.copy(item_path, dest_item_path)
 
 
 def amiga_path_to_host_path(amiga_rel_path):
-    logger.debug("amiga_rel_path %s", amiga_rel_path)
+    logger.debug(f"amiga_rel_path {amiga_rel_path}")
     amiga_rel_parts = amiga_rel_path.split("/")
     for i, part in enumerate(amiga_rel_parts):
         # part can be blank if amiga_rel_parts is a directory

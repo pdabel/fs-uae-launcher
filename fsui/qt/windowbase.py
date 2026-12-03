@@ -50,11 +50,11 @@ def WindowBase(BaseClass):
             self._centered_on_initial_show = True
 
         def __closed(self):
-            logger.debug("%s.__closed", self)
+            logger.debug(f"{self}.__closed")
             _windows.remove(self)
 
         def __destroyed(self):
-            logger.debug("%s.__destroyed", self)
+            logger.debug(f"{self}.__destroyed")
 
         def get_parent(self):
             return None
@@ -144,16 +144,16 @@ def WindowBase(BaseClass):
             pass
 
         def closeEvent(self, event):
-            logger.debug("%s.closeEvent", self)
+            logger.debug(f"{self}.closeEvent")
             event.accept()
             self.__on_close()
 
         def __rejected(self):
-            logger.debug("%s.__rejected", self)
+            logger.debug(f"{self}.__rejected")
             self.__on_close()
 
         def __accepted(self):
-            logger.debug("%s.__accepted", self)
+            logger.debug(f"{self}.__accepted")
             self.__on_close()
 
         def __on_close(self):

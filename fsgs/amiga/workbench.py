@@ -50,7 +50,7 @@ class WorkbenchExtractor(object):
                 )
 
     def copy_workbench_file(self, name, sha1, dest_path, floppies):
-        logger.debug("copying workbench file %s", name)
+        logger.debug(f"copying workbench file {name}")
         if not os.path.exists(os.path.dirname(dest_path)):
             os.makedirs(os.path.dirname(dest_path))
 
@@ -70,7 +70,7 @@ class WorkbenchExtractor(object):
                 try:
                     input_stream = self.fsgs.file.open(path)
                 except Exception:
-                    logger.exception("Could not open floppy %s", path)
+                    logger.exception(f"Could not open floppy {path}")
                 else:
                     wb_data = input_stream.read()
                     adf = ADFFile(wb_data)

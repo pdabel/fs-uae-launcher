@@ -115,8 +115,8 @@ def test_secrets_are_masked_in_both_outputs(log_env):
     console = setup(log_env)
     log = logging.getLogger("s")
     log.info("starting with password=hunter2")
-    log.info("args %s", ["--password=hunter2"])
-    log.info("%s", '"host_token": "abc"')
+    log.info(f"args {['--password=hunter2']}")
+    log.info(f"{'"host_token": "abc"'}")
     log.info("author wrote tokens: 3")
     for text in (console.getvalue(), "\n".join(read_lines(log_env))):
         assert "hunter2" not in text and "abc" not in text
@@ -129,7 +129,7 @@ def test_auth_header_credentials_and_escaped_quotes_are_masked(log_env):
     log = logging.getLogger("s")
     log.info("Authorization: Bearer abc123 sent")
     log.info("Authorization: Basic dXNlcjpwYXNz")
-    log.info("%s", r'{"password": "hun\"ter2 more"}')
+    log.info(f"{'{"password": "hun\\"ter2 more"}'}")
     for text in (console.getvalue(), "\n".join(read_lines(log_env))):
         assert "abc123" not in text and "dXNlcjpwYXNz" not in text
         assert "ter2" not in text and "more" not in text

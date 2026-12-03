@@ -104,7 +104,7 @@ class GameDatabase(BaseDatabase):
             data = row[0]
             if len(data) != 16:
                 logger.warning(
-                    "Invalid UUID (%s bytes) found: %r", len(data), data
+                    f"Invalid UUID ({len(data)} bytes) found: {data!r}"
                 )
                 continue
             result.add(self.binary_uuid_to_str(data))

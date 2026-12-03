@@ -55,7 +55,7 @@ class ListsSynchronizer(SynchronizerBase):
 
         for list_uuid, list_info in self.context.meta["lists"].items():
             if list_info["sync"] == existing_syncs.get(list_uuid, None):
-                logger.debug("List %s already synced", list_uuid)
+                logger.debug(f"List {list_uuid} already synced")
             else:
                 self.set_status(
                     gettext("Updating list '{0}'...").format(list_info["name"])

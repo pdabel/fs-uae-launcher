@@ -321,6 +321,6 @@ def setup_logging(
 
     logger = logging.getLogger(__name__)
     if file_output is not None:
-        logger.info("Logging to %s", log_file)
+        logger.info(f"Logging to {log_file}")
     else:
-        logger.warning("Could not open log file %s", log_file)
+        logger.warning(f"Could not open log file {log_file}")

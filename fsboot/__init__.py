@@ -53,7 +53,7 @@ def init() -> None:
     _argv = sys.argv.copy()
 
     setup_python_path()
-    logger.debug("sys.path = %s", sys.path)
+    logger.debug(f"sys.path = {sys.path}")
 
 
 def set(key: str, value: str) -> None:
@@ -74,19 +74,19 @@ if "--logging" in sys.argv:
 def executable_dir() -> str:
     """Returns the directory containing the executable (or main script)."""
     logger.debug("executable_dir")
-    logger.debug("sys.executable = %s", sys.executable)
+    logger.debug(f"sys.executable = {sys.executable}")
     if "python" in os.path.basename(sys.executable):
         logger.debug("Using sys.argv[0] instead of python interpreter path")
         # We do not want the directory of the (installed) python
         # interpreter, but rather the main application script.
-        logger.debug("sys.argv[0] = %s", repr(sys.argv[0]))
+        logger.debug(f"sys.argv[0] = {sys.argv[0]!r}")
         path = os.path.dirname(os.path.abspath(sys.argv[0]))
-        logger.debug("%s", repr(path))
+        logger.debug(f"{path!r}")
     else:
         path = os.path.dirname(sys.executable)
     if not os.path.isabs(path):
-        logger.warning("executable_dir %s is not absolute", repr(path))
-    logger.debug("executable_dir = %s", repr(path))
+        logger.warning(f"executable_dir {path!r} is not absolute")
+    logger.debug(f"executable_dir = {path!r}")
     return path
 
 
@@ -171,7 +171,7 @@ def xdg_user_dir(name: str) -> Optional[str]:
         assert process.stdout is not None
         pathBytes = process.stdout.read().strip()
         path = pathBytes.decode("UTF-8")
-        logger.debug("XDG user dir %s => %s", name, repr(path))
+        logger.debug(f"XDG user dir {name} => {path!r}")
     except Exception:
         return None
     else:
@@ -214,9 +214,9 @@ def portable_dir() -> Optional[str]:
     last = ""
     while not last == path:
         portable_ini_path = os.path.join(path, "Portable.ini")
-        logger.debug("Checking %s", repr(portable_ini_path))
+        logger.debug(f"Checking {portable_ini_path!r}")
         if os.path.exists(portable_ini_path):
-            logger.debug("Detected portable dir: %s", repr(path))
+            logger.debug(f"Detected portable dir: {path!r}")
             return path
         last = path
         path = os.path.dirname(path)
@@ -263,14 +263,14 @@ def custom_path(name: str) -> Optional[str]:
     app_names = ["fs-uae-launcher", "fs-uae"]
     for app_name in app_names:
         key_path = os.path.join(app_config_dir(app_name), name)
-        logger.debug("Checking %s", repr(key_path))
+        logger.debug(f"Checking {key_path!r}")
         if os.path.exists(key_path):
             try:
                 with open(key_path, "r", encoding="UTF-8") as f:
                     path = f.read().strip()
                     break
             except Exception as e:
-                logger.debug("Error reading custom path %s", repr(e))
+                logger.debug(f"Error reading custom path {e!r}")
     else:
         return None
     path_lower = path.lower()
@@ -278,7 +278,7 @@ def custom_path(name: str) -> Optional[str]:
         path = os.path.join(home_dir(), path[6:])
     elif path_lower.startswith("~/") or path_lower.startswith("~\\"):
         path = os.path.join(home_dir(), path[2:])
-    logger.debug("custom_path %r -> %r", name, path)
+    logger.debug(f"custom_path {name!r} -> {path!r}")
     return path
 
 
@@ -289,7 +289,7 @@ def _getBaseDirectoryBeforeNormalization() -> str:
         if arg.startswith("--base-dir="):
             path = arg[11:]
             path = os.path.abspath(path)
-            logger.debug("Using base_dir via argv: %r", path)
+            logger.debug(f"Using base_dir via argv: {path!r}")
             sys.argv.remove(arg)
             return path
 
@@ -303,12 +303,12 @@ def _getBaseDirectoryBeforeNormalization() -> str:
     logger.debug("Checking FS_UAE_BASE_DIR")
     path = os.environ.get("FS_UAE_BASE_DIR", "")
     if path:
-        logger.debug("Using base_dir via FS_UAE_BASE_DIR: %r", path)
+        logger.debug(f"Using base_dir via FS_UAE_BASE_DIR: {path!r}")
         return path
 
     path = custom_path("base-dir")
     if path:
-        logger.debug("Using base_dir via custom path config: %r", path)
+        logger.debug(f"Using base_dir via custom path config: {path!r}")
         return path
 
     if get("base_dir_name"):
@@ -324,19 +324,19 @@ def _getBaseDirectoryBeforeNormalization() -> str:
             path = os.path.join(documents_dir(), "FS-UAE")
 
     assert path is not None
-    logger.debug("Using default base_dir %r", path)
+    logger.debug(f"Using default base_dir {path!r}")
     return path
 
 
 @lru_cache()
 def base_dir() -> str:
     path = _getBaseDirectoryBeforeNormalization()
-    logger.debug("Using base_dir = %r", path)
+    logger.debug(f"Using base_dir = {path!r}")
     # It is important to remove any trailing slash, etc. since the exact
     # base_dir is used for removing base_dir prefix from other paths.
     # Case normalization is important too, but that's done by FSGSDirectories.
     path = os.path.normpath(path)
-    logger.debug("After normpath, base_dir = %r", path)
+    logger.debug(f"After normpath, base_dir = {path!r}")
     if not os.path.exists(path):
         os.makedirs(path)
     return path
@@ -348,7 +348,7 @@ def development() -> bool:
     if "--development-mode=0" in sys.argv:
         return False
     result = os.path.exists(os.path.join(executable_dir(), "pyproject.toml"))
-    logger.info("Development mode: %s", result)
+    logger.info(f"Development mode: {result}")
     return result
 
 

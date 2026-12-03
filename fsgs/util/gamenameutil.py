@@ -187,7 +187,7 @@ class GameNameUtil(object):
     @classmethod
     def extract_disk_label(cls, name):
         # match '(disk xxx)' from name and also (disk xxx)(yyy)
-        logger.debug("%s", name)
+        logger.debug(f"{name}")
         base_name = ""
         primary = ""
 
@@ -247,8 +247,7 @@ class GameNameUtil(object):
         name = os.path.basename(path)
         if "/" in path or "\\" in path:
             logger.warning(
-                "Slash (or backslash) in extract_names arg: %r",
-                path,
+                f"Slash (or backslash) in extract_names arg: {path!r}",
             )
 
         # find real case of file name
@@ -311,7 +310,7 @@ class GameNameUtil(object):
 
     @classmethod
     def extract_index_terms(cls, name, include_combinations=True, expand=True):
-        logger.debug("Extract search terms for: %s", name)
+        logger.debug(f"Extract search terms for: {name}")
 
         name = name.replace("\u00df", "ss")  # convert eszett
 
@@ -319,7 +318,7 @@ class GameNameUtil(object):
 
         new_words = []
         for word in words:
-            logger.debug("Word: %s", word)
+            logger.debug(f"Word: {word}")
             letters = [" "]
             for letter in word:
                 decomposed = unicodedata.normalize("NFD", letter)
@@ -338,9 +337,9 @@ class GameNameUtil(object):
                         if not letters[-1] == " ":
                             letters.append(" ")
             new_word = "".join(letters).strip()
-            logger.debug("- new_word: %s", new_word)
+            logger.debug(f"- new_word: {new_word}")
             sub_words = new_word.split(" ")
-            logger.debug("- sub_words: %s", sub_words)
+            logger.debug(f"- sub_words: {sub_words}")
             if include_combinations:
                 combinations = [sub_words]
                 if len(sub_words) > 0:
@@ -350,17 +349,17 @@ class GameNameUtil(object):
                         )
                 logger.debug("- combinations:")
                 for combination in combinations:
-                    logger.debug("  %s", combination)
+                    logger.debug(f"  {combination}")
                     new_words.append("".join(combination))
             else:
                 new_words.extend(sub_words)
-        logger.debug("New words: %s", new_words)
+        logger.debug(f"New words: {new_words}")
 
         terms = set()
         for word in new_words:
             try:
                 add_words = normalize_words[word]
-                logger.debug(" - replacement %s => %s", word, add_words)
+                logger.debug(f" - replacement {word} => {add_words}")
             except Exception:
                 add_words = [word]
 
@@ -372,7 +371,7 @@ class GameNameUtil(object):
                     terms.add(add_word)
 
         terms.difference_update(["a", "the", "and", "of", "for", "in"])
-        logger.debug("Terms %s", terms)
+        logger.debug(f"Terms {terms}")
         return terms
 
     @classmethod
