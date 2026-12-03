@@ -41,7 +41,7 @@ class ZipFile(zipfile.ZipFile):
     def namelist(self) -> List[str]:
         names = zipfile.ZipFile.namelist(self)
         for i, name in enumerate(names):
-            logger.debug("... %r", name)
+            logger.debug(f"... {name!r}")
             try:
                 name = name.encode("CP437").decode("UTF-8")
             except Exception:

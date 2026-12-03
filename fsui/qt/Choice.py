@@ -32,9 +32,7 @@ class Choice(QComboBox, WidgetMixin):
 
     def keyPressEvent(self, event):
         if not self.cursor_keys:
-            logger.debug(
-                "cursor keys is false %s %s", event.key(), Qt.Key.Key_Up
-            )
+            logger.debug(f"cursor keys is false {event.key()} {Qt.Key.Key_Up}")
             if event.key() == Qt.Key.Key_Up or event.key() == Qt.Key.Key_Down:
                 logger.debug("ignoring")
                 return
@@ -101,7 +99,7 @@ class ItemChoice(Choice):
         self.inhibit_change_event = old
 
     def select_item(self, index, signal=True):
-        logger.debug("select_item %s", index)
+        logger.debug(f"select_item {index}")
         if index is None:
             self.set_index(-1, signal=signal)
         else:

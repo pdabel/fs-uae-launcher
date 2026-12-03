@@ -669,7 +669,7 @@ def update_files():
         try:
             adf = ADFFile(path)
         except Exception:
-            logger.exception("error parsing %s", path)
+            logger.exception(f"error parsing {path}")
             continue
         names = adf.namelist()
         for name in names:

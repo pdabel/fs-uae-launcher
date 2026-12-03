@@ -45,7 +45,7 @@ LAUNCHER_THEME = "launcher_theme"
 
 
 def open_url_in_browser(url):
-    logger.debug("open_url_in_browser %s", url)
+    logger.debug(f"open_url_in_browser {url}")
     # noinspection PyCallByClass,PyTypeChecker,PyArgumentList
     QDesktopServices.openUrl(QUrl(url))
 

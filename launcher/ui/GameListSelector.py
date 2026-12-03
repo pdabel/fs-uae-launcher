@@ -23,20 +23,20 @@ class GameListSelector(fsui.Choice):
                 logging.debug("GameListSelector on config_refresh")
                 old_list_uuid = self.selected_list_uuid()
                 logging.debug(
-                    "GameListSelector old list uuid %s", repr(old_list_uuid)
+                    f"GameListSelector old list uuid {old_list_uuid!r}"
                 )
                 logging.debug("GameListSelector Set choice index to None")
                 self.set_index(None)
                 self.populate_list()
                 logging.debug(
-                    "GameListSelector game lists: %s", repr(self.game_lists)
+                    f"GameListSelector game lists: {self.game_lists!r}"
                 )
                 for i, item in enumerate(self.game_lists):
-                    logging.debug("GameListSelector - %s", repr(item[0]))
+                    logging.debug(f"GameListSelector - {item[0]!r}")
                     if item[0] == old_list_uuid:
                         if self.get_index() != i:
                             logging.debug(
-                                "GameListSelector Set choice index to %d", i
+                                f"GameListSelector Set choice index to {i}"
                             )
                             self.set_index(i)
                         list_found = True
@@ -45,7 +45,7 @@ class GameListSelector(fsui.Choice):
                 logging.debug("GameListSelector list uuid is no longer valid")
                 self.set_index(0)
         elif key == Option.GAME_LIST_UUID:
-            logging.debug("GameListSelector GAME LIST UUID %s", value)
+            logging.debug(f"GameListSelector GAME LIST UUID {value}")
             self.select_list_from_uuid(value)
 
     def select_list_from_uuid(self, uuid):
@@ -53,7 +53,7 @@ class GameListSelector(fsui.Choice):
             if item[0] == uuid:
                 if self.get_index() != i:
                     with self.changed.inhibit:
-                        logging.debug("GameListSelector = %d", i)
+                        logging.debug(f"GameListSelector = {i}")
                         self.set_index(i)
                 break
         else:

@@ -38,7 +38,7 @@ class Widget(QObject):
         widget.destroyed.connect(self.on_destroy)
 
     def on_destroy(self):
-        logger.debug("Widget.on_destroy %s", self)
+        logger.debug(f"Widget.on_destroy {self}")
         self.destroyed.emit()
 
     def explicitly_hidden(self):

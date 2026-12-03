@@ -27,7 +27,7 @@ class Image(object):
                     package, file_ = name.split(":", 1)
                     self.qimage.loadFromData(Resources(package).read(file_))
                 else:
-                    logger.debug("loading image from %s", name)
+                    logger.debug(f"loading image from {name}")
                     self.qimage.load(name)
 
     @property

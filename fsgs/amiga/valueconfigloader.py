@@ -404,7 +404,7 @@ class ValueConfigLoader(object):
             path = ""
             found_sha1 = ""
             if sha1:
-                logger.debug("sha1 %s", sha1)
+                logger.debug(f"sha1 {sha1}")
                 file = FileDatabase.get_instance().find_file(sha1=sha1)
                 if file:
                     found_sha1 = sha1
@@ -480,7 +480,7 @@ class ValueConfigLoader(object):
         for file_item in self.get_file_list():
             if file_item["name"].endswith(ext):
                 media_list.append((file_item["name"], file_item["sha1"]))
-        logger.debug("load_cdroms media_list = %s", media_list)
+        logger.debug(f"load_cdroms media_list = {media_list}")
         for i, values in enumerate(media_list):
             path, sha1 = values
             path = self.cdrom_sha1_to_uri(sha1)
@@ -499,7 +499,7 @@ class ValueConfigLoader(object):
 
     def load_hard_drives(self):
         media_list = self.build_media_list(hds=True)
-        logger.debug("load_hard_drives media_list = %s", media_list)
+        logger.debug(f"load_hard_drives media_list = {media_list}")
         for i, values in enumerate(media_list):
             path, sha1 = values
             self.config[f"hard_drive_{i}"] = path

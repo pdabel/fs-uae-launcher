@@ -14,7 +14,7 @@ class IntervalTimer(fsui.qt.QObject):
         self.startTimer(interval)
 
     def __del__(self):
-        logger.debug("IntervalTimer.__del__ %s", self)
+        logger.debug(f"IntervalTimer.__del__ {self}")
 
     # noinspection PyPep8Naming
     def timerEvent(self, _):

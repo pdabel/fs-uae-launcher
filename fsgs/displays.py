@@ -22,10 +22,10 @@ def matching_display_index(screens, monitor):
     try:
         identity = json.loads(monitor[len("display:") :])
     except (ValueError, TypeError):
-        logging.warning("Invalid saved display identity: %r", monitor)
+        logging.warning(f"Invalid saved display identity: {monitor!r}")
         return None
     if not isinstance(identity, list) or len(identity) != 4:
-        logging.warning("Invalid saved display identity: %r", monitor)
+        logging.warning(f"Invalid saved display identity: {monitor!r}")
         return None
     _, manufacturer, model, serial = identity
     if serial:

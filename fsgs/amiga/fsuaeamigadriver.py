@@ -63,14 +63,12 @@ class FSUAEAmigaDriver(GameDriver):
         save_state_handler = SaveHandler(self.fsgc, self.get_name(), platform)
 
         logger.debug(
-            "INPUT joystick_port_1 %s -> %s",
-            self.options["joystick_port_1"],
-            self.ports[0].device_id or "none",
+            f"INPUT joystick_port_1 {self.options['joystick_port_1']} -> "
+            f"{self.ports[0].device_id or 'none'}",
         )
         logger.debug(
-            "INPUT joystick_port_0 %s -> %s",
-            self.options["joystick_port_0"],
-            self.ports[1].device_id or "none",
+            f"INPUT joystick_port_0 {self.options['joystick_port_0']} -> "
+            f"{self.ports[1].device_id or 'none'}",
         )
         self.options["joystick_port_1"] = self.ports[0].device_id or "none"
         self.options["joystick_port_0"] = self.ports[1].device_id or "none"
@@ -104,7 +102,7 @@ class FSUAEAmigaDriver(GameDriver):
         self.launch_handler.prepare()
 
     def run(self):
-        logger.debug("FSUAEAmigaDriver.run, cwd = %s", self.cwd.path)
+        logger.debug(f"FSUAEAmigaDriver.run, cwd = {self.cwd.path}")
         config = self.launch_handler.create_config()
         self.emulator.process, self.temp_config_file = FSUAE.start_with_config(
             config,
@@ -117,14 +115,14 @@ class FSUAEAmigaDriver(GameDriver):
 
     def finish(self):
         logger.debug(
-            "FSUAEAmigaDriver.finish: Removing %s", self.temp_config_file
+            f"FSUAEAmigaDriver.finish: Removing {self.temp_config_file}"
         )
         if self.temp_config_file is not None:
             try:
                 os.remove(self.temp_config_file)
             except Exception:
                 logger.warning(
-                    "Could not remove config file %s", self.temp_config_file
+                    f"Could not remove config file {self.temp_config_file}"
                 )
 
         self.launch_handler.update_changes()
