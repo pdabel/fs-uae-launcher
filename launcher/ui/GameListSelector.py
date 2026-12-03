@@ -7,6 +7,8 @@ from fsgs.option import Option
 from launcher.i18n import gettext
 from launcher.ui.behaviors.settingsbehavior import SettingsBehavior
 
+logger = logging.getLogger(__name__)
+
 
 class GameListSelector(fsui.Choice):
     def __init__(self, parent):
@@ -20,32 +22,32 @@ class GameListSelector(fsui.Choice):
         if key == Option.CONFIG_REFRESH:
             list_found = False
             with self.changed.inhibit:
-                logging.debug("GameListSelector on config_refresh")
+                logger.debug("GameListSelector on config_refresh")
                 old_list_uuid = self.selected_list_uuid()
-                logging.debug(
+                logger.debug(
                     f"GameListSelector old list uuid {old_list_uuid!r}"
                 )
-                logging.debug("GameListSelector Set choice index to None")
+                logger.debug("GameListSelector Set choice index to None")
                 self.set_index(None)
                 self.populate_list()
-                logging.debug(
+                logger.debug(
                     f"GameListSelector game lists: {self.game_lists!r}"
                 )
                 for i, item in enumerate(self.game_lists):
-                    logging.debug(f"GameListSelector - {item[0]!r}")
+                    logger.debug(f"GameListSelector - {item[0]!r}")
                     if item[0] == old_list_uuid:
                         if self.get_index() != i:
-                            logging.debug(
+                            logger.debug(
                                 f"GameListSelector Set choice index to {i}"
                             )
                             self.set_index(i)
                         list_found = True
                         break
             if not list_found:
-                logging.debug("GameListSelector list uuid is no longer valid")
+                logger.debug("GameListSelector list uuid is no longer valid")
                 self.set_index(0)
         elif key == Option.GAME_LIST_UUID:
-            logging.debug(f"GameListSelector GAME LIST UUID {value}")
+            logger.debug(f"GameListSelector GAME LIST UUID {value}")
             self.select_list_from_uuid(value)
 
     def select_list_from_uuid(self, uuid):
@@ -53,7 +55,7 @@ class GameListSelector(fsui.Choice):
             if item[0] == uuid:
                 if self.get_index() != i:
                     with self.changed.inhibit:
-                        logging.debug(f"GameListSelector = {i}")
+                        logger.debug(f"GameListSelector = {i}")
                         self.set_index(i)
                 break
         else:

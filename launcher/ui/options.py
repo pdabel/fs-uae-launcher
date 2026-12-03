@@ -1,5 +1,4 @@
-import traceback
-
+import logging
 import fsui
 from launcher.i18n import gettext
 from launcher.launcher_config import LauncherConfig
@@ -7,6 +6,8 @@ from launcher.option import Option
 from launcher.ui.HelpButton import HelpButton
 from launcher.ui.behaviors import OptionsBehavior
 from launcher.ui.behaviors.platformbehavior import PlatformEnableBehavior
+
+logger = logging.getLogger(__name__)
 
 
 class OptionWidgetFactory(object):
@@ -212,7 +213,7 @@ class OptionCheckBox(fsui.CheckBox):
     def on_changed(self):
         if self.is_checked():
             if self.options.get(self.key) == "":
-                print("-- setting option to default value")
+                logger.debug("-- setting option to default value")
                 value = self.implicit_value
                 if not value:
                     value = default_value(self.key)
@@ -243,7 +244,7 @@ class ChoiceControl(fsui.Choice):
         OptionsBehavior(self, options, [key, "__implicit_" + key])
 
     def on_explicit_option(self, value):
-        print("ChoiceControl", self.key, value)
+        logger.debug(f"ChoiceControl {self.key} {value}")
         self.set_from_value(value)
         if self.use_checkbox:
             self.set_enabled(bool(value))
@@ -258,6 +259,9 @@ class ChoiceControl(fsui.Choice):
     def set_from_value(self, value=None):
         if value is None:
             value = self.options.get(self.key)
+        # Remembered before the implicit/default fallback below, to tell a
+        # bad explicit value apart from an unset option.
+        explicit_value = value
         if self.use_checkbox:
             if value == "":
                 value = self.implicit_value
@@ -271,8 +275,11 @@ class ChoiceControl(fsui.Choice):
                     self.remove_invalid_item()
                 break
         else:
-            print(
-                "WARNING: Could not find value", repr(value), "key =", self.key
+            # Unset options get here on a normal start (e.g. cpu = ''), so
+            # only an unsupported explicit value is worth a warning.
+            logger.log(
+                logging.WARNING if explicit_value else logging.DEBUG,
+                f"Could not find value {value!r} key = {self.key}",
             )
             self.set_invalid_item(value)
 
@@ -340,12 +347,12 @@ class SpinValueControl(fsui.SpinCtrl):
         self.options.set(self.key, str(val))
 
     def on_explicit_option(self, value):
-        print("SpinValueControl", self.key, value)
+        logger.debug(f"SpinValueControl {self.key} {value}")
         self.set_from_value(value)
         self.set_enabled(bool(value))
 
     def on_implicit_option(self, value):
-        print("SpinValueControl implicit value", value)
+        logger.debug(f"SpinValueControl implicit value {value}")
         self.implicit_value = value
         self.set_from_value()
 
@@ -353,7 +360,7 @@ class SpinValueControl(fsui.SpinCtrl):
         try:
             int_value = int(value)
         except ValueError:
-            traceback.print_exc()
+            logger.exception(f"Could not convert spin value {value!r}")
             int_value = self.min
         return int_value
 
