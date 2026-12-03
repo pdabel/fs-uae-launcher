@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import time
 import xml.etree.cElementTree as ElementTree
@@ -8,6 +9,8 @@ import requests
 
 from fsgs.network import is_http_url, openretro_url_prefix
 from fsgs.res import gettext
+
+logger = logging.getLogger(__name__)
 
 
 def bytes_to_int(m):
@@ -60,12 +63,12 @@ class GameDatabaseSynchronizer(object):
         if self.stop_check():
             self.client.database.rollback()
         else:
-            print("committing data")
+            logger.debug("Committing data")
             self.set_status(
                 gettext("Updating database"), gettext("Committing data...")
             )
             self.database.commit()
-            print("done")
+            logger.info("Game database synchronized")
 
         if os.environ.get("FSGS_WRITE_DAT_FILES", "") == "1":
             self.write_dat_file()
@@ -178,7 +181,7 @@ class GameDatabaseSynchronizer(object):
             if self.stop_check():
                 return
             if not data:
-                print("no more changes")
+                logger.debug("No more changes")
                 break
 
             t1 = time.time()
@@ -197,7 +200,7 @@ class GameDatabaseSynchronizer(object):
                 else:
                     self.database.delete_game(game_sync_id, game_uuid)
             t2 = time.time()
-            print(f"  {t2 - t1:0.2f} seconds")
+            logger.debug(f"{t2 - t1:0.2f} seconds")
 
         last_json_data = ""
         while True:
@@ -207,11 +210,12 @@ class GameDatabaseSynchronizer(object):
             if self.stop_check():
                 return
             if json_data == last_json_data:
-                print("no more changes")
+                logger.debug("No more changes")
                 break
+
             last_json_data = json_data
             num_changes = len(json_data["ratings"])
-            print(f"  processing {num_changes} entries")
+            logger.debug(f"Processing {num_changes} entries")
             t1 = time.time()
             for update in json_data["ratings"]:
                 cursor = self.client.database.cursor()
@@ -243,7 +247,7 @@ class GameDatabaseSynchronizer(object):
                     ),
                 )
             t2 = time.time()
-            print(f"  {t2 - t1:0.2f} seconds")
+            logger.debug(f"{t2 - t1:0.2f} seconds")
 
     def url_prefix(self):
         if self.host:
@@ -258,13 +262,13 @@ class GameDatabaseSynchronizer(object):
     def fetch_game_sync_data(self):
         last_id = self.database.get_last_game_id()
         if self.context.meta["games"][self.platform_id]["sync"] == last_id:
-            print(f"[SYNC] Platform {self.platform_id} already synced")
+            logger.debug(f"Platform {self.platform_id} already synced")
             return b""
         self.set_status(
             gettext("Fetching database entries ({0})").format(last_id + 1)
         )
         url = f"{self.url_prefix()}/api/sync/{self.platform_id}/games?v=3&sync={last_id}"
-        print(url)
+        logger.debug(f"Fetching {url}")
         data = self.fetch_data(url)
         return data
 
@@ -279,7 +283,7 @@ class GameDatabaseSynchronizer(object):
             gettext("Fetching game ratings ({0})").format(last_time)
         )
         url = f"{self.url_prefix()}/api/sync/{self.platform_id}/ratings?from={quote_plus(last_time)}"
-        print(url)
+        logger.debug(f"Fetching {url}")
         json_data = self.fetch_json(url)
         return json_data
 
@@ -298,7 +302,7 @@ class GameDatabaseSynchronizer(object):
             try:
                 return self.fetch_json_attempt(url)
             except Exception as e:
-                print(e)
+                logger.warning(f"Download failed: {e}")
                 sleep_time = 2.0 + i * 0.3
                 self.set_status(
                     gettext(
@@ -322,7 +326,7 @@ class GameDatabaseSynchronizer(object):
             try:
                 return self.fetch_data_attempt(url)
             except Exception as e:
-                print(e)
+                logger.warning(f"Download failed: {e}")
                 sleep_time = 2.0 + i * 0.3
                 self.set_status(
                     gettext(

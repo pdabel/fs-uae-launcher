@@ -1,6 +1,9 @@
+import logging
 import weakref
 from fsbc.signal import Signal
 from .contextaware import ContextAware
+
+logger = logging.getLogger(__name__)
 
 
 class SignalBehavior:
@@ -12,9 +15,8 @@ class SignalBehavior:
         try:
             parent.destroyed.connect(self.on_parent_destroyed)
         except AttributeError:
-            print(
-                "WARNING:SignalBehavior without remove_listener "
-                "implementation"
+            logger.warning(
+                "SignalBehavior without remove_listener implementation"
             )
         for signal in self._names:
             self._context.connect(

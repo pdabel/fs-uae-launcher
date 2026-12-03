@@ -1,8 +1,11 @@
+import logging
 import time
 from urllib.parse import quote_plus
 
 from fsgs.ogd.GameDatabaseSynchronizer import GameDatabaseSynchronizer
 from fsgs.res import gettext
+
+logger = logging.getLogger(__name__)
 
 
 class GameRatingSynchronizer(GameDatabaseSynchronizer):
@@ -28,11 +31,11 @@ class GameRatingSynchronizer(GameDatabaseSynchronizer):
                 return
             json_data = self.fetch_rating_entries()
             if json_data == last_json_data:
-                print("no more changes")
+                logger.debug("No more changes")
                 break
             last_json_data = json_data
             num_changes = len(json_data["ratings"])
-            print(f"  processing {num_changes} entries")
+            logger.debug(f"Processing {num_changes} entries")
             t1 = time.time()
             for update in json_data["ratings"]:
                 cursor = self.database.cursor()
@@ -64,7 +67,7 @@ class GameRatingSynchronizer(GameDatabaseSynchronizer):
                     ),
                 )
             t2 = time.time()
-            print(f"  {t2 - t1:0.2f} seconds")
+            logger.debug(f"{t2 - t1:0.2f} seconds")
 
     def fetch_rating_entries(self):
         cursor = self.database.cursor()
@@ -77,6 +80,6 @@ class GameRatingSynchronizer(GameDatabaseSynchronizer):
             gettext("Fetching user game ratings ({0})").format(last_time)
         )
         url = f"{self.url_prefix()}/api/1/user_ratings?from={quote_plus(last_time)}"
-        print(url)
+        logger.debug(f"Fetching {url}")
         json_data = self.fetch_json(url)
         return json_data

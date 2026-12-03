@@ -2,7 +2,6 @@ import logging
 import os
 import platform
 import subprocess
-import traceback
 from configparser import ConfigParser, NoSectionError
 from operator import attrgetter
 
@@ -17,7 +16,7 @@ X86_64_MACHINES = ["x86_64", "x86-64", "amd64"]
 X86_ANY_MACHINES = X86_MACHINES + X86_64_MACHINES
 ARM64_MACHINES: list[str] = ["arm64", "aarch64"]
 
-logger = logging.getLogger("PLUGINS")
+logger = logging.getLogger(__name__)
 
 known_plugin_versions = {
     "CAPSImg": "5.1fs3",
@@ -320,8 +319,7 @@ class PluginManager:
                 try:
                     plugin = self.load_plugin(plugin_dir)
                 except Exception:
-                    logger.debug(f"Could not load {plugin_dir}")
-                    traceback.print_exc()
+                    logger.exception(f"Could not load {plugin_dir}")
                     continue
                 if plugin is None:
                     logger.debug(f"No plugin in {plugin_dir}")
