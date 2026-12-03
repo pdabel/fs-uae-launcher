@@ -75,7 +75,7 @@ Noisiest lines in the issue's sample: `fsbc/resources.py:19`,
 | C2 logging core | **Sonnet 5.5** | Interacts with stdout capture, threads, frozen Windows, double-setup in `fsboot`; easy to cause duplicate lines or lose output |
 | C3-C9 per-package migration | **Haiku 5.5** | Mechanical, rule-driven rewrites with clear checks; each commit is independent |
 | C10 ruff `T20` guard | **Haiku 5.5** | Config plus allowlist, verified by `ruff check` |
-| C11 review follow-ups | **Haiku 5.5** | Four small edits, each spelled out below |
+| C11 review follow-ups | **Haiku 5.5** | Three small edits, each spelled out below |
 | C12 Qt messages | **Sonnet 5.5** | Runs inside Qt's C++ callback: must never raise or recurse, and must be installed before the application exists |
 | C13 early warnings | **Haiku 5.5** | Moves one helper and changes one method, with exact code given |
 | C14 crash handler | **Sonnet 5.5** | Runs as `sys.excepthook`; a mistake hides crashes, including before logging is set up |
@@ -295,31 +295,25 @@ Never use `pipenv run`; never touch `Pipfile.lock`.
 
 ## C11 -- Review follow-ups (Haiku)
 
-Findings from the reviews of #231, #232 and the stack as a whole.
+Findings from the review of the stack as a whole. The two raised on #231
+(the `upload_check` retry message) and #232 (the whole-file `T201` ignores)
+are fixed on those branches.
 
-**Files:** `workspace/apps/locker_uploader.py`, `fsgs/amiga/adf.py`,
-`fsgs/amiga/workbenchdata.py`, `pyproject.toml`,
-`fsgs/plugins/pluginmanager.py`, `README`, this plan.
+**Files:** `fsgs/plugins/pluginmanager.py`, `README`, this plan.
 
-1. `locker_uploader.py`, in `upload_check`: change
-   `logger.exception("Upload failed, retrying")` to
-   `logger.exception("Upload check failed, retrying")`. Only that one; the
-   same text in `upload_prefix` is correct.
-2. `pyproject.toml`: delete the `"fsgs/amiga/adf.py"` and
-   `"fsgs/amiga/workbenchdata.py"` entries and their comment line. Add
-   `  # noqa: T201` to each `print(` inside `main()` in `adf.py` and inside
-   `update_files()` and `main()` in `workbenchdata.py`. Nothing else.
-3. `pluginmanager.py`, `Executable.popen`: replace
-   `logger.info(f"[EXECUTE] {self.path} {args!r}")` with
+1. `pluginmanager.py`, `Executable.popen`: replace the `logger.info` call
+   that tags the command line as an execution with
    `logger.debug(f"Executing {self.path} {redact_secrets(repr(args))}")`
    and add `from fsbc.logging import redact_secrets` to the imports.
-4. `README`, "Logs" section: replace "Passwords and tokens are masked in
+2. `README`, "Logs" section: replace "Passwords and tokens are masked in
    both." with "Log messages mask passwords and tokens, but check a log
    before sharing it: output that bypasses logging is not masked."
-5. This plan: in the delegation template, point at
+3. This plan: in the delegation template, point at
    `docs/structured-loggin-plan.md` and drop the co-author trailer.
 
-**Tests:** none new; `git grep -n '\[EXECUTE\]'` prints nothing.
+**Tests:** none new; `git grep -n 'EXECUTE\]' -- '*.py'` prints nothing.
+
+---
 
 ## C12 -- Route Qt's own messages through logging (Sonnet)
 
