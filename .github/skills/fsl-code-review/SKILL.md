@@ -87,6 +87,7 @@ Unverified -> don't write it. **Verified** means a call site you read, command o
 | Rollout step completed but design-doc status not updated | Non-blocking |
 | UI change verified in one theme only, no `fsui/test` coverage | Non-blocking, unless the change is theme-specific code -- then Blocking |
 | Missing negative test on a non-security path | Non-blocking |
+| Logging call with `%s` arguments instead of an f-string (no tool checks this) | Non-blocking |
 | New user-visible string not wrapped in `gettext` | Non-blocking |
 | Naming or duplication | Non-blocking, only with a concrete drift scenario; otherwise drop |
 | Formatting, import order, black/gofmt style | Drop -- tooling owns it: CI's `Format` job and `gofmt` in `netplay-server.yml` |

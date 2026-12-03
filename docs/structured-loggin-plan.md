@@ -179,8 +179,8 @@ leak it the moment anything uses it.
 6. Docs: README "Logs" paragraph (where the log file is, what `--logging`
    does, levels); `docs/architecture.md` fsbc row mentions logging setup;
    AGENTS.md gains one Key Invariant bullet:
-   *"Logging. Use `logger = logging.getLogger(__name__)` and `%`-style
-   arguments; no `print()` for diagnostics (ruff `T20`). Never log
+   *"Logging. Use `logger = logging.getLogger(__name__)` and f-string
+   messages; no `print()` for diagnostics (ruff `T20`). Never log
    passwords, tokens or credentials."* Then copy to
    `.github/copilot-instructions.md`.
 
@@ -225,14 +225,14 @@ dumps meant for the terminal), any `tests/` directory, `po-update.py`,
    | starts with `WARNING`, or says something was ignored/missing/fell back | `logger.warning` |
    | starts with `ERROR`, or reports a failure | `logger.error` |
    | is `traceback.print_exc()` inside `except` | `logger.exception("<short description of what failed>")` |
-   | is `print(e)` / `print(repr(e))` inside `except` | `logger.warning("<what failed>: %s", e)` (or `logger.exception` if a traceback is useful) |
+   | is `print(e)` / `print(repr(e))` inside `except` | `logger.warning(f"<what failed>: {e}")` (or `logger.exception` if a traceback is useful) |
    | prints only blank lines or separators (`"-" * 79`, `""`) | delete it |
 
 3. Message text:
    - remove `[TAG] ` prefixes (`[SETTINGS] `, `[WHDLOAD] `, ...) -- the
      logger name replaces them;
-   - use `%s` arguments, not f-strings or `+`:
-     `print("Loading from", path)` -> `logger.info("Loading from %s", path)`;
+   - use f-strings, not `%s` arguments or `+`:
+     `print("Loading from", path)` -> `logger.info(f"Loading from {path}")`;
    - otherwise keep the wording; don't merge, split or reword messages.
 4. **Never log secrets.** If a message would include a password, token,
    auth value, email, username, or a whole config/settings dict, don't log
@@ -260,7 +260,7 @@ venv/bin/mypy
 venv/bin/python -m pytest fsbc fstd fspy fsgs/tests fsbuild/tests launcher/netplay launcher/server/tests launcher/tests
 QT_QPA_PLATFORM=offscreen venv/bin/python -m pytest fsui/test
 git grep -n 'print(' -- <this commit's paths> ':!*/tests/*'   # only allowlisted files may remain
-git grep -nE 'logger\.\w+\(f"' -- <this commit's paths>        # must print nothing
+git grep -nE 'logger\.\w+\(.*%[srd].*",' -- <this commit's paths> # must print nothing
 git grep -n 'print_exc' -- <this commit's paths>              # must print nothing
 ```
 
