@@ -259,6 +259,9 @@ class ChoiceControl(fsui.Choice):
     def set_from_value(self, value=None):
         if value is None:
             value = self.options.get(self.key)
+        # Remembered before the implicit/default fallback below, to tell a
+        # bad explicit value apart from an unset option.
+        explicit_value = value
         if self.use_checkbox:
             if value == "":
                 value = self.implicit_value
@@ -272,8 +275,14 @@ class ChoiceControl(fsui.Choice):
                     self.remove_invalid_item()
                 break
         else:
-            # Happens on a normal start for unset options (e.g. cpu = '').
-            logger.debug("Could not find value %r key = %s", value, self.key)
+            # Unset options get here on a normal start (e.g. cpu = ''), so
+            # only an unsupported explicit value is worth a warning.
+            logger.log(
+                logging.WARNING if explicit_value else logging.DEBUG,
+                "Could not find value %r key = %s",
+                value,
+                self.key,
+            )
             self.set_invalid_item(value)
 
     def set_invalid_item(self, value):
