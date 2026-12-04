@@ -74,8 +74,9 @@ def _handle_exception(exc_type, exc_value, exc_traceback):
             exc_info=(exc_type, exc_value, exc_traceback),
         )
     else:
-        # Logging was never set up (a crash during start-up). The logger
-        # would only reach logging.lastResort, so write the text directly.
+        # Logging is not set up, which only happens when fsbc.init skips it.
+        # Write the text directly, since the logger would just fall back to
+        # logging.lastResort.
         message = (
             f"\nUnhandled exception detected in thread {thread.name}:"
             f"\n  {error_id}\n"
