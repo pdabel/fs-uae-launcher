@@ -71,3 +71,12 @@ def test_keyboard_interrupt_exits_with_one():
     with pytest.raises(SystemExit) as info:
         debug._handle_exception(KeyboardInterrupt, KeyboardInterrupt(), None)
     assert info.value.code == 1
+
+
+def test_failed_quit_signal_is_logged(log_env):  # noqa: F811
+    setup(log_env)
+    debug.Signal.return_value.notify.side_effect = RuntimeError("no quit")
+    crash()
+    text = "\n".join(read_lines(log_env))
+    assert "Could not send the quit signal" in text
+    assert "RuntimeError: no quit" in text
