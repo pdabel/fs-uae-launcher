@@ -104,6 +104,21 @@ def test_boot_records_before_setup_are_replayed(log_env):
         assert "[1970-01-01T00:00:00.000Z] - INFO fsboot: early info" in text
 
 
+def test_early_warning_is_shown_in_the_standard_format(log_env, capsys):
+    boot = logging.getLogger("fsboot")
+    if fsboot.early_records not in boot.handlers:
+        boot.addHandler(fsboot.early_records)
+    # Keep the boot records; the fixture restores the handlers afterwards.
+    saved_records = fsboot.early_records.records[:]
+    try:
+        boot.warning("probe")
+    finally:
+        fsboot.early_records.records[:] = saved_records
+    lines = capsys.readouterr().err.splitlines()
+    pattern = LINE + r"WARNING fsboot: probe$"
+    assert len(lines) == 1 and re.match(pattern, lines[0])
+
+
 def test_print_gets_the_timestamp_prefix_in_the_file(log_env):
     setup(log_env)
     print("plain print")

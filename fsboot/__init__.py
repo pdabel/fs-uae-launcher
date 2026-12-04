@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 from configparser import ConfigParser
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Dict, List, Optional
 
@@ -20,6 +21,17 @@ _values: Dict[str, str] = {}
 
 logger = logging.getLogger(__name__)
 perf_counter_epoch = time.perf_counter()
+
+
+def utc_timestamp(epoch: float) -> str:
+    """ISO 8601, UTC, milliseconds, e.g. 2026-12-02T21:18:22.791Z. UTC keeps
+    logs from different machines and time zones comparable."""
+    t = datetime.fromtimestamp(epoch, timezone.utc)
+    return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}Z"
+
+
+def line_prefix(epoch: float) -> str:
+    return f"[{utc_timestamp(epoch)}] - "
 
 
 class EarlyRecords(logging.Handler):
@@ -38,8 +50,17 @@ class EarlyRecords(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         if len(self.records) < self.limit:
             self.records.append(record)
-        if record.levelno >= logging.WARNING and logging.lastResort:
-            logging.lastResort.handle(record)
+        if record.levelno >= logging.WARNING:
+            # Shown now, in the standard format; lastResort prints bare text.
+            text = (
+                line_prefix(record.created)
+                + f"{record.levelname} {record.name}: "
+                f"{record.getMessage()}"
+            )
+            try:
+                sys.stderr.write(text + "\n")
+            except Exception:
+                pass
 
 
 early_records = EarlyRecords()
