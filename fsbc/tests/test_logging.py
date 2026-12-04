@@ -119,6 +119,30 @@ def test_early_warning_is_shown_in_the_standard_format(log_env, capsys):
     assert len(lines) == 1 and re.match(pattern, lines[0])
 
 
+def early_record(msg, args=(), exc_info=None):
+    return logging.LogRecord(
+        "fsboot", logging.WARNING, __file__, 1, msg, args, exc_info
+    )
+
+
+def test_early_warning_keeps_its_traceback(monkeypatch, capsys):
+    monkeypatch.setattr(fsboot.early_records, "records", [])
+    try:
+        raise ValueError("boom")
+    except ValueError:
+        record = early_record("probe", exc_info=sys.exc_info())
+    fsboot.early_records.emit(record)
+    err = capsys.readouterr().err
+    assert "Traceback (most recent call last)" in err
+    assert "ValueError: boom" in err
+
+
+def test_badly_formed_early_warning_does_not_raise(monkeypatch, capsys):
+    monkeypatch.setattr(fsboot.early_records, "records", [])
+    fsboot.early_records.emit(early_record("%d", ("not a number",)))
+    assert "--- Logging error ---" in capsys.readouterr().err
+
+
 def test_print_gets_the_timestamp_prefix_in_the_file(log_env):
     setup(log_env)
     print("plain print")

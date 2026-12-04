@@ -51,16 +51,15 @@ class EarlyRecords(logging.Handler):
         if len(self.records) < self.limit:
             self.records.append(record)
         if record.levelno >= logging.WARNING:
-            # Shown now, in the standard format; lastResort prints bare text.
-            text = (
-                line_prefix(record.created)
-                + f"{record.levelname} {record.name}: "
-                f"{record.getMessage()}"
-            )
+            # Show it now. The formatter also adds any traceback.
             try:
+                formatter = logging.Formatter(
+                    "%(levelname)s %(name)s: %(message)s"
+                )
+                text = line_prefix(record.created) + formatter.format(record)
                 sys.stderr.write(text + "\n")
             except Exception:
-                pass
+                self.handleError(record)
 
 
 early_records = EarlyRecords()
