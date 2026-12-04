@@ -5,22 +5,10 @@ import threading
 
 import re
 import time
-from datetime import datetime, timezone
 from typing import Optional, TextIO
 
 import fsboot
-
-
-def utc_timestamp(epoch: float) -> str:
-    """ISO 8601, UTC, milliseconds, e.g. 2026-12-02T21:18:22.791Z. UTC keeps
-    logs from different machines and time zones comparable."""
-    t = datetime.fromtimestamp(epoch, timezone.utc)
-    return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}Z"
-
-
-def line_prefix(epoch: float) -> str:
-    return f"[{utc_timestamp(epoch)}] - "
-
+from fsboot import line_prefix, utc_timestamp  # noqa: F401
 
 # using this lock to serialize logging from different threads
 lock = threading.RLock()
