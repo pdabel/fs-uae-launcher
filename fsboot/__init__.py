@@ -105,11 +105,7 @@ def executable_dir() -> str:
     else:
         path = os.path.dirname(sys.executable)
     if not os.path.isabs(path):
-        logger.warning(f"WARNING: executable_dir {path!r} is not absolute")
-        print(
-            f"WARNING: executable_dir {repr(path)} is not absolute",
-            file=sys.stderr,
-        )
+        logger.warning(f"executable_dir {path!r} is not absolute")
     logger.debug(f"executable_dir = {path!r}")
     return path
 
@@ -302,7 +298,6 @@ def custom_path(name: str) -> Optional[str]:
         path = os.path.join(home_dir(), path[6:])
     elif path_lower.startswith("~/") or path_lower.startswith("~\\"):
         path = os.path.join(home_dir(), path[2:])
-    print(f"custom_path {name!r} -> {path!r}")
     logger.debug(f"custom_path {name!r} -> {path!r}")
     return path
 
@@ -356,12 +351,11 @@ def _getBaseDirectoryBeforeNormalization() -> str:
 @lru_cache()
 def base_dir() -> str:
     path = _getBaseDirectoryBeforeNormalization()
-    logger.debug("Using base_dir = %r", path)
+    logger.debug(f"Using base_dir = {path!r}")
     # It is important to remove any trailing slash, etc. since the exact
     # base_dir is used for removing base_dir prefix from other paths.
     # Case normalization is important too, but that's done by FSGSDirectories.
     path = os.path.normpath(path)
-    print("After normpath: base_dir =", repr(path))
     logger.debug(f"After normpath, base_dir = {path!r}")
     if not os.path.exists(path):
         os.makedirs(path)
