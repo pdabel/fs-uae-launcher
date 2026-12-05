@@ -1,3 +1,4 @@
+import logging
 import os
 
 import fsui
@@ -18,6 +19,8 @@ from launcher.ui.behaviors.platformbehavior import (
     PlatformEnableBehavior,
 )
 from fsgs.amiga.amiga import Amiga
+
+logger = logging.getLogger(__name__)
 
 
 class MediaListGroup(fsui.Group):
@@ -153,12 +156,12 @@ class MediaListGroup(fsui.Group):
                 multiple=True,
             )
         if not dialog.show_modal():
-            print("dialog.show returned false")
+            logger.debug("dialog.show returned false")
             return
-        print("dialog.show returned true")
+        logger.debug("dialog.show returned true")
         paths = dialog.get_paths()
         paths.sort()
-        print(paths)
+        logger.debug(f"{paths}")
 
         checksum_tool = ChecksumTool(self.get_window())
         for i, path in enumerate(paths):

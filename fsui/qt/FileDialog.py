@@ -1,5 +1,9 @@
+import logging
+
 from fsui.qt import QFileDialog
 from fsui.qt.helpers import QParent
+
+logger = logging.getLogger(__name__)
 
 FILE = 0
 FILES = 1
@@ -27,7 +31,7 @@ class FileDialog(QFileDialog):
             self.setFileMode(QFileDialog.FileMode.ExistingFiles)
 
     def __del__(self):
-        print("FileDialog.__del__")
+        logger.debug("FileDialog.__del__")
 
     def get_path(self):
         return self.get_paths()[0]
@@ -37,7 +41,7 @@ class FileDialog(QFileDialog):
 
     def show_modal(self):
         result = self.exec()
-        print("File dialog result is", result)
+        logger.debug(f"File dialog result is {result}")
         return result
 
 
@@ -80,7 +84,7 @@ def pick_file(parent=None, message="", directory="", what=FILE):
         else:
             result = dialog.selectedFiles()[0]
         dialog.destroy()
-    print("return file/dir dialog result:", result)
+    logger.debug(f"return file/dir dialog result: {result}")
     return result
 
 

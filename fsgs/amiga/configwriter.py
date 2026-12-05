@@ -1,5 +1,10 @@
+import logging
+
+from fsbc.logging import redact_secrets
 from fsgs.amiga.amiga import Amiga
 from fsgs.option import Option
+
+logger = logging.getLogger(__name__)
 
 CONFIG_KEY_BLACKLIST = [
     "_*",
@@ -60,7 +65,7 @@ class ConfigWriter(object):
         self.config = config
 
     def create_fsuae_config(self):
-        print("create_fsuae_config")
+        logger.debug("create_fsuae_config")
         c = []
 
         num_drives = 0
@@ -71,9 +76,7 @@ class ConfigWriter(object):
                 num_drives = i + 1
         num_drives = max(1, num_drives)
 
-        print("")
-        print("-------------" * 6)
-        print("CONFIG")
+        logger.debug("CONFIG")
         c.append("[fs-uae]")
         for key in sorted(self.config.keys()):
             ignore = False
@@ -93,7 +96,8 @@ class ConfigWriter(object):
             if ignore:
                 continue
             value = self.config[key]
-            print(key, repr(value))
+            # Keys such as netplay_password are masked, not printed.
+            logger.debug(f"{redact_secrets(f'{key} = {value!r}')}")
             value = value.replace("\\", "\\\\")
             if value:
                 c.append(f"{key} = {value}")

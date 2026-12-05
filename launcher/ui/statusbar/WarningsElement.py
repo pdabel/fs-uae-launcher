@@ -1,3 +1,4 @@
+import logging
 from operator import itemgetter
 
 import fsui
@@ -17,6 +18,8 @@ from launcher.ui.download import DownloadGameWindow
 from launcher.ui.kickstartimportdialog import KickstartImportDialog
 from launcher.ui.statusbar.StatusElement import StatusElement
 from launcher.update_manager import UpdateManager
+
+logger = logging.getLogger(__name__)
 
 ERROR_LEVEL = 0
 WARNING_LEVEL = 1
@@ -193,7 +196,7 @@ class WarningsElement(StatusElement):
             self.rebuild_warnings_and_refresh()
 
     def on_x_joy_emu_conflict_config(self, value):
-        print("\n\n\nGOT x_joy_emu_conflict\n\n\n")
+        logger.debug("GOT x_joy_emu_conflict")
         if value != self.joy_emu_conflict:
             self.joy_emu_conflict = value
             self.rebuild_warnings_and_refresh()
@@ -427,13 +430,13 @@ class WarningsElement(StatusElement):
         DownloadGameWindow(self.get_window(), fsgs).show()
 
     def on_uae_config(self):
-        print("Custom config keys:", self.custom_config)
-        print("Custom uae config keys:", self.custom_uae_config)
+        logger.debug(f"Custom config keys: {self.custom_config}")
+        logger.debug(f"Custom uae config keys: {self.custom_uae_config}")
         ConfigDialog.run(self.get_window())
 
     def on_advanced_settings(self):
         dialog = SettingsDialog.open(self.get_window())
-        print("Config keys in settings:", self.settings_config_keys)
+        logger.debug(f"Config keys in settings: {self.settings_config_keys}")
         dialog.set_page_by_title(gettext("Advanced Settings"))
 
 

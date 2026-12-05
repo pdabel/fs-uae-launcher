@@ -1,9 +1,12 @@
+import logging
 import weakref
 from fsui.qt import Qt, QPoint, QCursor
 from fsui.qt import QFontMetrics, QPalette, QWidget
 from ..common.layout import Layout
 from .DrawingContext import Font
 from .Color import Color
+
+logger = logging.getLogger(__name__)
 
 
 class MixinBase(object):
@@ -33,7 +36,7 @@ class WidgetMixin(MixinBase):
         widget.destroyed.connect(self.on_destroy)
 
     def on_destroy(self):
-        print("on_destroy")
+        logger.debug("on_destroy")
 
     def eventFilter(self, obj, event):
         return False

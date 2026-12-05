@@ -1,3 +1,4 @@
+import logging
 import time
 
 import fsbc.settings
@@ -8,6 +9,8 @@ from fsgs.network import openretro_url_prefix
 from fsgs.ogd.base import SynchronizerBase
 from fsgs.ogd.context import SynchronizerContext
 from fsgs.res import gettext
+
+logger = logging.getLogger(__name__)
 
 
 def is_locker_enabled():
@@ -42,7 +45,7 @@ class LockerSynchronizer(SynchronizerBase):
         database = LockerDatabase.instance()
         sync_version = database.get_sync_version()
         if sync_version == self.context.meta["locker"]["sync"]:
-            print("[SYNC] Locker data already up to date")
+            logger.debug("Locker data already up to date")
             return
 
         self.set_status(gettext("Fetching locker data..."))

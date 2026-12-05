@@ -3,7 +3,6 @@ import logging
 import os
 import sqlite3
 import threading
-import traceback
 from configparser import ConfigParser, NoSectionError
 
 from fsbc.application import call_after
@@ -19,6 +18,8 @@ from fsgs.amiga.valueconfigloader import ValueConfigLoader
 from fsgs.context import fsgs
 from launcher.option import Option
 from .launcher_settings import LauncherSettings
+
+logger = logging.getLogger(__name__)
 
 
 def build_cfg():
@@ -356,7 +357,7 @@ class LauncherConfig(object):
 
     @classmethod
     def update_kickstart_in_config_dict(cls, config_dict):
-        print("update_kickstart_in_config")
+        logger.debug("update_kickstart_in_config")
         model = config_dict.setdefault(
             "amiga_model", cls.default_config["amiga_model"]
         )
@@ -381,7 +382,7 @@ class LauncherConfig(object):
                     config_dict["x_kickstart_file_sha1"] = checksum
                     break
             else:
-                print("WARNING: no suitable kickstart file found")
+                logger.warning("no suitable kickstart file found")
                 config_dict["x_kickstart_file"] = ""
                 config_dict["x_kickstart_file_sha1"] = Amiga.INTERNAL_ROM_SHA1
 
@@ -426,10 +427,8 @@ class LauncherConfig(object):
                 return ""
             return ChecksumTool(None).checksum_rom(resolved_path)
         except Exception as e:
-            print(
-                "WARNING: could not checksum kickstart ROM:",
-                repr(path),
-                repr(e),
+            logger.warning(
+                f"could not checksum kickstart ROM: {path!r}: {e!r}"
             )
             return ""
 
@@ -469,14 +468,14 @@ class LauncherConfig(object):
 
     @classmethod
     def set_kickstart_from_model(cls):
-        print("set_kickstart_from_model")
+        logger.debug("set_kickstart_from_model")
         config_dict = fsgs.config.values.copy()
         cls.update_kickstart_in_config_dict(config_dict)
         cls.update_from_config_dict(config_dict)
 
     @classmethod
     def load_default_config(cls, platform=""):
-        print("load_default_config platform =", platform)
+        logger.debug(f"load_default_config platform = {platform}")
         if platform:
             cls.load({Option.PLATFORM: platform})
         else:
@@ -541,7 +540,9 @@ class LauncherConfig(object):
         cls.set_multiple(update_config.items())
         if "__changed" in update_config:
             # We specifically loaded __changed, probably in fix_loaded_config.
-            print("__changed was explicitly set:", update_config["__changed"])
+            logger.debug(
+                f"__changed was explicitly set: {update_config['__changed']}"
+            )
         else:
             # Mark config as unchanged (i.e. does not need to be saved).
             cls.set("__changed", "0")
@@ -553,8 +554,8 @@ class LauncherConfig(object):
 
     @classmethod
     def fix_joystick_ports(cls, config):
-        print("---", config["joystick_port_0"])
-        print("---", config["joystick_port_1"])
+        logger.debug(f"--- {config['joystick_port_0']}")
+        logger.debug(f"--- {config['joystick_port_1']}")
 
         from .devicemanager import DeviceManager
 
@@ -589,8 +590,8 @@ class LauncherConfig(object):
                     index = available_lower.index(want)
                 except ValueError:
                     index = -1
-                print("available", available_lower)
-                print("want", repr(want), "index", index)
+                logger.debug(f"available {available_lower}")
+                logger.debug(f"want {want!r} index {index}")
                 if index == -1:
                     index = len(available) - 1
                 if index >= 0:
@@ -632,17 +633,17 @@ class LauncherConfig(object):
             return cls._load_file(path, "")
         except Exception:
             cls.load_default_config()
-            traceback.print_exc()
+            logger.exception(f"Could not load config {path}")
         return False
 
     @classmethod
     def load_data(cls, data):
-        print("Config.load_data")
+        logger.debug("Config.load_data")
         try:
             cls._load_file("", data)
         except Exception:
             cls.load_default_config()
-            traceback.print_exc()
+            logger.exception("Could not load config data")
 
     @classmethod
     def create_fs_name(cls, name):
@@ -663,11 +664,11 @@ class LauncherConfig(object):
     def _load_file(cls, path, data):
         path = Paths.expand_path(path)
         if data:
-            print("loading config from data")
+            logger.debug("loading config from data")
         else:
-            print("loading config from " + repr(path))
+            logger.debug(f"loading config from {path!r}")
             if not os.path.exists(path):
-                print("config file does not exist")
+                logger.warning(f"config file does not exist: {path!r}")
         if data:
             raise Exception("_load_file (data) not implemented")
         else:
@@ -677,7 +678,7 @@ class LauncherConfig(object):
                 with open(path, "r", encoding="UTF-8") as f:
                     cp.read_file(f)
             except Exception as e:
-                print(repr(e))
+                logger.warning(f"could not read config {path!r}: {e}")
                 return False
             config = {}
             try:
@@ -700,9 +701,9 @@ class LauncherConfig(object):
         )
         LauncherSettings.set("config_path", stored_path)
 
-        print("__changed before load:", cls.get("__changed"))
+        logger.debug(f"__changed before load: {cls.get('__changed')}")
         cls.load(config)
-        print("__changed after load:", cls.get("__changed"))
+        logger.debug(f"__changed after load: {cls.get('__changed')}")
         # Changed may have been set by fix_loaded_config
         changed = cls.get("__changed", "0")
 
@@ -758,7 +759,7 @@ class LauncherConfig(object):
             try:
                 cls._game_override_values = game_override_store.get(identity)
             except (OSError, sqlite3.Error):
-                logging.exception(
+                logger.exception(
                     f"Could not load game overrides for {identity!r}; using the "
                     "game configuration without overrides",
                 )
@@ -848,9 +849,9 @@ class LauncherConfig(object):
 
     @classmethod
     def post_load_values(cls, values):
-        print("POST_LOAD_VALUES")
+        logger.debug("POST_LOAD_VALUES")
         if values.get("__config_name", ""):
-            print("__config_name was set")
+            logger.debug("__config_name was set")
             config_name = values.get("__config_name", "")
         else:
             config_name = (
@@ -888,7 +889,7 @@ class LauncherConfig(object):
 
     @classmethod
     def fix_loaded_config(cls, config):
-        print("[CONFIG] Fix loaded config")
+        logger.debug("Fix loaded config")
 
         checksum_tool = ChecksumTool(None)
 
@@ -913,20 +914,20 @@ class LauncherConfig(object):
                 # same worker used when inserting media.
                 return
             if not os.path.exists(path):
-                print(repr(path), "does not exist")
+                logger.debug(f"{path!r} does not exist")
                 path = os.path.join(base_dir, path)
                 if not os.path.exists(path):
-                    print(repr(path), "does not exist")
+                    logger.warning(f"{path!r} does not exist")
                     return
             if os.path.isdir(path):
                 # could set a fake checksum here or something, to indicate
                 # that it isn't supposed to be set..
                 return
-            print("checksumming", repr(path))
+            logger.debug(f"checksumming {path!r}")
             size = os.path.getsize(path)
             if size > 64 * 1024 * 1024:
                 # not checksumming large files right now
-                print("not checksumming large file")
+                logger.debug("not checksumming large file")
                 return
 
             if is_rom:

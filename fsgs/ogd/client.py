@@ -1,3 +1,4 @@
+import logging
 import platform
 import time
 from functools import wraps
@@ -9,6 +10,8 @@ import requests
 from fsbc.settings import Settings
 from fsbc.task import Task
 from fsgs.network import openretro_url_prefix
+
+logger = logging.getLogger(__name__)
 
 
 class NonRetryableHTTPError(HTTPError):
@@ -36,13 +39,13 @@ def retry(f):
     def wrapper(*args, **kwargs):
         for i in range(10):
             if i > 0:
-                print("retrying...")
+                logger.debug("Retrying...")
             try:
                 return f(*args, **kwargs)
             except NonRetryableHTTPError as e:
                 raise e
             except Exception as e:
-                print(repr(e))
+                logger.warning(f"Request failed, will retry: {e!r}")
                 time.sleep(i * 0.5)
         return f(*args, **kwargs)
 
@@ -109,7 +112,7 @@ class OGDClient(object):
         if not data and params:
             data = urlencode(params)
             headers["Content-Type"] = "application/x-www-form-urlencoded"
-        print(url, headers)
+        logger.debug(f"POST {url}")
         r = requests.post(
             url,
             data,

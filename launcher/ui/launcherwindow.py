@@ -1,3 +1,4 @@
+import logging
 import sys
 import time
 import weakref
@@ -44,6 +45,8 @@ from workspace.apps.locker_uploader import LockerUploaderWindow
 from workspace.apps.login import LoginWindow
 from workspace.apps.logout import LogoutWindow
 from workspace.apps.refresh import RefreshWindow
+
+logger = logging.getLogger(__name__)
 
 GAME_INFO_PANEL_MIN_WIDTH = 500
 
@@ -217,7 +220,7 @@ class LauncherWindow(WindowWithTabs):
             window_handle.setScreen(screens[target])
 
     def on_destroy(self):
-        print("LauncherWindow.on_destroy")
+        logger.debug("LauncherWindow.on_destroy")
         LauncherSignal.remove_listener("scan_done", self)
         LauncherSignal.remove_listener("setting", self)
 
@@ -231,7 +234,7 @@ class LauncherWindow(WindowWithTabs):
         cls.checked_for_update = True
 
     def on_scan_done_signal(self):
-        print("LauncherWindow.on_scan_done_signal")
+        logger.debug("LauncherWindow.on_scan_done_signal")
         LauncherConfig.update_kickstart()
 
     def update_title(self):
@@ -527,15 +530,15 @@ class LauncherWindow(WindowWithTabs):
         return menu
 
     def on_log_in(self):
-        print("on_log_in")
+        logger.debug("on_log_in")
         LoginWindow.open(self)
 
     def on_log_out(self):
-        print("on_log_out")
+        logger.debug("on_log_out")
         LogoutWindow.open(self)
 
     def on_what_is_this(self):
-        print("on_what_is_this")
+        logger.debug("on_what_is_this")
         fstd.desktop.open_url_in_browser("https://openretro.org/about")
 
     def on_scan_button(self):
@@ -570,17 +573,17 @@ class LauncherWindow(WindowWithTabs):
         RefreshWindow.open(self)
 
     def on_upload_locker_files(self):
-        print("on_upload_locker_files")
+        logger.debug("on_upload_locker_files")
         LockerUploaderWindow.open(self)
 
     def on_adf_creator(self):
-        print("on_adf_creator")
+        logger.debug("on_adf_creator")
         ADFCreatorWindow.open(self)
 
     def on_hdf_creator(self):
-        print("on_hdf_creator")
+        logger.debug("on_hdf_creator")
         HDFCreatorWindow.open(self)
 
     def on_net_play(self):
-        print("on_net_play")
+        logger.debug("on_net_play")
         self.dashboard.show_netplay()

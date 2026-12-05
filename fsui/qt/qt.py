@@ -1,13 +1,17 @@
+import atexit
 import functools
+import logging
 import os
 import sys
-import traceback
+import threading
 import weakref
 
 import fsbc.application
 import fsbc.desktop
 import fsboot
 from fsbc.settings import Settings
+
+logger = logging.getLogger(__name__)
 
 
 def configure_qt_environment():
@@ -35,6 +39,9 @@ from qtpy.QtCore import Signal
 from qtpy.QtCore import Signal as QSignal
 
 # noinspection PyUnresolvedReferences, PyPackageRequirements
+from qtpy.QtCore import QtMsgType, qInstallMessageHandler
+
+# noinspection PyUnresolvedReferences, PyPackageRequirements
 from qtpy.QtOpenGL import *
 from qtpy.QtOpenGLWidgets import *
 
@@ -43,7 +50,7 @@ LAUNCHER_THEME = "launcher_theme"
 
 
 def open_url_in_browser(url):
-    print("[QT] open_url_in_browser", url)
+    logger.debug(f"open_url_in_browser {url}")
     # noinspection PyCallByClass,PyTypeChecker,PyArgumentList
     QDesktopServices.openUrl(QUrl(url))
 
@@ -61,8 +68,49 @@ class QtBaseApplication(QApplication):
         return DesktopScreens()
 
 
+# QtSystemMsg has the same value as QtCriticalMsg, so it needs no entry.
+_QT_LOG_LEVELS = {
+    QtMsgType.QtDebugMsg: logging.DEBUG,
+    QtMsgType.QtInfoMsg: logging.INFO,
+    QtMsgType.QtWarningMsg: logging.WARNING,
+    QtMsgType.QtCriticalMsg: logging.ERROR,
+    QtMsgType.QtFatalMsg: logging.CRITICAL,
+}
+
+# Per thread, because Qt logs from any thread: one thread being inside the
+# handler must not drop another thread's message.
+_qt_handler_state = threading.local()
+
+
+def _qt_message_handler(mode, context, message):
+    """Send Qt's own messages through logging instead of bare stderr."""
+    # Logging a message can itself make Qt log; drop that to avoid recursion.
+    if getattr(_qt_handler_state, "active", False):
+        return
+    _qt_handler_state.active = True
+    try:
+        category = context.category
+        if not category or category == "default":
+            category = "qt"
+        level = _QT_LOG_LEVELS.get(mode, logging.WARNING)
+        # These repeat on every focus change, so keep them off the console.
+        if category.startswith("qt.qpa.wayland.textinput"):
+            level = logging.DEBUG
+        logging.getLogger(category).log(level, f"{message}")
+    except Exception:
+        # Qt calls this from C++, where an exception has nowhere to go.
+        pass
+    finally:
+        _qt_handler_state.active = False
+
+
 @functools.lru_cache()
 def init_qt():
+    # Before the application exists, so its start-up messages are caught too.
+    qInstallMessageHandler(_qt_message_handler)
+    # Qt calling a Python handler while the interpreter is shutting down
+    # segfaults, so hand messages back to Qt before then.
+    atexit.register(qInstallMessageHandler, None)
     fsbc.desktop.set_open_url_in_browser_function(open_url_in_browser)
     qapplication = QtBaseApplication(sys.argv)
     initialize_qt_style(qapplication)
@@ -134,9 +182,9 @@ def _run_relayout_step(step):
     try:
         step()
     except RuntimeError:
-        traceback.print_exc()
+        logger.exception("Relayout step failed")
     except Exception:
-        traceback.print_exc()
+        logger.exception("Relayout step failed")
 
 
 def relayout_widgets():

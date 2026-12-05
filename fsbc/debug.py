@@ -1,9 +1,11 @@
+import logging
 import os
 import sys
 import threading
 import traceback
 from .signal import Signal
 
+logger = logging.getLogger(__name__)
 main_thread_id = threading.current_thread().ident
 already_run = False
 
@@ -19,8 +21,8 @@ def enable_exception_handler(force=False):
     already_run = True
 
     if not force and is_running_in_debugger():
-        print(
-            "running in debugger, not enabling exception handler " "after all."
+        logger.debug(
+            "running in debugger, not enabling exception handler after all."
         )
         return False
 
@@ -49,7 +51,7 @@ def _enable_thread_exception_handler():
 
 def _handle_exception(exc_type, exc_value, exc_traceback):
     if issubclass(exc_type, KeyboardInterrupt):
-        print("handle_exception: KeyboardInterrupt caught")
+        logger.info("handle_exception: KeyboardInterrupt caught")
         sys.exit(1)
 
     tb = traceback.extract_tb(exc_traceback)
@@ -66,16 +68,36 @@ def _handle_exception(exc_type, exc_value, exc_traceback):
         traceback.format_exception(exc_type, exc_value, exc_traceback)
     )
 
-    message = f"\nUnhandled exception detected in thread {thread.name}:\n  {error_id}\n"
-
-    print(message)
-    print(backtrace_string)
-
-    print(message, file=sys.stderr)
-    print(backtrace_string, file=sys.stderr)
+    if logging.getLogger().handlers:
+        logger.critical(
+            f"Unhandled exception in thread {thread.name}: {error_id}",
+            exc_info=(exc_type, exc_value, exc_traceback),
+        )
+    else:
+        # Logging is not set up, which only happens when fsbc.init skips it.
+        # Write the text directly, since the logger would just fall back to
+        # logging.lastResort.
+        message = (
+            f"\nUnhandled exception detected in thread {thread.name}:"
+            f"\n  {error_id}\n"
+        )
+        _write_to_stderr(message + backtrace_string)
 
     if thread.ident == main_thread_id:
         try:
             Signal("quit").notify()
-        except Exception as e:
-            print(repr(e))
+        except Exception:
+            logger.exception("Could not send the quit signal")
+
+
+def _write_to_stderr(text):
+    # sys.__stderr__ is None in windowless builds. The hook must never raise.
+    try:
+        from .logging import redact_secrets
+
+        stream = sys.__stderr__
+        if stream is not None:
+            stream.write(redact_secrets(text))
+            stream.flush()
+    except Exception:
+        pass

@@ -1,3 +1,4 @@
+import logging
 import socket
 import threading
 import time
@@ -6,6 +7,8 @@ import traceback
 from fsbc.application import call_after
 from ..launcher_config import LauncherConfig
 from ..launcher_signal import LauncherSignal
+
+logger = logging.getLogger(__name__)
 
 # Seconds to connect to a game's server, and to wait for its PONG.
 TIMEOUT = 5
@@ -23,7 +26,7 @@ class ConnectionTester:
         LauncherSignal.add_listener("quit", self)
 
     def on_quit_signal(self):
-        print("on_quit_signal")
+        logger.debug("on_quit_signal")
         self.stopping = True
 
     def stop(self):
@@ -53,7 +56,7 @@ class ConnectionTester:
         try:
             self._thread_main()
         except Exception:
-            traceback.print_exc()
+            logger.exception("Connection tester failed")
 
     def set_host(self, host, last_error):
         if last_error:
@@ -88,7 +91,7 @@ class ConnectionTester:
                         break
                     self.set_host(result, error)
                 except Exception as e:
-                    traceback.print_exc()
+                    logger.exception("Connection test failed")
                     self.set_host("", repr(e))
             time.sleep(1.0)
 
@@ -104,7 +107,7 @@ class ConnectionTester:
             s = None
             try:
                 try:
-                    print("trying", host, port)
+                    logger.debug(f"trying {host} {port}")
                     s = socket.create_connection((host, port), TIMEOUT)
                     s.send(b"PING")
                     data = s.recv(4)
@@ -116,12 +119,16 @@ class ConnectionTester:
                         last_error = "Wrong PING response"
                 except Exception:
                     last_error = traceback.format_exc()
-                    print(last_error)
+                    # Expected while trying a game's addresses (the reason is
+                    # kept in __netplay_host_last_error), so not an error.
+                    logger.debug(
+                        f"Connection to {host}:{port} failed", exc_info=True
+                    )
             finally:
                 if s is not None:
                     try:
                         s.close()
                     except Exception:
                         pass
-        print("test connection - verified host:", verified_host)
+        logger.debug(f"test connection - verified host: {verified_host}")
         return verified_host, last_error

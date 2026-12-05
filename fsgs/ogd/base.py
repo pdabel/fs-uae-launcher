@@ -1,7 +1,10 @@
+import logging
 import time
 import requests
 from fsgs.network import openretro_url_prefix, is_http_url
 from fsgs.res import gettext
+
+logger = logging.getLogger(__name__)
 
 
 class SynchronizerBase(object):
@@ -34,13 +37,13 @@ class SynchronizerBase(object):
         return url
 
     def fetch_json_attempt(self, url):
-        print(f"[HTTP] {self.url(url)}")
+        logger.debug(f"HTTP {self.url(url)}")
         r = requests.get(self.url(url), auth=self.auth())
         r.raise_for_status()
         return r.json()
 
     def fetch_data_attempt(self, url, accept_gzip_encoding=False):
-        print(f"[HTTP] {self.url(url)}")
+        logger.debug(f"HTTP {self.url(url)}")
         r = requests.get(self.url(url), auth=self.auth())
         r.raise_for_status()
         return r.content
@@ -50,7 +53,7 @@ class SynchronizerBase(object):
             try:
                 return self.fetch_json_attempt(url)
             except Exception as e:
-                print(e)
+                logger.warning(f"Download failed: {e}")
                 sleep_time = 2.0 + i * 0.3
                 self.set_status(
                     gettext(
@@ -74,7 +77,7 @@ class SynchronizerBase(object):
             try:
                 return self.fetch_data_attempt(url)
             except Exception as e:
-                print(e)
+                logger.warning(f"Download failed: {e}")
                 sleep_time = 2.0 + i * 0.3
                 self.set_status(
                     gettext(

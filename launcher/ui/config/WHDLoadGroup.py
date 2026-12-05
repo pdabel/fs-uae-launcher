@@ -1,7 +1,10 @@
+import logging
 import fsui
 from launcher.ui.behaviors.platformbehavior import AmigaEnableBehavior
 from ...launcher_config import LauncherConfig
 from ..HelpButton import HelpButton
+
+logger = logging.getLogger(__name__)
 
 
 class WHDLoadGroup(fsui.Panel):
@@ -28,7 +31,7 @@ class WHDLoadGroup(fsui.Panel):
         LauncherConfig.add_listener(self)
 
     def on_destroy(self):
-        print("on_destroy")
+        logger.debug("on_destroy")
         LauncherConfig.remove_listener(self)
 
     def on_config(self, key, value):

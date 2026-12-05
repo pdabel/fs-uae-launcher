@@ -1,9 +1,13 @@
+import logging
+
 # Simple ADF file extraction
 # Support for ADos OFS/FFS disks
 # Author: TheCyberDruid
 # Notes: Internal functions prefaced with adf_ for now.
 # ToDo: Convert functions to a class.
 # Version: 1.0
+
+logger = logging.getLogger(__name__)
 
 BLOCK_SIZE = 512  # Size of a block on an ADos disk
 AMIGA_ULONG_SIZE = 4  # Size of an Amiga ULong variable
@@ -106,7 +110,7 @@ def adf_find_file(name, hashtable, data):
     hash = adf_hash_name(name)
     name = name.upper()
     index = hash * AMIGA_ULONG_SIZE
-    print(repr(index))
+    logger.debug(f"index {index!r}")
     sector_number = convert_big_endian(
         hashtable[index : index + AMIGA_ULONG_SIZE]
     )

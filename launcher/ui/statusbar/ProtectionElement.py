@@ -1,7 +1,10 @@
+import logging
 from fsui import Image
 from ...launcher_config import LauncherConfig
 from ...i18n import gettext
 from .StatusElement import StatusElement
+
+logger = logging.getLogger(__name__)
 
 
 class ProtectionElement(StatusElement):
@@ -24,7 +27,7 @@ class ProtectionElement(StatusElement):
 
     def on_config(self, key, value):
         if key == "protection":
-            print(" -- protection --", value)
+            logger.debug(f"-- protection -- {value}")
             if value != self.protection:
                 self.protection = value
                 if not value:

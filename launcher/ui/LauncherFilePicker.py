@@ -1,7 +1,10 @@
+import logging
 import os
 import fsui
 from fsgs.FSGSDirectories import FSGSDirectories
 from ..launcher_settings import LauncherSettings
+
+logger = logging.getLogger(__name__)
 
 
 class LauncherFilePicker(object):
@@ -23,9 +26,9 @@ class LauncherFilePicker(object):
         self.settings_key = f"last_{media_type}_dir"
         self.directory = ""
         if last_path and last_path not in ["internal"]:
-            print("last_path", repr(last_path))
+            logger.debug(f"last_path {last_path!r}")
             last_path_dir = os.path.dirname(last_path)
-            print("last_path_dir", last_path_dir)
+            logger.debug(f"last_path_dir {last_path_dir}")
             if last_path_dir:
                 if os.path.exists(last_path_dir):
                     self.directory = last_path_dir
@@ -34,7 +37,7 @@ class LauncherFilePicker(object):
                 self.directory = self.get_default_directory(media_type)
         if not self.directory:
             value = LauncherSettings.get(self.settings_key)
-            print(self.settings_key, value)
+            logger.debug(f"{self.settings_key} {value}")
             if value and os.path.exists(value):
                 self.directory = value
         if not self.directory:

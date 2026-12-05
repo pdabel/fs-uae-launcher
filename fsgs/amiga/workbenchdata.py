@@ -5,11 +5,13 @@ Some files are removed because they differ between Cloanto WB floppies and
 original WB floppies.
 """
 
+import logging
 import os
 import sys
 import hashlib
-import traceback
 from fsgs.amiga.adf import ADFFile
+
+logger = logging.getLogger(__name__)
 
 wb_133_startup_sequence = """\
 c:SetPatch >NIL: ;patch system functions
@@ -667,8 +669,7 @@ def update_files():
         try:
             adf = ADFFile(path)
         except Exception:
-            print("error parsing", path)
-            traceback.print_exc()
+            logger.exception(f"error parsing {path}")
             continue
         names = adf.namelist()
         for name in names:
@@ -691,14 +692,14 @@ def update_files():
         ("wb_204_floppies", wb_204_files),
         ("wb_300_floppies", wb_300_files),
     ]:
-        print("\n" + name + " = [")
+        print("\n" + name + " = [")  # noqa: T201
         file_set = set([x for x in file_map.values() if x])
         for floppy_data, floppy_file_set in floppy_file_sets.items():
             floppy_name, floppy_sha1 = floppy_data
             if floppy_file_set.issuperset(file_set):
-                print(f"    # {floppy_name}")
-                print(f'    "{floppy_sha1}",')
-        print("]")
+                print(f"    # {floppy_name}")  # noqa: T201
+                print(f'    "{floppy_sha1}",')  # noqa: T201
+        print("]")  # noqa: T201
 
 
 def main():
@@ -730,13 +731,13 @@ def main():
             sha1 = hashlib.sha1(data).hexdigest()
         if sha1:
             if len(name) > (80 - 4 - 2 - 1 - 2 - 2 - 40):
-                print(f'    "{name}":\n    "{sha1}",')
+                print(f'    "{name}":\n    "{sha1}",')  # noqa: T201
             else:
-                print(f'    "{name}": "{sha1}",')
+                print(f'    "{name}": "{sha1}",')  # noqa: T201
         else:
-            print(f'    "{name}": "",')
-    print("")
-    print(startup_sequence)
+            print(f'    "{name}": "",')  # noqa: T201
+    print("")  # noqa: T201
+    print(startup_sequence)  # noqa: T201
 
 
 if __name__ == "__main__":

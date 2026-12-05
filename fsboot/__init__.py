@@ -6,6 +6,7 @@ import subprocess
 import sys
 import time
 from configparser import ConfigParser
+from datetime import datetime, timezone
 from functools import lru_cache
 from typing import Dict, List, Optional
 
@@ -18,8 +19,52 @@ _cwd = os.getcwd()
 # Key-value store
 _values: Dict[str, str] = {}
 
-logger = logging.getLogger("BOOT")
+logger = logging.getLogger(__name__)
 perf_counter_epoch = time.perf_counter()
+
+
+def utc_timestamp(epoch: float) -> str:
+    """ISO 8601, UTC, milliseconds, e.g. 2026-12-02T21:18:22.791Z. UTC keeps
+    logs from different machines and time zones comparable."""
+    t = datetime.fromtimestamp(epoch, timezone.utc)
+    return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}Z"
+
+
+def line_prefix(epoch: float) -> str:
+    return f"[{utc_timestamp(epoch)}] - "
+
+
+class EarlyRecords(logging.Handler):
+    """Holds fsboot's records from before fsbc.logging.setup_logging runs,
+    which replays them into the log file and console. Warnings and errors
+    are also shown right away, as Python does when nothing is set up."""
+
+    # Boot logs a few dozen records; the cap only guards programs that
+    # never set up logging.
+    limit = 500
+
+    def __init__(self) -> None:
+        super().__init__(logging.DEBUG)
+        self.records: List[logging.LogRecord] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if len(self.records) < self.limit:
+            self.records.append(record)
+        if record.levelno >= logging.WARNING:
+            # Show it now. The formatter also adds any traceback.
+            try:
+                formatter = logging.Formatter(
+                    "%(levelname)s %(name)s: %(message)s"
+                )
+                text = line_prefix(record.created) + formatter.format(record)
+                sys.stderr.write(text + "\n")
+            except Exception:
+                self.handleError(record)
+
+
+early_records = EarlyRecords()
+logger.addHandler(early_records)
+logger.setLevel(logging.DEBUG)
 
 
 def init() -> None:
@@ -28,7 +73,7 @@ def init() -> None:
     _argv = sys.argv.copy()
 
     setup_python_path()
-    print("sys.path =", sys.path)
+    logger.debug("sys.path = %s", sys.path)
 
 
 def set(key: str, value: str) -> None:
@@ -60,11 +105,7 @@ def executable_dir() -> str:
     else:
         path = os.path.dirname(sys.executable)
     if not os.path.isabs(path):
-        logger.warning(f"WARNING: executable_dir {path!r} is not absolute")
-        print(
-            f"WARNING: executable_dir {repr(path)} is not absolute",
-            file=sys.stderr,
-        )
+        logger.warning(f"executable_dir {path!r} is not absolute")
     logger.debug(f"executable_dir = {path!r}")
     return path
 
@@ -257,7 +298,6 @@ def custom_path(name: str) -> Optional[str]:
         path = os.path.join(home_dir(), path[6:])
     elif path_lower.startswith("~/") or path_lower.startswith("~\\"):
         path = os.path.join(home_dir(), path[2:])
-    print(f"custom_path {name!r} -> {path!r}")
     logger.debug(f"custom_path {name!r} -> {path!r}")
     return path
 
@@ -297,9 +337,9 @@ def _getBaseDirectoryBeforeNormalization() -> str:
         # Check new ~/FS-UAE directory first
         path = os.path.join(home_dir(), "FS-UAE")
         if os.path.exists(path):
-            print("- using base_dir $HOME/FS-UAE")
+            logger.debug("- using base_dir $HOME/FS-UAE")
         else:
-            print("- using base_dir $DOCUMENTS/FS-UAE")
+            logger.debug("- using base_dir $DOCUMENTS/FS-UAE")
             # FS-UAE uses Documents/FS-UAE for legacy reasons
             path = os.path.join(documents_dir(), "FS-UAE")
 
@@ -311,12 +351,11 @@ def _getBaseDirectoryBeforeNormalization() -> str:
 @lru_cache()
 def base_dir() -> str:
     path = _getBaseDirectoryBeforeNormalization()
-    print("Using base_dir =", repr(path))
+    logger.debug(f"Using base_dir = {path!r}")
     # It is important to remove any trailing slash, etc. since the exact
     # base_dir is used for removing base_dir prefix from other paths.
     # Case normalization is important too, but that's done by FSGSDirectories.
     path = os.path.normpath(path)
-    print("After normpath: base_dir =", repr(path))
     logger.debug(f"After normpath, base_dir = {path!r}")
     if not os.path.exists(path):
         os.makedirs(path)
@@ -343,7 +382,7 @@ def is_macos() -> bool:
 
 def setup_python_path_frozen() -> None:
     """Allow overriding code from Plugin/Python directory."""
-    print("setup_python_path_frozen")
+    logger.debug("setup_python_path_frozen")
 
 
 def setup_python_path() -> None:
