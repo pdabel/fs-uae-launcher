@@ -1,8 +1,11 @@
 import hashlib
+import logging
 import os
 import zipfile
 from urllib.parse import unquote
 from uuid import NAMESPACE_URL, uuid5
+
+logger = logging.getLogger(__name__)
 
 
 class ArchiveUtil:
@@ -29,7 +32,7 @@ class ArchiveUtil:
 
             class_ = Lhafile
         else:
-            print("skipping", archive_name)
+            logger.warning(f"Skipping {archive_name}")
             return
 
         variant = {}
@@ -113,7 +116,7 @@ class ArchiveUtil:
                 "size": len(data),
             }
             if comment:
-                print(repr(comment))
+                logger.debug(f"Comment {comment!r}")
                 assert isinstance(comment, str)
                 file_list_item["comment"] = comment
             file_list.append(file_list_item)

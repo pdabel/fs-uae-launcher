@@ -10,13 +10,15 @@ from fsbc.system import windows
 from fsbc.user import get_common_documents_dir
 from fsbc.user import get_documents_dir
 
+logger = logging.getLogger(__name__)
+
 
 class FSGSDirectories(object):
     @classmethod
     def _initialize(cls):
         if hasattr(cls, "_initialized") and cls._initialized:
             return
-        logging.debug("FSGSDirectories._initialize")
+        logger.debug("FSGSDirectories._initialize")
         cls.get_base_dir()
         cls._initialized = True
 
@@ -27,7 +29,7 @@ class FSGSDirectories(object):
         # Configuration and file database depends on path normalization,
         # especially for cross-platform portable mode.
         path = Paths.get_real_case(path)
-        print("FSGSDirectories.get_base_dir =", repr(path))
+        logger.debug(f"FSGSDirectories.get_base_dir = {path!r}")
         return path
 
     @classmethod

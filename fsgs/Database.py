@@ -1,3 +1,4 @@
+import logging
 import os
 import re
 from fsbc.application import app
@@ -6,6 +7,7 @@ from fsgs.BaseDatabase import BaseDatabase
 from fsgs.FSGSDirectories import FSGSDirectories
 import threading
 
+logger = logging.getLogger(__name__)
 thread_local = threading.local()
 VERSION = 40
 RESET_VERSION = 39
@@ -286,7 +288,7 @@ class Database(BaseDatabase):
     def find_games_new(
         self, search="", have=3, list_uuid="", database_only=False
     ):
-        print(f"Database.find_games_new search = {repr(search)}")
+        logger.debug(f"Database.find_games_new search = {search!r}")
         non_database_only = False
         if list_uuid == self.GAME_LIST_GAMES:
             database_only = True
@@ -413,7 +415,7 @@ class Database(BaseDatabase):
         args.extend(additional_args)
         query += " sort_key, platform"
 
-        print(query.replace("?", "{}").format(*args))
+        logger.debug(f"{query.replace('?', '{}').format(*args)}")
         cursor.execute(query, args)
         return cursor.fetchall()
 

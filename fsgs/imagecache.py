@@ -1,3 +1,4 @@
+import logging
 import os
 from functools import lru_cache
 from uuid import uuid4
@@ -7,6 +8,8 @@ import requests
 
 from fsgs.FSGSDirectories import FSGSDirectories
 from fsgs.network import openretro_url_prefix
+
+logger = logging.getLogger(__name__)
 
 
 @lru_cache()
@@ -34,7 +37,7 @@ def get_file_for_sha1_cached(sha1, size_arg, cache_ext):
             return cache_file
 
     url = f"{openretro_url_prefix()}/image/{sha1}{size_arg}"
-    print("[IMAGES]", url)
+    logger.debug(f"Image {url}")
 
     r = requests.get(url, stream=True)
     try:

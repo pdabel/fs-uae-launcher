@@ -1,6 +1,8 @@
 import json
 import logging
 
+logger = logging.getLogger(__name__)
+
 
 def display_id(screen):
     return "display:" + json.dumps(
@@ -22,10 +24,10 @@ def matching_display_index(screens, monitor):
     try:
         identity = json.loads(monitor[len("display:") :])
     except (ValueError, TypeError):
-        logging.warning(f"Invalid saved display identity: {monitor!r}")
+        logger.warning(f"Invalid saved display identity: {monitor!r}")
         return None
     if not isinstance(identity, list) or len(identity) != 4:
-        logging.warning(f"Invalid saved display identity: {monitor!r}")
+        logger.warning(f"Invalid saved display identity: {monitor!r}")
         return None
     _, manufacturer, model, serial = identity
     if serial:

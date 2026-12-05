@@ -1,11 +1,13 @@
 import json
 import os
 import sqlite3
+import logging
 import zlib
 from binascii import hexlify, unhexlify
 
 from .BaseDatabase import BaseDatabase
 
+logger = logging.getLogger(__name__)
 VERSION = 19
 RESET_VERSION = 19
 DUMMY_UUID = b"'\\x8b\\xbb\\x00Y\\x8bqM\\x15\\x972\\xa8-t_\\xb2\\xfd'"
@@ -101,8 +103,8 @@ class GameDatabase(BaseDatabase):
         for row in cursor:
             data = row[0]
             if len(data) != 16:
-                print(
-                    f"WARNING: Invalid UUID ({len(data)} bytes) found: {repr(data)}"
+                logger.warning(
+                    f"Invalid UUID ({len(data)} bytes) found: {data!r}"
                 )
                 continue
             result.add(self.binary_uuid_to_str(data))
