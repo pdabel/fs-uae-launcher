@@ -458,24 +458,28 @@ class ADFFile(object):
 
 def main():
     adf = ADFFile(sys.argv[1])
-    print("")
-    print(os.path.basename(sys.argv[1]))
-    print("Volume:", adf.volume_name, "(OFS)" if adf.ofs else "(FFS)")
-    print("")
+    print("")  # noqa: T201
+    print(os.path.basename(sys.argv[1]))  # noqa: T201
+    print(  # noqa: T201
+        "Volume:", adf.volume_name, "(OFS)" if adf.ofs else "(FFS)"
+    )
+    print("")  # noqa: T201
     for name in adf.namelist():
-        print(name)
+        print(name)  # noqa: T201
         if not name.endswith("/"):
             data = adf.open(name).read()
-            print("   ", hashlib.sha1(data).hexdigest(), "", len(data))
-    print("")
+            print(  # noqa: T201
+                "   ", hashlib.sha1(data).hexdigest(), "", len(data)
+            )
+    print("")  # noqa: T201
     for warning in adf.warnings:
-        print("WARNING:", warning)
+        print("WARNING:", warning)  # noqa: T201
     pass
     for name in sys.argv[2:]:
         data = adf.open(name).read()
         with open(name + ".dump", "wb") as f:
             f.write(data)
-            print("wrote " + name + ".dump")
+            print("wrote " + name + ".dump")  # noqa: T201
 
 
 if __name__ == "__main__":
