@@ -69,6 +69,17 @@ def test_version_on_detached_head(base_version, monkeypatch, github_ref):
     assert str(fsbuild.calculateVersion()) == "3.2.0-abc1234"
 
 
+@pytest.mark.parametrize("base", ["3.2.0", "3.2.0-beta1"])
+def test_release_version_has_no_branch_tag(
+    base_version, tmp_path, monkeypatch, base
+):
+    (tmp_path / "BASEVERSION.FS").write_text(f"BASEVERSION_FS={base}\n")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/release-3.2")
+    monkeypatch.setattr(fsbuild.subprocess, "check_output", fake_git())
+
+    assert str(fsbuild.calculateVersion(release=True)) == base
+
+
 @pytest.mark.parametrize("branch", ["/", "..", "---"])
 def test_branch_version_tag_rejects_empty_result(branch):
     with pytest.raises(Exception, match="Cannot make a version tag"):

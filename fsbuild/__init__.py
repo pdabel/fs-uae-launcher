@@ -410,6 +410,7 @@ def calculateVersion(
     auto_revision: bool = False,
     increment_revision: bool = False,
     include_commit: bool = False,
+    release: bool = False,
 ) -> Version:
     with open("BASEVERSION.FS") as f:
         version_str = f.read().strip()
@@ -427,6 +428,11 @@ def calculateVersion(
             version.revision += increment
     if "--commit" in sys.argv:
         version.commit = findlastCommit()
+
+    # A release build (release.yml) ships exactly the version it was given,
+    # so its files are named 3.2.0 rather than 3.2.0-main.
+    if release:
+        return version
 
     branch = None
     githubRef = os.environ.get("GITHUB_REF")
@@ -498,10 +504,12 @@ def versionMain() -> None:
     auto_revision = "--auto" in sys.argv
     increment_revision = "--next" in sys.argv
     include_commit = "--commit" in sys.argv
+    release = "--release" in sys.argv
     version = calculateVersion(
         auto_revision=auto_revision,
         increment_revision=increment_revision,
         include_commit=include_commit,
+        release=release,
     )
     for arg in sys.argv:
         if arg.startswith("--build="):

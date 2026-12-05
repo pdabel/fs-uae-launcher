@@ -95,6 +95,9 @@ jobs:
           echo "version=${tag#v*}" >> $GITHUB_OUTPUT
           cat $GITHUB_OUTPUT
 
+  # The builds check out release_branch, the branch the tag job tags, so
+  # the shipped files come from the tagged commit. release: true keeps the
+  # version exact (3.2.0, not 3.2.0-<branch>).
   build-linux:
     if: ${{ inputs.type == 'release' }}
     name: Build Linux
@@ -102,6 +105,8 @@ jobs:
     uses: ./.github/workflows/linux.yml
     with:
       version: ${{ needs.release-variables.outputs.version }}
+      release: true
+      ref: ${{ inputs.release_branch }}
     permissions:
       contents: read
     secrets: inherit
@@ -113,6 +118,8 @@ jobs:
     uses: ./.github/workflows/macos.yml
     with:
       version: ${{ needs.release-variables.outputs.version }}
+      release: true
+      ref: ${{ inputs.release_branch }}
     permissions:
       contents: read
     secrets: inherit
@@ -124,6 +131,7 @@ jobs:
     uses: ./.github/workflows/container.yml
     with:
       version: ${{ needs.release-variables.outputs.version }}
+      ref: ${{ inputs.release_branch }}
       push: ${{ ! inputs.dry_run }}
     permissions:
       contents: read
@@ -137,6 +145,8 @@ jobs:
     uses: ./.github/workflows/source.yml
     with:
       version: ${{ needs.release-variables.outputs.version }}
+      release: true
+      ref: ${{ inputs.release_branch }}
     permissions:
       contents: read
     secrets: inherit

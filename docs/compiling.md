@@ -56,7 +56,8 @@ Frozen builds use PyInstaller through `fsbuild/build`, `fsbuild/bundle`, and
 `fsbuild/version` adds the branch name to the version (`3.1.57-main`), with
 any character other than letters, digits, `.`, `_` and `-` replaced by `-`, so
 `fix/some-name` gives `3.1.57-fix-some-name`. The version is part of the
-archive, DMG and source tarball file names. Go (see `fsnp-server/go.mod`) is needed for the bundled netplay server. The
+archive, DMG and source tarball file names. Release builds run
+`fsbuild/version --release`, which keeps the version exactly as given. Go (see `fsnp-server/go.mod`) is needed for the bundled netplay server. The
 tracked `bootstrap` generates the ignored legacy setup file using setuptools;
 do not edit the generated file. Debian package generation and native desktop
 testing still need separate validation.

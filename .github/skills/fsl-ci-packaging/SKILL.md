@@ -28,8 +28,10 @@ ci.yml  (push to main/release-*, PRs to main/release-*, dispatch; a newer push c
                             fails on any known vulnerability. Also runs weekly on its own schedule
 
 release.yml  (dispatch: type=branch creates a release branch; type=release tags and builds)
-  -> linux.yml, macos.yml, container.yml, source.yml with a version input
-     (run-tests defaults to true, so release builds run the tests inside the build job)
+  -> linux.yml, macos.yml, container.yml, source.yml with a version input and ref: release_branch
+     (the commit the tag job tags); linux, macos and source also get release: true, so the
+     version has no branch tag. run-tests defaults to true, so release builds run the tests
+     inside the build job
 ```
 
 The test workflows are `workflow_call` only. The build workflows are `workflow_call` + `workflow_dispatch` with a `run-tests` input (default `true`) that runs the same test steps before building; `ci.yml` turns it off because the test jobs already ran. A change to the test command goes in all four (`linux-test.yml`, `macos-test.yml`, `linux.yml`, `macos.yml`). Add a new check as its own reusable workflow called from `ci.yml`, as `netplay-server.yml` is.
@@ -56,7 +58,7 @@ The test workflows are `workflow_call` only. The build workflows are `workflow_c
 - `fsbuild/build.sh` compiles `fsnp-server` into `$BINDIR`, the PyInstaller output directory, right after PyInstaller. It **fails loudly** if `go` is missing rather than shipping a bundle without the server.
 - `fsnp-server` build flags appear in three places that must match: `fsnp-server/Makefile`, `fsbuild/build.sh`, and `fsnp-server/Dockerfile` (`CGO_ENABLED=0 -trimpath -ldflags="-s -w"`).
 - No cross-compile matrix: each runner builds natively for itself.
-- `fsbuild/version` (`calculateVersion` in `fsbuild/__init__.py`) appends the branch as the version tag, passed through `branchVersionTag` so a `/` can't reach the archive, DMG or tarball file names (`fix/x` -> `-fix-x`); a detached HEAD uses the short commit hash. The Archive step is skipped on PRs, so file-name breakage only shows on a push or `workflow_dispatch` run. Known issue: `fsbc.util.split_version` rejects `-<branch>` versions, so the update check in CI and dev builds logs "Update check failed".
+- `fsbuild/version` (`calculateVersion` in `fsbuild/__init__.py`) appends the branch as the version tag, passed through `branchVersionTag` so a `/` can't reach the archive, DMG or tarball file names (`fix/x` -> `-fix-x`); a detached HEAD uses the short commit hash. `fsbuild/version --release` (the build workflows' `release` input) keeps the given version exactly. The Archive step is skipped on PRs, so file-name breakage only shows on a push or `workflow_dispatch` run. Known issue: `fsbc.util.split_version` rejects `-<branch>` versions, so the update check in CI and dev builds (not releases) logs "Update check failed".
 - A new Python dependency needs `Pipfile` + `Pipfile.lock`, and a check that PyInstaller picks it up (hidden imports go in `fs-uae-launcher.spec`, or as the dummy imports at the end of the `fs-uae-launcher` entry script). `pipenv sync --dev` in CI installs exactly the lock.
 - The launcher finds the server through `PluginExecutableFinder` (`"fsnp-server": "FS-UAE-Netplay-Server"`). Renaming the binary or plugin directory breaks packaged and dev lookup alike.
 
