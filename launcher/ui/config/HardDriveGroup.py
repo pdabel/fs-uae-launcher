@@ -1,5 +1,5 @@
+import logging
 import os
-
 import fsui
 from fsgs.checksumtool import ChecksumTool
 from fsgs.FSGSDirectories import FSGSDirectories
@@ -9,6 +9,8 @@ from launcher.launcher_config import LauncherConfig
 from launcher.ui.IconButton import IconButton
 from launcher.ui.LauncherFilePicker import LauncherFilePicker
 from launcher.ui.behaviors.platformbehavior import AmigaEnableBehavior
+
+logger = logging.getLogger(__name__)
 
 
 class HardDriveGroup(fsui.Panel):
@@ -95,13 +97,13 @@ class HardDriveGroup(fsui.Panel):
         checksum_tool = ChecksumTool(self.get_window())
         sha1 = ""
         if dir_mode:
-            print("not calculating HD checksums for directories")
+            logger.debug("not calculating HD checksums for directories")
         else:
             size = os.path.getsize(path)
             if size < 64 * 1024 * 1024:
                 sha1 = checksum_tool.checksum(path)
             else:
-                print("not calculating HD checksums HD files > 64MB")
+                logger.debug("not calculating HD checksums HD files > 64MB")
         full_path = path
 
         dir_path, file = os.path.split(path)

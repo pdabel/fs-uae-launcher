@@ -1,3 +1,4 @@
+import logging
 import os
 
 import fsui
@@ -11,6 +12,8 @@ from launcher.ui.LauncherFilePicker import LauncherFilePicker
 from launcher.ui.behaviors.platformbehavior import AmigaEnableBehavior
 from launcher.ui.config.configpanel import ConfigPanel
 from launcher.ui.options import ConfigWidgetFactory
+
+logger = logging.getLogger(__name__)
 
 
 class RomRamPanel(ConfigPanel):
@@ -100,7 +103,7 @@ class KickstartGroup(fsui.Panel):
         LauncherConfig.add_listener(self)
 
     def on_destroy(self):
-        print("on_destroy")
+        logger.debug("on_destroy")
         LauncherConfig.remove_listener(self)
 
     def on_kickstart_type_changed(self):

@@ -1,7 +1,7 @@
+import logging
 import os
 import shutil
 import threading
-import traceback
 from fsbc.path import is_same_file
 import fsui
 from ...i18n import gettext
@@ -9,6 +9,8 @@ from fsgs.amiga.rommanager import ROMManager
 from fsgs.FSGSDirectories import FSGSDirectories
 from ...launcher_signal import LauncherSignal
 from fsgs.filedatabase import FileDatabase
+
+logger = logging.getLogger(__name__)
 
 
 class ImportTask(threading.Thread):
@@ -29,13 +31,13 @@ class ImportTask(threading.Thread):
         else:
             self.log(gettext("Kickstart import task started"))
         self.log("")
-        print("ImportTask.run")
+        logger.debug("ImportTask.run")
         try:
             count = self.run_task()
         except Exception as e:
             self.log("")
             self.log(repr(e))
-            traceback.print_exc()
+            logger.exception("Import task failed")
         else:
             if count == 0:
                 self.log(gettext("Warning: No ROM files were found!"))
@@ -43,7 +45,7 @@ class ImportTask(threading.Thread):
                 self.log("")
                 self.log(gettext("{} ROM files were imported").format(count))
         self.done = True
-        print("ImportTask.run is done")
+        logger.debug("ImportTask.run is done")
         self.log("")
         self.log(gettext("Import task is done"))
 
