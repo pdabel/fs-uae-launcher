@@ -156,6 +156,8 @@ def test_quoted_arguments_with_spaces_or_commas_are_fully_masked():
     assert "ter2" not in text and "b c" not in text
     assert "'--password=***'" in text and '"--password=***"' in text
     assert "'/srv'" in text and "'--x'" in text
+    text = fslog.redact_secrets("['--settings:database-password=two words']")
+    assert text == "['--settings:database-password=***']"
 
 
 def test_is_secret_key_matches_the_same_words_as_redaction():

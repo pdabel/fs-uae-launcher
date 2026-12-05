@@ -1,3 +1,4 @@
+import logging
 import os
 
 import fsui
@@ -6,6 +7,8 @@ from fsgs.FSGSDirectories import FSGSDirectories
 from .launcher_config import LauncherConfig
 from .launcher_settings import LauncherSettings
 from .ui.Constants import Constants
+
+logger = logging.getLogger(__name__)
 
 
 class GamePaths(object):
@@ -203,7 +206,7 @@ class GamePaths(object):
 
     def load_cover(self):
         path = self.get_cover_path()
-        print(path)
+        logger.debug(f"{path}")
         if path:
             return fsui.Image(path)
 

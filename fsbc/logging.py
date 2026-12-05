@@ -131,7 +131,7 @@ _QUOTED_ARG_RE = re.compile(
     r"""
     (?P<quote>["'])
     (?P<key>
-        -{0,2}(?:[A-Za-z0-9]+[_-])*
+        -{0,2}(?:[A-Za-z0-9]+[:_-])*
         """
     + _SECRET_WORD
     + _SECRET_SUFFIX

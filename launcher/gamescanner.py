@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import time
 from binascii import hexlify
@@ -15,6 +16,8 @@ from fsgs.option import Option
 from fsgs.util.gamenameutil import GameNameUtil
 from launcher.i18n import gettext
 from launcher.launcher_settings import LauncherSettings
+
+logger = logging.getLogger(__name__)
 
 GAME_ENTRY_TYPE_GAME = 1 << 0
 GAME_ENTRY_TYPE_VARIANT = 1 << 1
@@ -200,7 +203,7 @@ class GameScanner(object):
                     game_database, variant_id
                 )
             except IncompleteGameException as e:
-                print("[SCANNER]", repr(e))
+                logger.warning(f"Skipping incomplete game: {e}")
                 continue
 
             file_list_json = doc.get("file_list", "")
@@ -406,8 +409,7 @@ class GameScanner(object):
                     max_players = int(parts2[0].strip())
                     sim_players = int(parts2[1].strip(" )"))
                 except Exception as e:
-                    print("error parsing players")
-                    print(repr(e))
+                    logger.warning(f"error parsing players: {e}")
             if min_players > 0:
                 if max_players > 0:
                     # we ignore players = 1 here, that is reserved for games
@@ -532,7 +534,7 @@ class ScanHelper(object):
             "FROM game_variant WHERE game_uuid = game.uuid))"
         )
         update_rows = database_cursor.fetchone()[0]
-        print(update_rows, "game entries need update for have field")
+        logger.debug(f"{update_rows} game entries need update for have field")
         if update_rows > 0:
             database_cursor.execute(
                 "UPDATE game SET have = (SELECT coalesce(max(have), 0) FROM "

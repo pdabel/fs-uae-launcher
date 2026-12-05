@@ -1,5 +1,6 @@
 import errno
 import importlib
+import logging
 import os
 from unittest.mock import Mock
 
@@ -207,7 +208,8 @@ def test_successful_launch_still_waits_for_readiness(monkeypatch):
     process.stdout.readline.assert_called_once_with()
 
 
-def test_password_is_not_printed(monkeypatch, capsys):
+def test_password_is_not_printed(monkeypatch, caplog):
+    caplog.set_level(logging.DEBUG)
     monkeypatch.setattr(
         server_module, "find_server_executable", lambda: "/server/fsnp-server"
     )
@@ -223,7 +225,7 @@ def test_password_is_not_printed(monkeypatch, capsys):
 
     server.start()
 
-    output = capsys.readouterr().out
+    output = caplog.text
     assert "s3cret-pw" not in output
     assert "--password=***" in output
     assert "--password=s3cret-pw" in popen.call_args.args[0]
