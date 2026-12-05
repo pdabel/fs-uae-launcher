@@ -1,6 +1,10 @@
+import logging
+
 from fsui.qt import QComboBox, Qt
 from fsui.qt.signal import Signal, SignalWrapper
 from .widget_mixin import WidgetMixin
+
+logger = logging.getLogger(__name__)
 
 
 class Choice(QComboBox, WidgetMixin):
@@ -28,9 +32,9 @@ class Choice(QComboBox, WidgetMixin):
 
     def keyPressEvent(self, event):
         if not self.cursor_keys:
-            print("cursor keys is false", event.key(), Qt.Key.Key_Up)
+            logger.debug(f"cursor keys is false {event.key()} {Qt.Key.Key_Up}")
             if event.key() == Qt.Key.Key_Up or event.key() == Qt.Key.Key_Down:
-                print("ignoring")
+                logger.debug("ignoring")
                 return
         super().keyPressEvent(event)
 
@@ -95,7 +99,7 @@ class ItemChoice(Choice):
         self.inhibit_change_event = old
 
     def select_item(self, index, signal=True):
-        print("select_item", index)
+        logger.debug(f"select_item {index}")
         if index is None:
             self.set_index(-1, signal=signal)
         else:
