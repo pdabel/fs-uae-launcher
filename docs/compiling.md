@@ -74,6 +74,12 @@ Releases are made by running `.github/workflows/release.yml` with type
   of that name exists. The error says which.
 - If the tag already exists on the same commit, the release can be re-run. If
   it points to a different commit, the run fails and no files are uploaded.
+  A tag that is already on another commit is caught at the start, before
+  anything is built.
+- The container image is uploaded with no tags during the build. `<version>`
+  and `latest` are added only after the Git tag has been created or confirmed
+  on the same commit. A release that fails before then leaves an untagged
+  image in GHCR, which can be deleted.
 
 ## Running without installing
 

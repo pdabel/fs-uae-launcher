@@ -17,6 +17,15 @@ on:
         description: 'Push the image (false only builds it)'
         required: false
         default: true
+      tag-later:
+        type: boolean
+        description: 'Push the image by digest with no tags (the caller adds them later)'
+        required: false
+        default: false
+    outputs:
+      digest:
+        description: 'Digest of the image pushed without tags (empty unless tag-later pushed one)'
+        value: ${{ jobs.build.outputs.digest }}
   workflow_dispatch:
     inputs:
       version:
@@ -34,6 +43,11 @@ on:
         description: 'Push the image (false only builds it)'
         required: false
         default: true
+      tag-later:
+        type: boolean
+        description: 'Push the image by digest with no tags (the caller adds them later)'
+        required: false
+        default: false
 
 defaults:
   run:
@@ -45,6 +59,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    outputs:
+      digest: ${{ steps.build-push.outputs.digest }}
     permissions:
       contents: read
       packages: write # for docker/build-push-action to push to GHCR
@@ -103,8 +119,12 @@ jobs:
           context: "fsnp-server"
           cache-from: type=gha,scope=fs-uae-netplay
           cache-to: type=gha,scope=fs-uae-netplay,mode=max
-          tags: ${{ steps.meta.outputs.tags }}
-          push: ${{ env.PUSH == 'true' }}
+          # With tag-later (a release) the image goes up by digest with no
+          # tags. release.yml adds the version and latest tags once the Git
+          # tag has been checked, so a failed release never moves them.
+          tags: ${{ ! inputs.tag-later && steps.meta.outputs.tags || '' }}
+          push: ${{ env.PUSH == 'true' && ! inputs.tag-later }}
+          outputs: ${{ env.PUSH == 'true' && inputs.tag-later && format('type=image,name=ghcr.io/{0}/fs-uae-netplay,push-by-digest=true,push=true', github.repository_owner) || '' }}
           platforms: ${{ env.PLATFORMS }}
           annotations: ${{ env.PUSH == 'true' && steps.meta.outputs.annotations || '' }}
           target: base

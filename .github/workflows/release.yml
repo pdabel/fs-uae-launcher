@@ -92,6 +92,14 @@ jobs:
           echo "::error title=release_branch is empty::A release needs the release_branch input. The files are built and tagged from that branch, so it cannot be left empty. Run the workflow again and enter the branch to release from."
           exit 1
 
+      # The tag becomes the version and names the release, so it cannot be
+      # empty either.
+      - name: Require a tag
+        if: ${{ inputs.tag == '' }}
+        run: |
+          echo "::error title=tag is empty::A release needs the tag input, such as v3.2.0. It names the version and the Git tag, so it cannot be left empty. Run the workflow again and enter the tag."
+          exit 1
+
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -103,9 +111,17 @@ jobs:
         id: commit
         env:
           RELEASE_BRANCH: ${{ inputs.release_branch }}
+          TAG: ${{ inputs.tag }}
         run: |
           if ! sha=$(git rev-parse --verify --quiet "refs/remotes/origin/${RELEASE_BRANCH}^{commit}"); then
             echo "::error title=release_branch not found::There is no branch called '${RELEASE_BRANCH}' on the remote. Check the spelling, or create it first by running this workflow with type 'branch'."
+            exit 1
+          fi
+          # Stop before building anything if the tag is already taken by
+          # another commit. The tag job checks again at the end, because a
+          # tag can appear while the builds run.
+          if tagged=$(git rev-parse --verify --quiet "refs/tags/${TAG}^{commit}") && [ "${tagged}" != "${sha}" ]; then
+            echo "::error title=Tag points to another commit::Tag ${TAG} already exists on commit ${tagged}, but ${RELEASE_BRANCH} is at ${sha}. Nothing has been built or uploaded. Use a new tag, or delete the old one if it is wrong."
             exit 1
           fi
           echo "Releasing commit ${sha} from branch ${RELEASE_BRANCH}"
@@ -157,6 +173,9 @@ jobs:
       version: ${{ needs.release-variables.outputs.version }}
       ref: ${{ needs.release-variables.outputs.sha }}
       push: ${{ ! inputs.dry_run }}
+      # The image is pushed with no tags. publish-container adds them once
+      # the Git tag has been checked.
+      tag-later: true
     permissions:
       contents: read
       packages: write # for docker/build-push-action to push to GHCR
@@ -222,6 +241,74 @@ jobs:
             fi
           fi
 
+  # The image gets its version and latest tags only now that the Git tag is
+  # confirmed, so a release that fails at the tag never moves them.
+  publish-container:
+    if: ${{ inputs.type == 'release' }}
+    name: Tag Container image
+    runs-on: ubuntu-24.04
+    needs:
+      - release-variables
+      - tag
+      - build-container
+    permissions:
+      contents: read
+      packages: write # to add tags to the image in GHCR
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/fs-uae-netplay
+    steps:
+      # The tag could have been moved since the tag job ran. A dry run never
+      # pushes the tag, so there is nothing to check then.
+      - name: Check the tag still points to the release commit
+        if: ${{ ! inputs.dry_run }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          RELEASE_SHA: ${{ needs.release-variables.outputs.sha }}
+        run: |
+          tagged=$(gh api "repos/${GITHUB_REPOSITORY}/commits/refs/tags/${TAG}" --jq .sha)
+          if [ "${tagged}" != "${RELEASE_SHA}" ]; then
+            echo "::error title=Tag has moved::Tag ${TAG} now points to commit ${tagged}, but the image was built from ${RELEASE_SHA}. The image has not been tagged. Use a new tag, or delete the old one if it is wrong."
+            exit 1
+          fi
+
+      - name: Docker Buildx
+        if: ${{ ! inputs.dry_run }}
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Login to GitHub Container Registry
+        if: ${{ ! inputs.dry_run }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Copies the image that was built, so the tags point to the same
+      # digest, SBOM and provenance. The version and latest tags match the
+      # ones container.yml gives a release.
+      - name: Add the version and latest tags
+        if: ${{ ! inputs.dry_run }}
+        env:
+          VERSION: ${{ needs.release-variables.outputs.version }}
+          DIGEST: ${{ needs.build-container.outputs.digest }}
+        run: |
+          if [ -z "${DIGEST}" ]; then
+            echo "::error title=No image digest::The container build did not report an image digest, so there is nothing to tag. Check the Build Container image job's log, then run the release again."
+            exit 1
+          fi
+          docker buildx imagetools create \
+            -t "${IMAGE}:${VERSION}" \
+            -t "${IMAGE}:latest" \
+            "${IMAGE}@${DIGEST}"
+
+      - name: Show the tags a real run would add
+        if: ${{ inputs.dry_run }}
+        env:
+          VERSION: ${{ needs.release-variables.outputs.version }}
+        run: |
+          echo "DRY RUN not tagging. A real run would tag the image ${IMAGE}:${VERSION} and ${IMAGE}:latest."
+
   update-release-draft:
     name: Update Release Draft
     runs-on: ubuntu-24.04
@@ -252,6 +339,7 @@ jobs:
     needs:
       - release-variables
       - tag
+      - publish-container
       - build-source
       - build-container
       - build-linux
