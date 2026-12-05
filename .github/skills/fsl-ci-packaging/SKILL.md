@@ -28,8 +28,10 @@ ci.yml  (push to main/release-*, PRs to main/release-*, dispatch; a newer push c
                             fails on any known vulnerability. Also runs weekly on its own schedule
 
 release.yml  (dispatch: type=branch creates a release branch; type=release tags and builds)
-  -> linux.yml, macos.yml, container.yml, source.yml with a version input and ref: release_branch
-     (the commit the tag job tags); linux, macos and source also get release: true, so the
+  -> release-variables reads release_branch's commit once; an empty or unknown branch fails there
+  -> linux.yml, macos.yml, container.yml, source.yml with a version input and ref: that commit,
+     which the tag job also tags. An existing tag on another commit fails the release, and the tag
+     is checked again before assets upload. linux, macos and source also get release: true, so the
      version has no branch tag. run-tests defaults to true, so release builds run the tests
      inside the build job
 ```

@@ -62,6 +62,19 @@ tracked `bootstrap` generates the ignored legacy setup file using setuptools;
 do not edit the generated file. Debian package generation and native desktop
 testing still need separate validation.
 
+## Releasing
+
+Releases are made by running `.github/workflows/release.yml` with type
+`release`, a tag such as `v3.2.0`, and the `release_branch` to release from.
+
+- The commit at the tip of `release_branch` is read once, at the start. All
+  four builds and the tag use that commit, so pushes made during the run are
+  not part of the release.
+- The run fails at "Set variables" if `release_branch` is empty or no branch
+  of that name exists. The error says which.
+- If the tag already exists on the same commit, the release can be re-run. If
+  it points to a different commit, the run fails and no files are uploaded.
+
 ## Running without installing
 
 You can run fs-uae launcher from the source directory as long as the
