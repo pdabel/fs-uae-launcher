@@ -1,3 +1,4 @@
+import logging
 from fsgs.ogd.client import OGDClient
 import fsui
 from fsbc.application import app
@@ -7,6 +8,8 @@ from workspace.apps.refresh import RefreshWindow
 from launcher.res import gettext
 from workspace.ui.theme import WorkspaceTheme
 
+logger = logging.getLogger(__name__)
+
 
 class LoginWindow(fsui.Window):
     @classmethod
@@ -14,7 +17,7 @@ class LoginWindow(fsui.Window):
         return fsui.open_window_instance(cls, parent)
 
     def __init__(self, parent=None):
-        print("LoginWindow, parent =", parent)
+        logger.debug(f"LoginWindow, parent = {parent}")
         super().__init__(parent, gettext("Log In to Your OpenRetro Account"))
         self.set_icon(fsui.Icon("password", "pkg:workspace"))
         self.theme = WorkspaceTheme.instance()
@@ -128,7 +131,7 @@ class LoginWindow(fsui.Window):
             self.password_field.focus()
 
     def __del__(self):
-        print("LoginWindow.__del__")
+        logger.debug("LoginWindow.__del__")
 
     def on_text_field_changed(self):
         email = self.username_field.get_text().strip()

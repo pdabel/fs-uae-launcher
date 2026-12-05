@@ -1,7 +1,7 @@
+import logging
 import os
 import subprocess
 import threading
-import traceback
 import weakref
 from configparser import ConfigParser
 from io import TextIOWrapper
@@ -16,6 +16,8 @@ from launcher.devicemanager import DeviceManager
 from launcher.i18n import gettext
 from launcher.ui.widgets import CloseButton
 from workspace.ui.theme import WorkspaceTheme
+
+logger = logging.getLogger(__name__)
 
 
 class JoystickConfigWindow(fsui.Window):
@@ -111,13 +113,13 @@ class JoystickConfigWindow(fsui.Window):
         thread.start()
 
     def __del__(self):
-        print("JoystickConfigWindow.__del__")
+        logger.debug("JoystickConfigWindow.__del__")
 
     def on_change(self):
         self.save_button.enable()
 
     def on_close(self):
-        print("on_close")
+        logger.debug("on_close")
         self.stopped = True
 
     def on_save_button(self):
@@ -125,14 +127,12 @@ class JoystickConfigWindow(fsui.Window):
         self.save_button.disable()
 
     def set_information(self, device_type, device_make, device_model):
-        print(
-            "set_information",
-            repr(device_type),
-            repr(device_make),
-            repr(device_model),
+        logger.debug(
+            f"set_information {device_type!r} {device_make!r} "
+            f"{device_model!r}"
         )
         for i, d_type in enumerate(self.device_type_ids):
-            print(d_type, device_type)
+            logger.debug(f"{d_type} {device_type}")
             if d_type == device_type:
                 self.type_field.set_index(i)
                 break
@@ -150,7 +150,9 @@ class JoystickConfigWindow(fsui.Window):
             stream = InputDevice.get_builtin_config_for_device_guid(
                 self.get_joystick_guid()
             )
-            print("found builtin config for", self.get_joystick_guid())
+            logger.debug(
+                f"found builtin config for {self.get_joystick_guid()}"
+            )
         except LookupError:
             return {}
         else:
@@ -173,7 +175,7 @@ class JoystickConfigWindow(fsui.Window):
                 self.set_information(device_type, device_make, device_model)
         except Exception:
             # ignore failures loading the config
-            traceback.print_exc()
+            logger.exception("Could not load the existing config")
         return existing_config
 
     def map_event(self, name):
@@ -241,11 +243,11 @@ class JoystickConfigWindow(fsui.Window):
             self.get_joystick_guid() + ".fs-uae-controller"
         )
         if os.path.exists(path):
-            print("JoystickConfigWindow.get_load_path found", path)
+            logger.debug(f"get_load_path found {path}")
             return path
         path = self.get_save_path(self.get_joystick_id() + ".conf")
         if os.path.exists(path):
-            print("JoystickConfigWindow.get_load_path found", path)
+            logger.debug(f"get_load_path found {path}")
             return path
         return None
 
@@ -331,7 +333,7 @@ class MappingButton(fsui.Panel):
         self.set_background_color(fsui.Color(0xFF, 0xFF, 0xFF))
 
     def on_left_down(self):
-        print("on_left_down")
+        logger.debug("on_left_down")
         self.get_window().map_event(self.key_name)
 
     def on_paint(self):
@@ -364,7 +366,7 @@ def event_thread(device_name, window_ref):
     while not Application.instance().stopping():
         window = window_ref()
         if window is None:
-            print("window was None")
+            logger.debug("window was None")
             break
 
         line = process.stdout.readline()
