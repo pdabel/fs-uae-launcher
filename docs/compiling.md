@@ -76,10 +76,11 @@ Releases are made by running `.github/workflows/release.yml` with type
   it points to a different commit, the run fails and no files are uploaded.
   A tag that is already on another commit is caught at the start, before
   anything is built.
-- The container image is uploaded with no tags during the build. `<version>`
-  and `latest` are added only after the Git tag has been created or confirmed
-  on the same commit. A release that fails before then leaves an untagged
-  image in GHCR, which can be deleted.
+- The container image is pushed as `<version>` during the build. `latest`
+  moves only after the Git tag has been created or confirmed on the same
+  commit. If someone creates the Git tag on another commit during the build,
+  `<version>` stays pushed without a matching release, but `latest` is not
+  affected. Pruning old untagged images is a separate, later job.
 
 ## Running without installing
 

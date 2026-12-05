@@ -34,9 +34,9 @@ release.yml  (dispatch: type=branch creates a release branch; type=release tags 
      is checked again before assets upload. linux, macos and source also get release: true, so the
      version has no branch tag. run-tests defaults to true, so release builds run the tests
      inside the build job
-  -> container.yml gets tag-later: true, so the image is pushed by digest with no tags
+  -> container.yml gets latest: false, so the build pushes only <version>
   -> tag creates or confirms the Git tag
-  -> publish-container re-checks the tag, then adds <version> and latest to that digest
+  -> publish-container re-checks the tag, then points latest at the <version> image
      (docker buildx imagetools create); github-release needs it
 ```
 
@@ -72,7 +72,7 @@ The test workflows are `workflow_call` only. The build workflows are `workflow_c
 
 - `fsnp-server/Dockerfile`: build stage `FROM --platform=$BUILDPLATFORM golang:<ver>-alpine`, cross-compiles with `GOOS`/`GOARCH`/`GOARM` from `TARGETOS`/`TARGETARCH`/`TARGETVARIANT`, so no QEMU step. Final stage `FROM scratch AS base`, numeric uid 101, one port (25101), lobby mode by default.
 - Platforms: `linux/amd64`, `linux/arm64`, `linux/arm/v7` (`PLATFORMS` in `container.yml`). PRs build them all without pushing, so a break on one shows before main.
-- Tags: `edge` from `main` only (a `release-*` branch's CI builds but doesn't push); a release pushes by digest with no tags (`tag-later: true`) and `publish-container` adds `<version>` and `latest` after the Git tag check, and `edge` is never `latest`. `release.yml` passes `push: false` on a dry run.
+- Tags: `edge` from `main` only (a `release-*` branch's CI builds but doesn't push); a release pushes `<version>` only (`latest: false`) and `publish-container` points `latest` at it after the Git tag check; `edge` is never `latest`. `release.yml` passes `push: false` on a dry run.
 - Build context is `fsnp-server/`, not the repo root.
 - Configuration is by environment (`LOBBY`, `PORT`, `MAX_GAMES`, ...); there is no entrypoint script. Secret-shaped names (`PASSWORD`) are not declared with `ENV`.
 - `make -C fsnp-server image` builds the same target locally.

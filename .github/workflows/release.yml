@@ -173,9 +173,9 @@ jobs:
       version: ${{ needs.release-variables.outputs.version }}
       ref: ${{ needs.release-variables.outputs.sha }}
       push: ${{ ! inputs.dry_run }}
-      # The image is pushed with no tags. publish-container adds them once
-      # the Git tag has been checked.
-      tag-later: true
+      # Only the version tag is pushed here. publish-container moves latest
+      # (the tag people pull) once the Git tag has been checked.
+      latest: false
     permissions:
       contents: read
       packages: write # for docker/build-push-action to push to GHCR
@@ -241,8 +241,8 @@ jobs:
             fi
           fi
 
-  # The image gets its version and latest tags only now that the Git tag is
-  # confirmed, so a release that fails at the tag never moves them.
+  # latest moves only now that the Git tag is confirmed, so a release that
+  # fails at the tag never changes what people pull.
   publish-container:
     if: ${{ inputs.type == 'release' }}
     name: Tag Container image
@@ -284,30 +284,22 @@ jobs:
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # Copies the image that was built, so the tags point to the same
-      # digest, SBOM and provenance. The version and latest tags match the
-      # ones container.yml gives a release.
-      - name: Add the version and latest tags
+      # With one image as the source, imagetools create makes an exact copy
+      # under the new name, so latest has the same digest, SBOM and
+      # provenance as the version tag. Nothing else is tagged here.
+      - name: Add the latest tag
         if: ${{ ! inputs.dry_run }}
         env:
           VERSION: ${{ needs.release-variables.outputs.version }}
-          DIGEST: ${{ needs.build-container.outputs.digest }}
         run: |
-          if [ -z "${DIGEST}" ]; then
-            echo "::error title=No image digest::The container build did not report an image digest, so there is nothing to tag. Check the Build Container image job's log, then run the release again."
-            exit 1
-          fi
-          docker buildx imagetools create \
-            -t "${IMAGE}:${VERSION}" \
-            -t "${IMAGE}:latest" \
-            "${IMAGE}@${DIGEST}"
+          docker buildx imagetools create -t "${IMAGE}:latest" "${IMAGE}:${VERSION}"
 
       - name: Show the tags a real run would add
         if: ${{ inputs.dry_run }}
         env:
           VERSION: ${{ needs.release-variables.outputs.version }}
         run: |
-          echo "DRY RUN not tagging. A real run would tag the image ${IMAGE}:${VERSION} and ${IMAGE}:latest."
+          echo "DRY RUN not tagging. A real run would tag ${IMAGE}:${VERSION} as latest."
 
   update-release-draft:
     name: Update Release Draft
