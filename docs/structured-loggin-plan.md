@@ -58,6 +58,18 @@ Noisiest lines in the issue's sample: `fsbc/resources.py:19`,
    part-way through.
 7. **Guard rail**: ruff `T20` (flake8-print) blocks new `print()` calls
    outside an allowlist (build scripts, command-line tools, tests).
+8. **Levels by meaning** (user decision):
+
+   | Level | Use when |
+   | --- | --- |
+   | `CRITICAL` | We cannot continue: a catastrophic error |
+   | `ERROR` | Something unexpected happened, but we dealt with it |
+   | `WARNING` | It is actually fine, but someone should deal with it eventually |
+   | `INFO` | Useful for support: version, settings file loaded, binary locations, netplay server port |
+   | `DEBUG` | Everything else |
+
+   A routine fallback that needs no follow-up (a missing optional icon
+   size, the default settings path) is `DEBUG`, not `WARNING`.
 
 ### Decision needed (default chosen)
 

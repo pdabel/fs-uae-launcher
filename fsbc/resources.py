@@ -24,7 +24,8 @@ class Resources(object):
         try:
             return files(self.package).joinpath(resource_name).open("rb")
         except Exception as e:
-            logger.warning(
+            # Routine: the data directory below is the fallback.
+            logger.debug(
                 f"Resource {resource} not in package {self.package}: {e}"
             )
         try:

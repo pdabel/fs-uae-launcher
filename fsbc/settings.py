@@ -110,11 +110,9 @@ class SettingsProvider:
         if settings.app and not path:
             path = settings.app.get_settings_path()
         if not path:
-            if verbose:
-                logger.warning("No settings path specified")
             path = os.path.join(fsboot.base_dir(), "Data", "Settings.ini")
             if verbose:
-                logger.warning(f"Using default {path}")
+                logger.debug(f"No settings path specified, using {path}")
         if os.path.exists(path):
             if verbose:
                 logger.info(f"Loading from {path}")
@@ -127,7 +125,7 @@ class SettingsProvider:
             cp.read([path], encoding="UTF-8")
         except Exception as e:
             if verbose:
-                logger.warning(f"Error loading settings: {e}")
+                logger.error(f"Error loading settings: {e}")
             return
         try:
             keys = cp.options("settings")
