@@ -8,6 +8,16 @@ on:
         description: 'Version to set in tarballs'
         required: false
         default: '0.0.0-edge'
+      release:
+        type: boolean
+        description: 'Use the version exactly, with no branch tag'
+        required: false
+        default: false
+      ref:
+        type: string
+        description: 'Git ref to build (empty: the ref the run started from)'
+        required: false
+        default: ''
   workflow_dispatch:
     inputs:
       version:
@@ -15,6 +25,16 @@ on:
         description: 'Version to set in tarballs'
         required: false
         default: '0.0.0-edge'
+      release:
+        type: boolean
+        description: 'Use the version exactly, with no branch tag'
+        required: false
+        default: false
+      ref:
+        type: string
+        description: 'Git ref to build (empty: the ref the run started from)'
+        required: false
+        default: ''
 
 defaults:
   run:
@@ -32,6 +52,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ inputs.ref }}
 
       - name: Set up Python 3.12
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -43,9 +64,13 @@ jobs:
           echo "BASEVERSION_FS=${{ inputs.version }}" > BASEVERSION.FS
         if: ${{ inputs.version }}
 
+      # A release passes release: true so the build carries its exact version
+      # rather than one tagged with the branch it was started from.
       - name: Update version
+        env:
+          RELEASE_FLAG: ${{ inputs.release && '--release' || '' }}
         run: |
-          fsbuild/version --update
+          fsbuild/version --update $RELEASE_FLAG
 
       - name: Bootstrap
         if: hashFiles('fsbuild/bootstrap') != ''
