@@ -410,6 +410,7 @@ def calculateVersion(
     auto_revision: bool = False,
     increment_revision: bool = False,
     include_commit: bool = False,
+    release: bool = False,
 ) -> Version:
     with open("BASEVERSION.FS") as f:
         version_str = f.read().strip()
@@ -428,6 +429,11 @@ def calculateVersion(
     if "--commit" in sys.argv:
         version.commit = findlastCommit()
 
+    # A release build (release.yml) ships exactly the version it was given,
+    # so its files are named 3.2.0 rather than 3.2.0-main.
+    if release:
+        return version
+
     branch = None
     githubRef = os.environ.get("GITHUB_REF")
     if githubRef is not None:
@@ -436,18 +442,43 @@ def calculateVersion(
         if githubRef.startswith("refs/pull/"):
             branch = "pull" + githubRef[len("refs/pull/") :].replace("/", "")
     if not branch:
-        branch = subprocess.check_output(
-            ["git", "symbolic-ref", "--short", "HEAD"], encoding="UTF-8"
-        ).strip()
+        branch = currentBranchOrCommit()
 
     if branch == "stable":
         version.tag = ""
     elif branch:
-        version.tag = f"-{branch}"
+        version.tag = branchVersionTag(branch)
     else:
         raise Exception("Cannot calculate version tag from git ref")
 
     return version
+
+
+def currentBranchOrCommit() -> str:
+    try:
+        return subprocess.check_output(
+            ["git", "symbolic-ref", "--short", "HEAD"], encoding="UTF-8"
+        ).strip()
+    except subprocess.CalledProcessError:
+        # A detached HEAD (a checked-out tag, for instance) has no branch.
+        # The short commit hash still makes the version unique.
+        return subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"], encoding="UTF-8"
+        ).strip()
+
+
+def branchVersionTag(branch: str) -> str:
+    """Return the version tag for a branch, e.g. "-fix-some-name".
+
+    The version ends up in the archive, DMG and source tarball file names,
+    so a "/" in a branch name (fix/some-name) would turn into a directory
+    that doesn't exist and the build would fail. Anything other than
+    letters, digits, ".", "_" and "-" becomes "-".
+    """
+    safeName = re.sub(r"[^A-Za-z0-9._-]+", "-", branch).strip("-.")
+    if not safeName:
+        raise Exception(f"Cannot make a version tag from branch {branch!r}")
+    return f"-{safeName}"
 
 
 def updateVersion(version: Version) -> None:
@@ -473,10 +504,12 @@ def versionMain() -> None:
     auto_revision = "--auto" in sys.argv
     increment_revision = "--next" in sys.argv
     include_commit = "--commit" in sys.argv
+    release = "--release" in sys.argv
     version = calculateVersion(
         auto_revision=auto_revision,
         increment_revision=increment_revision,
         include_commit=include_commit,
+        release=release,
     )
     for arg in sys.argv:
         if arg.startswith("--build="):

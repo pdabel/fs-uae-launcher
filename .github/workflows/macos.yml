@@ -7,6 +7,16 @@ on:
         description: 'Version to set in tarballs'
         required: false
         default: '0.0.0-edge'
+      release:
+        type: boolean
+        description: 'Use the version exactly, with no branch tag'
+        required: false
+        default: false
+      ref:
+        type: string
+        description: 'Git ref to build (empty: the ref the run started from)'
+        required: false
+        default: ''
       run-tests:
         type: boolean
         description: 'Run the test suite before building'
@@ -19,6 +29,16 @@ on:
         description: 'Version to set in tarballs'
         required: false
         default: '0.0.0-edge'
+      release:
+        type: boolean
+        description: 'Use the version exactly, with no branch tag'
+        required: false
+        default: false
+      ref:
+        type: string
+        description: 'Git ref to build (empty: the ref the run started from)'
+        required: false
+        default: ''
       run-tests:
         type: boolean
         description: 'Run the test suite before building'
@@ -53,6 +73,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          ref: ${{ inputs.ref }}
 
       - name: Set up Python ${{ matrix.python-version }}
         id: python
@@ -102,9 +123,13 @@ jobs:
           echo "BASEVERSION_FS=${{ inputs.version }}" > BASEVERSION.FS
         if: ${{ inputs.version }}
 
+      # A release passes release: true so the build carries its exact version
+      # rather than one tagged with the branch it was started from.
       - name: Update version
+        env:
+          RELEASE_FLAG: ${{ inputs.release && '--release' || '' }}
         run: |
-          fsbuild/version
+          fsbuild/version $RELEASE_FLAG
 
       - name: Bootstrap
         if: hashFiles('fsbuild/bootstrap') != ''
