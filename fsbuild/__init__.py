@@ -436,18 +436,43 @@ def calculateVersion(
         if githubRef.startswith("refs/pull/"):
             branch = "pull" + githubRef[len("refs/pull/") :].replace("/", "")
     if not branch:
-        branch = subprocess.check_output(
-            ["git", "symbolic-ref", "--short", "HEAD"], encoding="UTF-8"
-        ).strip()
+        branch = currentBranchOrCommit()
 
     if branch == "stable":
         version.tag = ""
     elif branch:
-        version.tag = f"-{branch}"
+        version.tag = branchVersionTag(branch)
     else:
         raise Exception("Cannot calculate version tag from git ref")
 
     return version
+
+
+def currentBranchOrCommit() -> str:
+    try:
+        return subprocess.check_output(
+            ["git", "symbolic-ref", "--short", "HEAD"], encoding="UTF-8"
+        ).strip()
+    except subprocess.CalledProcessError:
+        # A detached HEAD (a checked-out tag, for instance) has no branch.
+        # The short commit hash still makes the version unique.
+        return subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"], encoding="UTF-8"
+        ).strip()
+
+
+def branchVersionTag(branch: str) -> str:
+    """Return the version tag for a branch, e.g. "-fix-some-name".
+
+    The version ends up in the archive, DMG and source tarball file names,
+    so a "/" in a branch name (fix/some-name) would turn into a directory
+    that doesn't exist and the build would fail. Anything other than
+    letters, digits, ".", "_" and "-" becomes "-".
+    """
+    safeName = re.sub(r"[^A-Za-z0-9._-]+", "-", branch).strip("-.")
+    if not safeName:
+        raise Exception(f"Cannot make a version tag from branch {branch!r}")
+    return f"-{safeName}"
 
 
 def updateVersion(version: Version) -> None:

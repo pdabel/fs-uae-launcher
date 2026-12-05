@@ -56,6 +56,7 @@ The test workflows are `workflow_call` only. The build workflows are `workflow_c
 - `fsbuild/build.sh` compiles `fsnp-server` into `$BINDIR`, the PyInstaller output directory, right after PyInstaller. It **fails loudly** if `go` is missing rather than shipping a bundle without the server.
 - `fsnp-server` build flags appear in three places that must match: `fsnp-server/Makefile`, `fsbuild/build.sh`, and `fsnp-server/Dockerfile` (`CGO_ENABLED=0 -trimpath -ldflags="-s -w"`).
 - No cross-compile matrix: each runner builds natively for itself.
+- `fsbuild/version` (`calculateVersion` in `fsbuild/__init__.py`) appends the branch as the version tag, passed through `branchVersionTag` so a `/` can't reach the archive, DMG or tarball file names (`fix/x` -> `-fix-x`); a detached HEAD uses the short commit hash. The Archive step is skipped on PRs, so file-name breakage only shows on a push or `workflow_dispatch` run. Known issue: `fsbc.util.split_version` rejects `-<branch>` versions, so the update check in CI and dev builds logs "Update check failed".
 - A new Python dependency needs `Pipfile` + `Pipfile.lock`, and a check that PyInstaller picks it up (hidden imports go in `fs-uae-launcher.spec`, or as the dummy imports at the end of the `fs-uae-launcher` entry script). `pipenv sync --dev` in CI installs exactly the lock.
 - The launcher finds the server through `PluginExecutableFinder` (`"fsnp-server": "FS-UAE-Netplay-Server"`). Renaming the binary or plugin directory breaks packaged and dev lookup alike.
 
