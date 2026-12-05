@@ -5,11 +5,13 @@ Some files are removed because they differ between Cloanto WB floppies and
 original WB floppies.
 """
 
+import logging
 import os
 import sys
 import hashlib
-import traceback
 from fsgs.amiga.adf import ADFFile
+
+logger = logging.getLogger(__name__)
 
 wb_133_startup_sequence = """\
 c:SetPatch >NIL: ;patch system functions
@@ -667,8 +669,7 @@ def update_files():
         try:
             adf = ADFFile(path)
         except Exception:
-            print("error parsing", path)
-            traceback.print_exc()
+            logger.exception(f"error parsing {path}")
             continue
         names = adf.namelist()
         for name in names:
