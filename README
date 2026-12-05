@@ -179,6 +179,21 @@ Deletion keeps a private recovery copy until both indexes commit. A failed
 commit restores the configuration and its index records; if file restoration
 also fails, the recovery copy's location is reported in the launcher log.
 
+## Logs
+
+The launcher writes a log file named after the app (for example
+`fs-uae-launcher.log.txt`) to the `Logs` folder inside its cache folder, or to
+the logs directory set in `Portable.ini`. Every entry starts with a UTC
+timestamp with milliseconds, then the level and the module that wrote it:
+
+```
+[2026-12-02T21:18:22.791Z] - INFO launcher.settings: Loading from /path/Settings.ini
+```
+
+The file keeps full (debug) detail for bug reports. The console shows INFO and
+above; start the launcher with `--logging` to see debug detail there too.
+Passwords and tokens are masked in both.
+
 ## CPU Performance (Linux)
 
 Open Settings -> FS-UAE to see the current CPU governor. Set Performance asks

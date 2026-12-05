@@ -168,7 +168,7 @@ class AmigaContext(BaseContext):
                         checksums[path] = self._checksum_cd(path)
                     except Exception:
                         logger.exception(
-                            "Could not checksum CD image %r", path
+                            f"Could not checksum CD image {path!r}"
                         )
                         checksums[path] = ""
 
