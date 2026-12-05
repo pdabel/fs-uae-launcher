@@ -82,19 +82,62 @@ jobs:
       contents: write
     outputs:
       version: ${{ steps.vars.outputs.version }}
+      sha: ${{ steps.commit.outputs.sha }}
     steps:
+      # Without a branch there is nothing to say which commit to release, so
+      # stop here rather than building whatever the run started from.
+      - name: Require a release branch
+        if: ${{ inputs.release_branch == '' }}
+        run: |
+          echo "::error title=release_branch is empty::A release needs the release_branch input. The files are built and tagged from that branch, so it cannot be left empty. Run the workflow again and enter the branch to release from."
+          exit 1
+
+      # The tag becomes the version and names the release, so it cannot be
+      # empty either.
+      - name: Require a tag
+        if: ${{ inputs.tag == '' }}
+        run: |
+          echo "::error title=tag is empty::A release needs the tag input, such as v3.2.0. It names the version and the Git tag, so it cannot be left empty. Run the workflow again and enter the tag."
+          exit 1
+
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.source_branch }}
+          fetch-depth: 0
+
+      # The commit is read once, here. Every build and the tag use it, so a
+      # push to the branch during the run cannot change what is released.
+      - name: Resolve the release commit
+        id: commit
+        env:
+          RELEASE_BRANCH: ${{ inputs.release_branch }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          if ! sha=$(git rev-parse --verify --quiet "refs/remotes/origin/${RELEASE_BRANCH}^{commit}"); then
+            echo "::error title=release_branch not found::There is no branch called '${RELEASE_BRANCH}' on the remote. Check the spelling, or create it first by running this workflow with type 'branch'."
+            exit 1
+          fi
+          # Stop before building anything if the tag is already taken by
+          # another commit. The tag job checks again at the end, because a
+          # tag can appear while the builds run.
+          if tagged=$(git rev-parse --verify --quiet "refs/tags/${TAG}^{commit}") && [ "${tagged}" != "${sha}" ]; then
+            echo "::error title=Tag points to another commit::Tag ${TAG} already exists on commit ${tagged}, but ${RELEASE_BRANCH} is at ${sha}. Nothing has been built or uploaded. Use a new tag, or delete the old one if it is wrong."
+            exit 1
+          fi
+          echo "Releasing commit ${sha} from branch ${RELEASE_BRANCH}"
+          echo "sha=${sha}" >> "$GITHUB_OUTPUT"
 
       - name: Extract variables
         id: vars
+        env:
+          TAG: ${{ inputs.tag }}
         run: |
-          tag=${{ inputs.tag }}
-          echo "version=${tag#v*}" >> $GITHUB_OUTPUT
-          cat $GITHUB_OUTPUT
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+          cat "$GITHUB_OUTPUT"
 
+  # The builds check out the commit read by release-variables, which the
+  # tag job also tags, so the shipped files come from the tagged commit.
+  # release: true keeps the version exact (3.2.0, not 3.2.0-<branch>).
   build-linux:
     if: ${{ inputs.type == 'release' }}
     name: Build Linux
@@ -102,6 +145,8 @@ jobs:
     uses: ./.github/workflows/linux.yml
     with:
       version: ${{ needs.release-variables.outputs.version }}
+      release: true
+      ref: ${{ needs.release-variables.outputs.sha }}
     permissions:
       contents: read
     secrets: inherit
@@ -113,6 +158,8 @@ jobs:
     uses: ./.github/workflows/macos.yml
     with:
       version: ${{ needs.release-variables.outputs.version }}
+      release: true
+      ref: ${{ needs.release-variables.outputs.sha }}
     permissions:
       contents: read
     secrets: inherit
@@ -124,7 +171,11 @@ jobs:
     uses: ./.github/workflows/container.yml
     with:
       version: ${{ needs.release-variables.outputs.version }}
+      ref: ${{ needs.release-variables.outputs.sha }}
       push: ${{ ! inputs.dry_run }}
+      # Only the version tag is pushed here. publish-container moves latest
+      # (the tag people pull) once the Git tag has been checked.
+      latest: false
     permissions:
       contents: read
       packages: write # for docker/build-push-action to push to GHCR
@@ -137,6 +188,8 @@ jobs:
     uses: ./.github/workflows/source.yml
     with:
       version: ${{ needs.release-variables.outputs.version }}
+      release: true
+      ref: ${{ needs.release-variables.outputs.sha }}
     permissions:
       contents: read
     secrets: inherit
@@ -146,6 +199,7 @@ jobs:
     name: Create Tag on release branch
     runs-on: ubuntu-24.04
     needs:
+      - release-variables
       - build-source
       - build-container
       - build-linux
@@ -156,30 +210,96 @@ jobs:
       - name: Checkout repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.release_branch }}
+          ref: ${{ needs.release-variables.outputs.sha }}
           fetch-depth: 0
 
       - name: Create new release Tag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          RELEASE_SHA: ${{ needs.release-variables.outputs.sha }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           git config --global user.email "${GITHUB_ACTOR_ID}+${GITHUB_ACTOR}@users.noreply.github.com"
           git config --global user.name "${GITHUB_ACTOR}"
-          branch="${{ inputs.release_branch }}"
-          tag="${{ inputs.tag }}"
-          if ! git rev-parse --verify refs/tags/${tag}; then
-            echo "Adding tag ${tag}."
-            git tag -a ${tag} -m "Version ${tag#v*}"
-            echo "Pushing to tag ${tag} to branch ${branch}"
-            if ! ${{ inputs.dry_run }}; then
-              git push origin "${tag}"
+          # ^{commit} gives the commit an annotated tag points to.
+          if tagged=$(git rev-parse --verify --quiet "refs/tags/${TAG}^{commit}"); then
+            # An existing tag is fine only when a release is being re-run.
+            if [ "${tagged}" != "${RELEASE_SHA}" ]; then
+              echo "::error title=Tag points to another commit::Tag ${TAG} already exists on commit ${tagged}, but these files were built from ${RELEASE_SHA}. Nothing has been uploaded. Use a new tag, or delete the old one if it is wrong."
+              exit 1
+            fi
+            echo "Tag ${TAG} already points to ${RELEASE_SHA}. Not making any changes"
+          else
+            echo "Adding tag ${TAG} to commit ${RELEASE_SHA}."
+            git tag -a "${TAG}" -m "Version ${TAG#v}" "${RELEASE_SHA}"
+            if [ "${DRY_RUN}" != "true" ]; then
+              git push origin "refs/tags/${TAG}"
             else
               echo "DRY RUN not making any changes"
-              git push --dry-run origin "${tag}"
+              git push --dry-run origin "refs/tags/${TAG}"
             fi
-          else
-            echo "Warning: Tag ${tag} already exists.  Not making any changes"
           fi
+
+  # latest moves only now that the Git tag is confirmed, so a release that
+  # fails at the tag never changes what people pull.
+  publish-container:
+    if: ${{ inputs.type == 'release' }}
+    name: Tag Container image
+    runs-on: ubuntu-24.04
+    needs:
+      - release-variables
+      - tag
+      - build-container
+    permissions:
+      contents: read
+      packages: write # to add tags to the image in GHCR
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/fs-uae-netplay
+    steps:
+      # The tag could have been moved since the tag job ran. A dry run never
+      # pushes the tag, so there is nothing to check then.
+      - name: Check the tag still points to the release commit
+        if: ${{ ! inputs.dry_run }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          RELEASE_SHA: ${{ needs.release-variables.outputs.sha }}
+        run: |
+          tagged=$(gh api "repos/${GITHUB_REPOSITORY}/commits/refs/tags/${TAG}" --jq .sha)
+          if [ "${tagged}" != "${RELEASE_SHA}" ]; then
+            echo "::error title=Tag has moved::Tag ${TAG} now points to commit ${tagged}, but the image was built from ${RELEASE_SHA}. The image has not been tagged. Use a new tag, or delete the old one if it is wrong."
+            exit 1
+          fi
+
+      - name: Docker Buildx
+        if: ${{ ! inputs.dry_run }}
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Login to GitHub Container Registry
+        if: ${{ ! inputs.dry_run }}
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # With one image as the source, imagetools create makes an exact copy
+      # under the new name, so latest has the same digest, SBOM and
+      # provenance as the version tag. Nothing else is tagged here.
+      - name: Add the latest tag
+        if: ${{ ! inputs.dry_run }}
+        env:
+          VERSION: ${{ needs.release-variables.outputs.version }}
+        run: |
+          docker buildx imagetools create -t "${IMAGE}:latest" "${IMAGE}:${VERSION}"
+
+      - name: Show the tags a real run would add
+        if: ${{ inputs.dry_run }}
+        env:
+          VERSION: ${{ needs.release-variables.outputs.version }}
+        run: |
+          echo "DRY RUN not tagging. A real run would tag ${IMAGE}:${VERSION} as latest."
 
   update-release-draft:
     name: Update Release Draft
@@ -211,6 +331,7 @@ jobs:
     needs:
       - release-variables
       - tag
+      - publish-container
       - build-source
       - build-container
       - build-linux
@@ -223,7 +344,7 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.release_branch }}
+          ref: ${{ needs.release-variables.outputs.sha }}
 
       - name: Fetch Source Artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -246,6 +367,21 @@ jobs:
       - name: List tarballs
         run: |
           find ./tarballs -type f
+
+      # The tag could have been moved since the tag job ran. A dry run never
+      # pushes the tag, so there is nothing to check then.
+      - name: Check the tag still points to the release commit
+        if: ${{ ! inputs.dry_run }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          RELEASE_SHA: ${{ needs.release-variables.outputs.sha }}
+        run: |
+          tagged=$(gh api "repos/${GITHUB_REPOSITORY}/commits/refs/tags/${TAG}" --jq .sha)
+          if [ "${tagged}" != "${RELEASE_SHA}" ]; then
+            echo "::error title=Tag has moved::Tag ${TAG} now points to commit ${tagged}, but these files were built from ${RELEASE_SHA}. Nothing has been uploaded."
+            exit 1
+          fi
 
       - name: Upload Release Assets
         env:

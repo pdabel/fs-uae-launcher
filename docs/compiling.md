@@ -53,10 +53,34 @@ validate the full test suite, native desktop behavior, or frozen builds.
 
 Frozen builds use PyInstaller through `fsbuild/build`, `fsbuild/bundle`, and
 `fsbuild/archive`, as shown in the platform workflows under `.github/workflows`.
-Go (see `fsnp-server/go.mod`) is needed for the bundled netplay server. The
+`fsbuild/version` adds the branch name to the version (`3.1.57-main`), with
+any character other than letters, digits, `.`, `_` and `-` replaced by `-`, so
+`fix/some-name` gives `3.1.57-fix-some-name`. The version is part of the
+archive, DMG and source tarball file names. Release builds run
+`fsbuild/version --release`, which keeps the version exactly as given. Go (see `fsnp-server/go.mod`) is needed for the bundled netplay server. The
 tracked `bootstrap` generates the ignored legacy setup file using setuptools;
 do not edit the generated file. Debian package generation and native desktop
 testing still need separate validation.
+
+## Releasing
+
+Releases are made by running `.github/workflows/release.yml` with type
+`release`, a tag such as `v3.2.0`, and the `release_branch` to release from.
+
+- The commit at the tip of `release_branch` is read once, at the start. All
+  four builds and the tag use that commit, so pushes made during the run are
+  not part of the release.
+- The run fails at "Set variables" if `release_branch` is empty or no branch
+  of that name exists. The error says which.
+- If the tag already exists on the same commit, the release can be re-run. If
+  it points to a different commit, the run fails and no files are uploaded.
+  A tag that is already on another commit is caught at the start, before
+  anything is built.
+- The container image is pushed as `<version>` during the build. `latest`
+  moves only after the Git tag has been created or confirmed on the same
+  commit. If someone creates the Git tag on another commit during the build,
+  `<version>` stays pushed without a matching release, but `latest` is not
+  affected. Pruning old untagged images is a separate, later job.
 
 ## Running without installing
 

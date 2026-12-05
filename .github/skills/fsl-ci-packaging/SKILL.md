@@ -28,8 +28,16 @@ ci.yml  (push to main/release-*, PRs to main/release-*, dispatch; a newer push c
                             fails on any known vulnerability. Also runs weekly on its own schedule
 
 release.yml  (dispatch: type=branch creates a release branch; type=release tags and builds)
-  -> linux.yml, macos.yml, container.yml, source.yml with a version input
-     (run-tests defaults to true, so release builds run the tests inside the build job)
+  -> release-variables reads release_branch's commit once; an empty or unknown branch fails there
+  -> linux.yml, macos.yml, container.yml, source.yml with a version input and ref: that commit,
+     which the tag job also tags. An existing tag on another commit fails the release, and the tag
+     is checked again before assets upload. linux, macos and source also get release: true, so the
+     version has no branch tag. run-tests defaults to true, so release builds run the tests
+     inside the build job
+  -> container.yml gets latest: false, so the build pushes only <version>
+  -> tag creates or confirms the Git tag
+  -> publish-container re-checks the tag, then points latest at the <version> image
+     (docker buildx imagetools create); github-release needs it
 ```
 
 The test workflows are `workflow_call` only. The build workflows are `workflow_call` + `workflow_dispatch` with a `run-tests` input (default `true`) that runs the same test steps before building; `ci.yml` turns it off because the test jobs already ran. A change to the test command goes in all four (`linux-test.yml`, `macos-test.yml`, `linux.yml`, `macos.yml`). Add a new check as its own reusable workflow called from `ci.yml`, as `netplay-server.yml` is.
@@ -56,6 +64,7 @@ The test workflows are `workflow_call` only. The build workflows are `workflow_c
 - `fsbuild/build.sh` compiles `fsnp-server` into `$BINDIR`, the PyInstaller output directory, right after PyInstaller. It **fails loudly** if `go` is missing rather than shipping a bundle without the server.
 - `fsnp-server` build flags appear in three places that must match: `fsnp-server/Makefile`, `fsbuild/build.sh`, and `fsnp-server/Dockerfile` (`CGO_ENABLED=0 -trimpath -ldflags="-s -w"`).
 - No cross-compile matrix: each runner builds natively for itself.
+- `fsbuild/version` (`calculateVersion` in `fsbuild/__init__.py`) appends the branch as the version tag, passed through `branchVersionTag` so a `/` can't reach the archive, DMG or tarball file names (`fix/x` -> `-fix-x`); a detached HEAD uses the short commit hash. `fsbuild/version --release` (the build workflows' `release` input) keeps the given version exactly. The Archive step is skipped on PRs, so file-name breakage only shows on a push or `workflow_dispatch` run. Known issue: `fsbc.util.split_version` rejects `-<branch>` versions, so the update check in CI and dev builds (not releases) logs "Update check failed".
 - A new Python dependency needs `Pipfile` + `Pipfile.lock`, and a check that PyInstaller picks it up (hidden imports go in `fs-uae-launcher.spec`, or as the dummy imports at the end of the `fs-uae-launcher` entry script). `pipenv sync --dev` in CI installs exactly the lock.
 - The launcher finds the server through `PluginExecutableFinder` (`"fsnp-server": "FS-UAE-Netplay-Server"`). Renaming the binary or plugin directory breaks packaged and dev lookup alike.
 
@@ -63,7 +72,7 @@ The test workflows are `workflow_call` only. The build workflows are `workflow_c
 
 - `fsnp-server/Dockerfile`: build stage `FROM --platform=$BUILDPLATFORM golang:<ver>-alpine`, cross-compiles with `GOOS`/`GOARCH`/`GOARM` from `TARGETOS`/`TARGETARCH`/`TARGETVARIANT`, so no QEMU step. Final stage `FROM scratch AS base`, numeric uid 101, one port (25101), lobby mode by default.
 - Platforms: `linux/amd64`, `linux/arm64`, `linux/arm/v7` (`PLATFORMS` in `container.yml`). PRs build them all without pushing, so a break on one shows before main.
-- Tags: `edge` from `main` only (a `release-*` branch's CI builds but doesn't push); a release pushes `<version>` and `latest`, and `edge` is never `latest`. `release.yml` passes `push: false` on a dry run.
+- Tags: `edge` from `main` only (a `release-*` branch's CI builds but doesn't push); a release pushes `<version>` only (`latest: false`) and `publish-container` points `latest` at it after the Git tag check; `edge` is never `latest`. `release.yml` passes `push: false` on a dry run.
 - Build context is `fsnp-server/`, not the repo root.
 - Configuration is by environment (`LOBBY`, `PORT`, `MAX_GAMES`, ...); there is no entrypoint script. Secret-shaped names (`PASSWORD`) are not declared with `ENV`.
 - `make -C fsnp-server image` builds the same target locally.
