@@ -15,7 +15,8 @@ class SettingsBehavior:
             parent.destroyed.connect(self.on_parent_destroyed)
         except AttributeError:
             logger.warning(
-                "SettingsBehavior without remove_listener implementation"
+                f"SettingsBehavior on {type(parent).__name__} without "
+                "remove_listener implementation"
             )
         for name in names:
             # Broadcast initial value
