@@ -1,3 +1,5 @@
+import logging
+
 from fsui.common.element import Element, LightElement
 from fsui.common.group import Group
 from fsui.common.layout import Layout, VerticalLayout, HorizontalLayout
@@ -39,6 +41,8 @@ from fsui.qt.TextField import TextField, PasswordField
 from fsui.qt.VerticalItemView import VerticalItemView
 from fsui.qt.window import Window
 
+logger = logging.getLogger(__name__)
+
 toolkit = "qt"
 use_qt = True
 theme = ""
@@ -56,7 +60,7 @@ def open_window_instance(cls, parent=None):
     cls._window_instance = cls(parent)
 
     def reset_instance():
-        print("SettingsDialog.reset_instance")
+        logger.debug("SettingsDialog.reset_instance")
         cls._window_instance = None
 
     cls._window_instance.closed.connect(reset_instance)

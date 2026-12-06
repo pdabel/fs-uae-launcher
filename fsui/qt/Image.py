@@ -1,5 +1,9 @@
+import logging
+
 from fsbc.resources import Resources
 from fsui.qt import Qt, QImage, QIcon, QPixmap
+
+logger = logging.getLogger(__name__)
 
 
 class Image(object):
@@ -23,7 +27,7 @@ class Image(object):
                     package, file_ = name.split(":", 1)
                     self.qimage.loadFromData(Resources(package).read(file_))
                 else:
-                    print("loading image from", name)
+                    logger.debug(f"loading image from {name}")
                     self.qimage.load(name)
 
     @property

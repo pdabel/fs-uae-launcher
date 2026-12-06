@@ -6,6 +6,8 @@ from fsbc import settings
 from fsgs.archive import Archive
 from fsgs.option import Option
 
+logger = logging.getLogger(__name__)
+
 
 def should_disable_drive_click() -> bool:
     """Check if drive clicks should be disabled when generating a config."""
@@ -21,7 +23,7 @@ def create_prefs_file(config: DefaultDict[str, str], path: str) -> bool:
         # The options below are commonly retrieved from settings, not
         # config, and settings are not synced in net play, so we use
         # default settings.
-        logging.info("[WHDLOAD] No WHDLoad overrides in net play mode")
+        logger.debug("No WHDLoad overrides in net play mode")
         return False
     prefs = default_whdload_prefs
     splash_delay = config[Option.WHDLOAD_SPLASH_DELAY]
@@ -60,7 +62,7 @@ def override_config(config: DefaultDict[str, str]):
 
 
 def read_whdload_args_from_info_data(data: bytes) -> List[str]:
-    logging.debug("[WHDLOAD] Read WHDLoad args from info data")
+    logger.debug("Read WHDLoad args from info data")
     index = data.lower().find(b"slave=") - 1
     if not index:
         return []
@@ -142,9 +144,8 @@ def calculate_whdload_args(archive_path: str) -> str:
     for path in archive.list_files():
         path_lower = path.lower()
         if path_lower.rsplit("#/", 1)[1] == "s/startup-sequence":
-            logging.info(
-                "[WHDLOAD] Found Startup-Sequence, assuming "
-                "non-WHDLoad archive"
+            logger.debug(
+                "Found Startup-Sequence, assuming non-WHDLoad archive"
             )
             return ""
         lower_to_name[path_lower] = path
@@ -156,23 +157,19 @@ def calculate_whdload_args(archive_path: str) -> str:
                 args = read_whdload_args_from_info_stream(archive.open(path))
                 args = strip_whdload_slave_prefix(args)
             except Exception as e:
-                logging.warning(
-                    f"[WHDLOAD] WARNING: Error reading args: {e!r}"
-                )
+                logger.warning(f"Error reading args: {e!r}")
             else:
                 if args:
                     archive_name = path.rsplit("#/", 1)[1]
-                    logging.debug(
-                        f"[WHDLOAD] {archive_name} => {' '.join(args)}"
-                    )
+                    logger.debug(f"{archive_name} => {' '.join(args)}")
                     slave_args[archive_name] = args
     if len(slave_args) == 0:
         return ""
     if len(slave_args) > 1:
-        logging.debug("[WHDLOAD] Multiple WHDLoad icons found")
+        logger.debug("Multiple WHDLoad icons found")
         for icon, args in slave_args.items():
             if icon.lower() in primary_icons:
-                logging.debug(f"[WHDLOAD] Choosing {icon} as primary icon")
+                logger.debug(f"Choosing {icon} as primary icon")
                 return fix_whdload_args(args)
         raise Exception("Multiple slaves found")
     return fix_whdload_args(slave_args.popitem()[1])
@@ -181,7 +178,7 @@ def calculate_whdload_args(archive_path: str) -> str:
 def generate_config_for_archive(
     path: str, model_config: bool = True
 ) -> Dict[str, str]:
-    logging.debug(f"[WHDLOAD] Generate config for archive {path}")
+    logger.debug(f"Generate config for archive {path}")
     config = {}
     whdload_args = ""
     dummy, ext = os.path.splitext(path)
@@ -189,7 +186,7 @@ def generate_config_for_archive(
         try:
             whdload_args = calculate_whdload_args(path)
         except Exception:
-            logging.exception("[WHDLOAD] Error while calculating WHDLoad args")
+            logger.exception("Error while calculating WHDLoad args")
     config[Option.X_WHDLOAD_ARGS] = whdload_args
     if whdload_args and model_config:
         config[Option.AMIGA_MODEL] = "A1200"

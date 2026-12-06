@@ -1,7 +1,10 @@
+import logging
 from typing import Tuple
 from fsui.qt import Qt, QPoint, QRect, QPen, QBrush, QLinearGradient, QColor
 from fsui.qt import QFont
 from .Color import Color
+
+logger = logging.getLogger(__name__)
 
 
 class Font(object):
@@ -22,12 +25,12 @@ class Font(object):
 
     def adjust_size(self, increment=1):
         size = self.font.pointSize()
-        print("pontSize is", size)
+        logger.debug(f"pontSize is {size}")
         self.font.setPointSize(size + increment)
 
     def increase_size(self, increment=1):
         size = self.font.pointSize()
-        print("pontSize is", size)
+        logger.debug(f"pontSize is {size}")
         self.font.setPointSize(size + increment)
 
 

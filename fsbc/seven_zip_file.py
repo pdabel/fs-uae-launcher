@@ -1,6 +1,9 @@
+import logging
 import sys
 import subprocess
 from shutil import which
+
+logger = logging.getLogger(__name__)
 
 try:
     seven_zip_exe = which("7z")
@@ -19,14 +22,14 @@ class SevenZipFile:
         args = [seven_zip_exe, "l", "-slt", self.path]
         for i, arg in enumerate(args):
             args[i] = arg.encode(sys.getfilesystemencoding())
-        print(args)
+        logger.debug("%s", args)
         p = subprocess.Popen(args, stdout=subprocess.PIPE)
         output = p.stdout.read()
         names = []
         last_name = None
         for line in output.split("\n"):
             name = line.strip().decode("UTF-8")
-            print(name)
+            logger.debug("%s", name)
             if name.startswith("Path = "):
                 last_name = name[7:]
             elif name.startswith("Attributes = "):
@@ -40,7 +43,7 @@ class SevenZipFile:
         # sort the name list so directory names are listed before contained
         # files
         self.names.sort()
-        print(self.names)
+        logger.debug("%s", self.names)
         status = p.wait()
         if status != 0:
             raise Exception("7z status code not 0")
@@ -52,7 +55,7 @@ class SevenZipFile:
         args = [seven_zip_exe, "x", "-so", self.path, name]
         for i, arg in enumerate(args):
             args[i] = arg.encode(sys.getfilesystemencoding())
-        print(args)
+        logger.debug("%s", args)
         p = subprocess.Popen(args, stdout=subprocess.PIPE)
         output = p.stdout.read()
         status = p.wait()

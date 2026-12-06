@@ -1,17 +1,23 @@
+import logging
 import platform
 import sys
 import traceback
 
 from launcher.version import VERSION
 
+logger = logging.getLogger(__name__)
+
 
 def app_main():
     if "--help" in sys.argv:
+        # Command-line help for the terminal, not a log message.
         print(help_text)
         return
-    print(f"FS-UAE Launcher {VERSION}")
-    print(sys.argv)
-    print(platform.uname())
+    logger.debug(f"FS-UAE Launcher {VERSION}")
+    # Option names only: values such as --settings:database-password=...
+    # are secrets, and paths may be long; neither is needed here.
+    logger.debug(f"Arguments: {[arg.partition('=')[0] for arg in sys.argv]}")
+    logger.debug(f"Platform: {platform.uname()}")
 
     for i, arg in enumerate(sys.argv[:]):
         if arg == "--fullscreen" or arg == "--fullscreen=1":
@@ -28,7 +34,7 @@ def app_main():
     try:
         app.start()
     except Exception as e:
-        traceback.print_exc(file=sys.stderr)
+        logger.exception("Could not start FS-UAE Launcher")
         import fsui
 
         if "--no-gui" in sys.argv:
@@ -59,7 +65,7 @@ def app_main():
             "Please launch it again.\n\n" + str(error),
             "FS-UAE Launcher",
         )
-    print("app_main done")
+    logger.debug("app_main done")
 
 
 help_text = f"""\

@@ -1,6 +1,6 @@
+import logging
 import os
 import shutil
-import traceback
 import zlib
 from fsbc.resources import Resources
 import fsui
@@ -9,6 +9,8 @@ from fsgs.FSGSDirectories import FSGSDirectories
 from launcher.res import gettext
 from fsui.extra.iconheader import IconHeader
 from workspace.ui.theme import WorkspaceTheme
+
+logger = logging.getLogger(__name__)
 
 
 class ADFCreatorWindow(fsui.Window):
@@ -96,7 +98,7 @@ class ADFCreatorWindow(fsui.Window):
         self.update_name_suggestion()
 
     def __del__(self):
-        print("ADFCreator.__del__")
+        logger.debug("ADFCreator.__del__")
 
     def update_name_suggestion(self):
         k = 1
@@ -133,8 +135,8 @@ class ADFCreatorWindow(fsui.Window):
         self.dialog.show()
 
     def on_dialog_accepted(self):
-        print("accepted")
-        print(self.dialog)
+        logger.debug("accepted")
+        logger.debug(f"{self.dialog}")
         self.set_path(self.dialog.get_path())
         self.dialog = None
 
@@ -142,7 +144,7 @@ class ADFCreatorWindow(fsui.Window):
         try:
             self.create_disk_file()
         except Exception as e:
-            traceback.print_exc()
+            logger.exception("Could not create the disk image")
             self.show_error(repr(e))
 
     def show_error(self, message):
@@ -173,8 +175,7 @@ class ADFCreatorWindow(fsui.Window):
         try:
             f = open(path_partial, "wb")
         except Exception:
-            print("error opening", path)
-            traceback.print_exc()
+            logger.exception(f"Error opening {path}")
             return self.show_error(gettext("Could not open file for writing"))
 
         try:
@@ -183,7 +184,7 @@ class ADFCreatorWindow(fsui.Window):
             elif disk_type == 1:
                 self.create_extended_adf(f)
         except Exception:
-            traceback.print_exc()
+            logger.exception("Error writing the disk image")
             try:
                 f.close()
             except Exception:
@@ -198,8 +199,7 @@ class ADFCreatorWindow(fsui.Window):
             try:
                 shutil.move(path_partial, path)
             except Exception:
-                print("error moving", path_partial, path)
-                traceback.print_exc()
+                logger.exception(f"Error moving {path_partial} to {path}")
                 return self.show_error(gettext("Error moving file into place"))
 
         self.show_success(gettext("Disk image created") + ": " + name)

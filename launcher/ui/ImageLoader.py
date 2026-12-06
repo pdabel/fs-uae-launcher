@@ -1,11 +1,13 @@
+import logging
 import threading
-import traceback
 import weakref
 
 import fsui
 from .Constants import Constants
 from ..launcher_signal import LauncherSignal
 from fsgs.imagecache import get_file_for_sha1_cached
+
+logger = logging.getLogger(__name__)
 
 
 class ImageLoader(object):
@@ -20,20 +22,20 @@ class ImageLoader(object):
         LauncherSignal.add_listener("quit", self)
 
     def stop(self):
-        print("[IMAGES] ImageLoader.stop")
+        logger.debug("ImageLoader.stop")
         with self.requests_lock:
             self.stop_flag = True
             self.requests_condition.notify()
 
     def on_quit_signal(self):
-        print("[IMAGES] ImageLoader.on_quit_signal")
+        logger.debug("ImageLoader.on_quit_signal")
         self.stop_flag = True
 
     def image_loader_thread(self):
         try:
             self._image_loader_thread()
         except Exception:
-            traceback.print_exc()
+            logger.exception("Image loader thread failed")
 
     def load_image(self, path="", sha1="", size=None, on_load=None, **kwargs):
         request = ImageLoadRequest()
@@ -71,7 +73,7 @@ class ImageLoader(object):
         try:
             self._fill_request(request)
         except Exception:
-            traceback.print_exc()
+            logger.exception("Could not fill image request")
 
     @staticmethod
     def get_cache_path_for_sha1(request, sha1):
@@ -97,9 +99,9 @@ class ImageLoader(object):
             path = request.path
         if not path:
             return
-        print("[IMAGES] Loading", request.path)
+        logger.debug(f"Loading {request.path}")
         image = fsui.Image(path)
-        print(image.size, request.size)
+        logger.debug(f"{image.size} {request.size}")
         if request.size is not None:
             dest_size = request.size
         else:

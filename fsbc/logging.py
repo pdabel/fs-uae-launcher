@@ -5,22 +5,10 @@ import threading
 
 import re
 import time
-from datetime import datetime, timezone
 from typing import Optional, TextIO
 
 import fsboot
-
-
-def utc_timestamp(epoch: float) -> str:
-    """ISO 8601, UTC, milliseconds, e.g. 2026-12-02T21:18:22.791Z. UTC keeps
-    logs from different machines and time zones comparable."""
-    t = datetime.fromtimestamp(epoch, timezone.utc)
-    return t.strftime("%Y-%m-%dT%H:%M:%S.") + f"{t.microsecond // 1000:03d}Z"
-
-
-def line_prefix(epoch: float) -> str:
-    return f"[{utc_timestamp(epoch)}] - "
-
+from fsboot import line_prefix, utc_timestamp  # noqa: F401
 
 # using this lock to serialize logging from different threads
 lock = threading.RLock()
@@ -54,6 +42,9 @@ class FileOutput(object):
     def __init__(self, file_obj):
         self.file = file_obj
         self.new_line = True
+        # Set while a log record is written, so its line is stamped with
+        # the time of the event rather than the time of writing.
+        self.record_time: Optional[float] = None
 
     def flush(self):
         return self.file.flush()
@@ -70,7 +61,10 @@ class FileOutput(object):
             return
 
         if self.new_line:
-            self.file.write(line_prefix(time.time()).encode("ASCII"))
+            t = self.record_time
+            if t is None:
+                t = time.time()
+            self.file.write(line_prefix(t).encode("ASCII"))
 
         self.file.write(msg)
         self.new_line = msg.endswith(b"\n")
@@ -95,6 +89,7 @@ class NullOutput(object):
 # letters and digits only, so the pattern can't backtrack exponentially.
 _SECRET_WORD = r"(?:password|token|authorization|auth(?!or)|email|username)"
 _SECRET_SUFFIX = r"(?:[_-][A-Za-z0-9]+)*"
+_SECRET_KEY_RE = re.compile(_SECRET_WORD + _SECRET_SUFFIX + "$", re.IGNORECASE)
 
 _SECRET_RE = re.compile(
     r"""
@@ -124,7 +119,7 @@ _QUOTED_ARG_RE = re.compile(
     r"""
     (?P<quote>["'])
     (?P<key>
-        -{0,2}(?:[A-Za-z0-9]+[_-])*
+        -{0,2}(?:[A-Za-z0-9]+[:_-])*
         """
     + _SECRET_WORD
     + _SECRET_SUFFIX
@@ -136,6 +131,13 @@ _QUOTED_ARG_RE = re.compile(
     """,
     re.IGNORECASE | re.VERBOSE,
 )
+
+
+def is_secret_key(name: str) -> bool:
+    """True for names such as netplay_password or GITHUB_TOKEN, using the
+    same words redact_secrets masks. Callers log "***" instead of the value,
+    since a value with spaces or commas can't be fully masked as text."""
+    return _SECRET_KEY_RE.search(name) is not None
 
 
 def redact_secrets(text: str) -> str:
@@ -183,6 +185,20 @@ class _LockedStreamHandler(logging.StreamHandler):
             super().emit(record)
 
 
+class _FileHandler(_LockedStreamHandler):
+    """Stamps the record's line in the file with the record's own time,
+    matching the console even for records replayed later."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        output = self.stream
+        with lock:
+            output.record_time = record.created
+            try:
+                super().emit(record)
+            finally:
+                output.record_time = None
+
+
 class _ConsoleFormatter(logging.Formatter):
     # The file gets its prefix from FileOutput; the console needs its own.
     def __init__(self) -> None:
@@ -205,6 +221,26 @@ def _release_capture(stream: object) -> TextIO:
                     pass
         return original
     return stream  # type: ignore[return-value]
+
+
+def _replay_early_records(
+    handlers: list[logging.Handler], console_handler: logging.Handler
+) -> None:
+    """Writes out fsboot's start-up records (sys.path, base_dir, ...), which
+    are logged before this setup runs and would otherwise be lost."""
+    early = fsboot.early_records
+    logging.getLogger("fsboot").removeHandler(early)
+    for record in early.records:
+        for handler in handlers:
+            # Early warnings were already shown on the console.
+            if (
+                handler is console_handler
+                and record.levelno >= logging.WARNING
+            ):
+                continue
+            if record.levelno >= handler.level:
+                handler.handle(record)
+    early.records.clear()
 
 
 def setup_logging(
@@ -257,7 +293,7 @@ def setup_logging(
     if file_output is not None:
         # The same FileOutput as the stdout capture: shared timestamp prefix
         # and ordering with stray print() output.
-        file_handler = _LockedStreamHandler(file_output)  # type: ignore
+        file_handler = _FileHandler(file_output)  # type: ignore
         file_handler.setLevel(logging.DEBUG)
         file_handler.setFormatter(file_formatter)
         handlers.append(file_handler)
@@ -265,6 +301,7 @@ def setup_logging(
     for handler in handlers:
         handler.addFilter(redact)
         root.addHandler(handler)
+    _replay_early_records(handlers, console_handler)
 
     for noisy in ("urllib3", "PIL", "asyncio"):
         logging.getLogger(noisy).setLevel(logging.WARNING)

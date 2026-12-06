@@ -1,3 +1,4 @@
+import logging
 from launcher.database_refresh import DatabaseRefreshTask
 import fsui
 from fsui.extra.iconheader import IconHeader
@@ -6,6 +7,8 @@ from launcher.res import gettext
 from launcher.ui.widgets import CloseButton
 from workspace.ui.theme import WorkspaceTheme
 
+logger = logging.getLogger(__name__)
+
 
 class RefreshWindow(fsui.Window):
     @classmethod
@@ -13,7 +16,7 @@ class RefreshWindow(fsui.Window):
         return fsui.open_window_instance(cls, parent)
 
     def __init__(self, parent=None):
-        print("RefreshWindow parent =", parent)
+        logger.debug(f"RefreshWindow parent = {parent}")
         title = gettext("Updating Database")
         super().__init__(parent, title, maximizable=False)
         self.set_icon(fsui.Icon("refresh", "pkg:workspace"))
@@ -55,10 +58,10 @@ class RefreshWindow(fsui.Window):
         self.task.start()
 
     def __del__(self):
-        print("RefreshWindow.__del__")
+        logger.debug("RefreshWindow.__del__")
 
     def on_close(self):
-        print("RefreshWindow.on_close")
+        logger.debug("RefreshWindow.on_close")
         self.task.stop()
 
     def on_abort_activated(self):

@@ -1,12 +1,13 @@
 import io
+import logging
 import os
 import shutil
 import tempfile
-import traceback
 import warnings
 from collections import defaultdict
 
 import fsboot
+from fsbc.logging import redact_secrets
 from fsbc.resources import Resources
 from fsbc.settings import Settings
 from fsbc.system import System
@@ -19,19 +20,7 @@ from fsgs.plugins.pluginmanager import PluginManager, Executable
 from fsgs.refreshratetool import RefreshRateTool
 from fsgs.util.gamenameutil import GameNameUtil
 
-
-class GameDriverLogger:
-    def debug(self, message):
-        print("[DEBUG]", message)
-
-    def info(self, message):
-        print("[INFO]", message)
-
-    def warning(self, message):
-        print("[WARNING]", message)
-
-    def error(self, message):
-        print("[ERROR]", message)
+logger = logging.getLogger(__name__)
 
 
 # noinspection PyMethodMayBeStatic
@@ -41,7 +30,6 @@ class GameDriver:
     def __init__(self, fsgc):
         self.fsgc = fsgc
         self.files = GameFiles(fsgc)
-        self.logger = GameDriverLogger()
         self.emulator = Emulator("no-emulator")
 
         self.options = defaultdict(str)
@@ -95,8 +83,7 @@ class GameDriver:
                 with open(pid_file, "w") as f:
                     f.write(f"{process.pid}")
             except Exception:
-                traceback.print_exc()
-                print("WARNING: Error writing emulator PID file")
+                logger.exception("Error writing emulator PID file")
 
     @classmethod
     def remove_emulator_pid_file(cls, pid_file):
@@ -105,8 +92,7 @@ class GameDriver:
         try:
             os.remove(pid_file)
         except Exception:
-            traceback.print_exc()
-            print("WARNING: Error removing emulator PID file")
+            logger.exception("Error removing emulator PID file")
 
     def wait(self):
         result = self.emulator.process.wait()
@@ -136,31 +122,27 @@ class GameDriver:
         if port.type_option:
             type_value = self.options[port.type_option]
             if type_value:
-                print(
-                    "[INPUT] Port option",
-                    port.type_option,
-                    "was set to",
-                    type_value,
+                logger.debug(
+                    f"Port option {port.type_option} was set to {type_value}",
                 )
             else:
-                print("[INPUT] No value specified for", port.type_option)
+                logger.debug(f"No value specified for {port.type_option}")
 
             if not type_value:
                 type_value = port_info.get("type_default", "")
                 if not type_value:
-                    print(
-                        "[INPUT] Could not find default for", port.type_option
+                    logger.warning(
+                        f"Could not find default for {port.type_option}"
                     )
             for j, port_type in enumerate(port.types):
-                print("[INPUT]", j, port_type["type"])
+                logger.debug(f"{j} {port_type['type']}")
                 if type_value == port_type["type"]:
-                    print("[INPUT] Set index", j, "for type", type_value)
+                    logger.debug(f"Set index {j} for type {type_value}")
                     port.index = j
                     break
             else:
-                print(
-                    "[INPUT] WARNING: Could not find index for type",
-                    type_value,
+                logger.warning(
+                    f"Could not find index for type {type_value}",
                 )
         self.ports.append(port)
 
@@ -309,7 +291,9 @@ class GameDriver:
     def screen_refresh_rate_for_monitor(cls, monitor):
         screens, _ = cls._screens()
         for i, screen in enumerate(screens):
-            print(f"Screen {i} refresh rate (Qt) = {screen.refreshRate()}")
+            logger.debug(
+                f"Screen {i} refresh rate (Qt) = {screen.refreshRate()}"
+            )
         if not screens:
             return 0
         index = cls.screen_index_for_monitor(monitor)
@@ -322,9 +306,9 @@ class GameDriver:
         xrandr_screens = refresh_rate_tool.screens_xrandr()
         rect = cls.screen_rect_for_monitor(monitor)
         for screen in xrandr_screens:
-            print(
+            logger.debug(
                 f"Screen {screen} refresh rate (Xrandr) = "
-                f"{xrandr_screens[screen]['refresh_rate']}"
+                f"{xrandr_screens[screen]['refresh_rate']}",
             )
         for screen in xrandr_screens:
             if rect == screen:
@@ -474,7 +458,7 @@ class GameDriver:
         if env.get("FSGS_FULLSCREEN_RECT", ""):
             # Already specified externally, so we just use
             # the existing values...
-            print("using existing fullscreen rect")
+            logger.debug("using existing fullscreen rect")
         else:
             env["FSGS_FULLSCREEN_RECT"] = f"{x},{y},{w},{h}"
 
@@ -492,27 +476,27 @@ class GameDriver:
                     # Already specified externally, so we just use
                     # the existing values...
                     pass
-                    print("using existing fullscreen window rect")
+                    logger.debug("using existing fullscreen window rect")
                 else:
                     env[key] = f"{x},{y},{w},{h}"
-            print("fullscreen rect:", env.get("FSGS_GEOMETRY", ""))
+            logger.debug(f"fullscreen rect: {env.get('FSGS_GEOMETRY', '')}")
             # SDL 1.2 multi-display support. Hopefully, SDL's display
             # enumeration is the same as QT's.
             env["SDL_VIDEO_FULLSCREEN_DISPLAY"] = str(self.screen_index())
 
             if fullscreen_mode == "window":
-                print("using fullscreen window mode")
+                logger.debug("using fullscreen window mode")
                 env["FSGS_FULLSCREEN"] = "1"
             else:
                 del env["FSGS_WINDOW"]
                 if fullscreen_mode == "fullscreen":
-                    print("using fullscreen (legacy) mode")
+                    logger.debug("using fullscreen (legacy) mode")
                     env["FSGS_FULLSCREEN"] = "2"
                 else:
-                    print("using fullscreen desktop mode")
+                    logger.debug("using fullscreen desktop mode")
                     env["FSGS_FULLSCREEN"] = "3"
         else:
-            print("using window mode (no fullscreen)")
+            logger.debug("using window mode (no fullscreen)")
             env["FSGS_FULLSCREEN"] = "0"
 
         if self.stretching() == self.STRETCH_FILL_SCREEN:
@@ -543,7 +527,7 @@ class GameDriver:
             env["HOME"] = self.home.path
 
         if self.options[Option.G_SYNC] == "0":
-            print("[VIDEO] Disabling G-Sync (Might only work on Linux)")
+            logger.debug("Disabling G-Sync (Might only work on Linux)")
             env["__GL_GSYNC_ALLOWED"] = "0"
 
         if not self._allow_gsync:
@@ -633,7 +617,9 @@ class GameDriver:
         args.extend(self.emulator.args)
 
         if "SDL_VIDEODRIVER" in os.environ:
-            print("SDL_VIDEODRIVER was present in environment, removing!")
+            logger.debug(
+                "SDL_VIDEODRIVER was present in environment, removing!"
+            )
             del os.environ["SDL_VIDEODRIVER"]
 
         env = os.environ.copy()
@@ -643,13 +629,12 @@ class GameDriver:
             self.prepare_emulator_skin(env)
         if env_vars:
             env.update(env_vars)
-        print("")
-        for key in sorted(env.keys()):
-            print("[ENV]", key, ":", repr(env[key]))
-        print("")
+        # Names only: this is the whole process environment, whose values
+        # may hold unrelated credentials. Values the launcher adds itself
+        # are logged where they are set.
+        logger.debug(f"Environment variables: {', '.join(sorted(env))}")
         for arg in args:
-            print("[ARG]", repr(arg))
-        print("")
+            logger.debug(f"Argument: {redact_secrets(repr(arg))}")
 
         kwargs = {}
         if env is not None:
@@ -658,8 +643,7 @@ class GameDriver:
             kwargs["cwd"] = cwd
         else:
             kwargs["cwd"] = self.cwd.path
-        print("[CWD]", kwargs["cwd"])
-        print("")
+        logger.debug(f"cwd: {kwargs['cwd']}")
         if System.windows:
             kwargs["close_fds"] = True
         current_task.set_progress(f"Starting {emulator}")
@@ -735,27 +719,27 @@ class GameDriver:
         return None
 
     def set_vsync(self, vsync):
-        print("GameRunner - set vsync to", vsync)
+        logger.debug(f"GameRunner - set vsync to {vsync}")
         self.__vsync = vsync
 
     def abort(self):
-        print("GameRunner.abort - WARNING: not implemented")
+        logger.warning("GameRunner.abort - not implemented")
 
     def cheats_file(self, name):
         dev_path = os.path.join("..", "cheats", name)
         if os.path.exists(dev_path):
-            print("Found cheats file:", dev_path)
+            logger.debug(f"Found cheats file: {dev_path}")
             return dev_path
         try:
             plugin = PluginManager.instance().plugin("Cheats")
         except LookupError:
-            print("No cheats plugin found")
+            logger.debug("No cheats plugin found")
             return None
         path = plugin.data_file_path(name)
         if os.path.exists(path):
-            print("Found cheats file:", path)
+            logger.debug(f"Found cheats file: {path}")
             return path
-        print("No cheats file found:", name)
+        logger.debug(f"No cheats file found: {name}")
         return None
 
     @property
@@ -831,15 +815,15 @@ class TemporaryItem:
         self.delete()
 
     def delete(self):
-        print("[DRIVER] TemporaryItem.delete")
+        logger.debug("TemporaryItem.delete")
         assert self.root is None
         if self._path is None:
             return
         if os.environ.get("FSGS_CLEANUP", "") == "0":
-            print("[DRIVER] NOTICE: keeping temp files around...")
+            logger.debug("NOTICE: keeping temp files around...")
             return
         if self._path:
-            print("[DRIVER] Removing", self._path)
+            logger.debug(f"Removing {self._path}")
             shutil.rmtree(self._path)
             self._path = None
 

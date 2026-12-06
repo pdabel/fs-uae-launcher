@@ -1,3 +1,4 @@
+import logging
 import socket
 import sys
 
@@ -31,3 +32,31 @@ def test_positional_command_sets_up_logging_like_app_option(
     assert names == ["list-plugins"]
     assert sys.argv == ["fs-uae-launcher"]
     assert len(started) == 1
+
+
+class _StopHere(Exception):
+    pass
+
+
+def test_launcher_logs_argument_names_without_values(monkeypatch, caplog):
+    import launcher.launcherapp
+    from launcher.apps import fs_uae_launcher
+
+    def stop():
+        raise _StopHere()
+
+    monkeypatch.setattr(launcher.launcherapp, "LauncherApp", stop)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["fs-uae-launcher", "--settings:database-password=two words"],
+    )
+    caplog.set_level(logging.DEBUG, logger=fs_uae_launcher.__name__)
+
+    try:
+        fs_uae_launcher.app_main()
+    except _StopHere:
+        pass
+
+    assert "--settings:database-password" in caplog.text
+    assert "two" not in caplog.text and "words" not in caplog.text

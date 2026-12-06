@@ -1,11 +1,13 @@
+import logging
 import os
 import hashlib
-import traceback
 from fsgs.amiga.adf import ADFFile
 from .workbenchdata import wb_204_startup_sequence, wb_204_files
 from .workbenchdata import wb_204_floppies
 from .workbenchdata import wb_300_startup_sequence, wb_300_files
 from .workbenchdata import wb_300_floppies
+
+logger = logging.getLogger(__name__)
 
 
 class WorkbenchExtractor(object):
@@ -48,7 +50,7 @@ class WorkbenchExtractor(object):
                 )
 
     def copy_workbench_file(self, name, sha1, dest_path, floppies):
-        print("copying workbench file", name)
+        logger.debug(f"copying workbench file {name}")
         if not os.path.exists(os.path.dirname(dest_path)):
             os.makedirs(os.path.dirname(dest_path))
 
@@ -68,7 +70,7 @@ class WorkbenchExtractor(object):
                 try:
                     input_stream = self.fsgs.file.open(path)
                 except Exception:
-                    traceback.print_exc()
+                    logger.exception(f"Could not open floppy {path}")
                 else:
                     wb_data = input_stream.read()
                     adf = ADFFile(wb_data)

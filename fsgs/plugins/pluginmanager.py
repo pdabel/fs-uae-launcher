@@ -2,11 +2,11 @@ import logging
 import os
 import platform
 import subprocess
-import traceback
 from configparser import ConfigParser, NoSectionError
 from operator import attrgetter
 
 import fsboot
+from fsbc.logging import redact_secrets
 from fsbc.util import Version
 
 from fsbc.system import System, windows, linux
@@ -17,7 +17,7 @@ X86_64_MACHINES = ["x86_64", "x86-64", "amd64"]
 X86_ANY_MACHINES = X86_MACHINES + X86_64_MACHINES
 ARM64_MACHINES: list[str] = ["arm64", "aarch64"]
 
-logger = logging.getLogger("PLUGINS")
+logger = logging.getLogger(__name__)
 
 known_plugin_versions = {
     "CAPSImg": "5.1fs3",
@@ -205,7 +205,7 @@ class Executable:
         self.path = path
 
     def popen(self, args, env=None, **kwargs):
-        logger.info(f"[EXECUTE] {self.path} {args!r}")
+        logger.debug(f"Executing {self.path} {redact_secrets(repr(args))}")
         args = [self.path] + args
         if os.environ.get("FSGS_STRACE", "") == "1":
             args.insert(0, "strace")
@@ -320,8 +320,7 @@ class PluginManager:
                 try:
                     plugin = self.load_plugin(plugin_dir)
                 except Exception:
-                    logger.debug(f"Could not load {plugin_dir}")
-                    traceback.print_exc()
+                    logger.exception(f"Could not load {plugin_dir}")
                     continue
                 if plugin is None:
                     logger.debug(f"No plugin in {plugin_dir}")

@@ -1,4 +1,5 @@
 import hashlib
+import logging
 import os
 import shutil
 from uuid import NAMESPACE_URL, uuid4, uuid5
@@ -10,6 +11,8 @@ from fsgs.FSGSDirectories import FSGSDirectories
 from fsgs.network import fs_uae_url_from_sha1_and_name
 from fsgs.option import Option
 from fsgs.plugins.pluginmanager import PluginManager
+
+logger = logging.getLogger(__name__)
 
 
 class OfflineModeException(Exception):
@@ -28,24 +31,20 @@ def raise_exception_in_offline_mode():
 class Downloader(object):
     @classmethod
     def check_terms_accepted(cls, download_file, download_terms):
-        print(
-            "[DOWNLOADER] check_terms_accepted", download_file, download_terms
-        )
+        logger.debug(f"Check terms accepted {download_file} {download_terms}")
         uuid = str(uuid5(NAMESPACE_URL, download_file + download_terms))
         path = cls.get_cache_path(uuid)
-        print("[DOWNLOADER] check_terms_accepted", path)
+        logger.debug(f"Check terms accepted path {path}")
         return os.path.exists(path)
 
     @classmethod
     def set_terms_accepted(cls, download_file, download_terms):
-        print(
-            "[DOWNLOADER] set_terms_accepted",
-            repr(download_file),
-            repr(download_terms),
+        logger.debug(
+            f"Set terms accepted {download_file!r} {download_terms!r}"
         )
         uuid = str(uuid5(NAMESPACE_URL, download_file + download_terms))
         path = cls.get_cache_path(uuid)
-        print("[DOWNLOADER] set_terms_accepted", path)
+        logger.debug(f"Set terms accepted path {path}")
         with open(path, "wb") as _:
             pass
 
@@ -68,10 +67,10 @@ class Downloader(object):
 
     @classmethod
     def cache_file_from_url(cls, url, download=True, auth=None):
-        print("[DOWNLOADER] cache_file_from_url", url)
+        logger.debug(f"Cache file from url {url}")
         cache_path = cls.get_url_cache_path(url)
         if os.path.exists(cache_path):
-            print("[DOWNLOADER] (in cache)")
+            logger.debug(f"Already in cache: {url}")
             # so we later can delete least accessed files in cache...
             os.utime(cache_path, None)
             return cache_path
@@ -92,8 +91,8 @@ class Downloader(object):
 
     @classmethod
     def install_file_from_url(cls, url, path):
-        print("[DOWNLOADER] install_file_from_url", url)
-        print(repr(path))
+        logger.debug(f"Install file from url {url}")
+        logger.debug(f"Install path {path!r}")
         if not os.path.exists(os.path.dirname(path)):
             os.makedirs(os.path.dirname(path))
         cache_path = cls.cache_file_from_url(url)
@@ -103,9 +102,8 @@ class Downloader(object):
 
     @classmethod
     def install_file_by_sha1(cls, sha1, name, path):
-        print("[DOWNLOADER] install_file_by_sha1", sha1)
-
-        print(repr(path))
+        logger.debug(f"Install file by sha1 {sha1}")
+        logger.debug(f"Install path {path!r}")
         if not os.path.exists(os.path.dirname(path)):
             os.makedirs(os.path.dirname(path))
 
@@ -129,13 +127,13 @@ class Downloader(object):
 
         cache_path = cls.get_cache_path(sha1)
         if os.path.exists(cache_path):
-            print("[CACHE]", cache_path)
+            logger.debug(f"Using cached file {cache_path}")
             shutil.copy(cache_path, path)
             # so we later can delete least accessed files in cache...
             os.utime(cache_path, None)
             return
         url = cls.sha1_to_url(sha1, name)
-        print("[DOWNLOADER]", url)
+        logger.debug(f"Downloading {url}")
         raise_exception_in_offline_mode()
         r = requests.get(url, stream=True)
         try:
@@ -149,7 +147,7 @@ class Downloader(object):
         finally:
             r.close()
         if h.hexdigest() != sha1:
-            print("error: downloaded sha1 is", h.hexdigest(), "- wanted", sha1)
+            logger.error(f"Downloaded sha1 is {h.hexdigest()}, wanted {sha1}")
             raise Exception("sha1 of downloaded file does not match")
 
         # Atomic "copy" to cache location

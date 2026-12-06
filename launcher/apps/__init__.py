@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
+import logging
 import sys
 
 import launcher.version
+
+logger = logging.getLogger(__name__)
 
 
 def find_app(app):
@@ -64,6 +67,6 @@ def main():
     )
 
     if app_main is None:
-        print("No valid app specified", file=sys.stderr)
+        logger.error("No valid app specified")
         sys.exit(1)
     app_main()

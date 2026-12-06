@@ -1,6 +1,6 @@
+import logging
 import queue
 import threading
-import traceback
 
 import fsui
 from fsbc.application import call_after
@@ -19,6 +19,8 @@ from launcher.ui.skin import Skin
 from launcher.ui.VariantsBrowser import VariantsBrowser
 from launcher.ui.behaviors.configbehavior import ConfigBehavior
 from launcher.ui.newbutton import NewButton
+
+logger = logging.getLogger(__name__)
 
 
 class VariantRatingQueue:
@@ -60,7 +62,7 @@ class VariantRatingQueue:
                         database.rollback()
                     raise
             except Exception:
-                traceback.print_exc()
+                logger.exception("Could not rate variant")
                 call_after(self._failed)
             else:
                 call_after(self._applied, variant_uuid, like_rating)
@@ -213,7 +215,7 @@ class ConfigurationsPanel(fsui.Panel):
         LauncherSettings.set("config_search", text)
 
     def on_game_list_changed(self):
-        print("ConfigurationsPanel.on_game_list_changed!")
+        logger.debug("ConfigurationsPanel.on_game_list_changed!")
         self.text_field.set_text("")
 
 

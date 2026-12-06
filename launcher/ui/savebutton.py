@@ -1,3 +1,4 @@
+import logging
 import os
 import io
 import time
@@ -13,6 +14,8 @@ from launcher.ui.IconButton import IconButton
 from fsgs.Database import Database
 from fsgs.FSGSDirectories import FSGSDirectories
 from fsgs.filedatabase import FileDatabase
+
+logger = logging.getLogger(__name__)
 
 
 class SaveButton(IconButton):
@@ -30,13 +33,13 @@ class SaveButton(IconButton):
             self.enable(value == "1")
 
     def on_activate(self):
-        print("SaveButton.on_activate")
+        logger.debug("SaveButton.on_activate")
         # try:
         self.save_config()
 
     @staticmethod
     def save_config():
-        print("SaveButton.save_config")
+        logger.debug("SaveButton.save_config")
         if fsgs.amiga.cd_checksums_pending:
             # The previous CD is still set until the new CD's checksum is
             # ready, so saving now would write the wrong CD to this config.
@@ -51,7 +54,7 @@ class SaveButton(IconButton):
 
         name = LauncherSettings.get("config_name").strip()
         if not name:
-            print("no config_name")
+            logger.warning("no config_name")
             fsui.show_error(
                 gettext(
                     "Please enter a name for the configuration before saving."
@@ -84,7 +87,7 @@ class SaveButton(IconButton):
 
         file_database = FileDatabase.get_instance()
         scanner = ConfigurationScanner()
-        print("[save config] adding config", path)
+        logger.info(f"adding config {path}")
         file_database.delete_file(path=path)
         with open(path, "rb") as f:
             sha1 = hashlib.sha1(f.read()).hexdigest()

@@ -1,5 +1,8 @@
+import logging
 import weakref
 from launcher.launcher_settings import LauncherSettings
+
+logger = logging.getLogger(__name__)
 
 
 class SettingsBehavior:
@@ -11,9 +14,9 @@ class SettingsBehavior:
         try:
             parent.destroyed.connect(self.on_parent_destroyed)
         except AttributeError:
-            print(
-                "WARNING: SettingsBehavior without remove_listener "
-                "implementation"
+            logger.warning(
+                f"SettingsBehavior on {type(parent).__name__} without "
+                "remove_listener implementation"
             )
         for name in names:
             # Broadcast initial value

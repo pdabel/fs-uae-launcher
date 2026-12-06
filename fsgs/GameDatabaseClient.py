@@ -1,4 +1,7 @@
+import logging
 import random
+
+logger = logging.getLogger(__name__)
 
 
 class GameDatabaseClient(object):
@@ -192,7 +195,9 @@ class GameDatabaseClient(object):
             if not recursive:
                 return values
             if parent_uuid:
-                print("cannot find parent for", game_id, parent_uuid)
+                logger.warning(
+                    f"cannot find parent for {game_id} {parent_uuid}"
+                )
                 cursor.execute(
                     self.database.query("SELECT id FROM game WHERE uuid = %s"),
                     (parent_uuid,),

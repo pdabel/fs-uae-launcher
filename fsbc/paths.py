@@ -1,4 +1,5 @@
 import functools
+import logging
 import os
 import sys
 import unicodedata
@@ -6,6 +7,8 @@ import unicodedata
 import fsboot
 from fsbc.settings import Settings
 from fsbc.system import windows, macosx
+
+logger = logging.getLogger(__name__)
 
 
 class Paths(object):
@@ -56,9 +59,9 @@ class Paths(object):
             # is an URI, and not a path, so we do not do anything with it
             return path
         if force_real_case:
-            print("before", path)
+            logger.debug("before %s", path)
             path = cls.get_real_case(path)
-            print("after", path)
+            logger.debug("after %s", path)
         if default_dir is not None:
             default_dir += "/"
             if path.startswith(default_dir):
