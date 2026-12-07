@@ -97,7 +97,15 @@ class QtMessageShutdownTest(TestCase):
         # A separate process, because the failure is a segfault on exit.
         with tempfile.TemporaryDirectory() as home:
             result = subprocess.run(
-                [sys.executable, "-c", _WARN_DURING_SHUTDOWN],
+                [
+                    sys.executable,
+                    "-c",
+                    _WARN_DURING_SHUTDOWN,
+                    # The child does not load conftest.py, so a local
+                    # Portable.ini in the checkout would send it to the
+                    # developer's real profile. --base-dir wins over it.
+                    f"--base-dir={os.path.join(home, 'FS-UAE')}",
+                ],
                 cwd=Path(__file__).resolve().parents[2],
                 env=dict(os.environ, HOME=home, QT_QPA_PLATFORM="offscreen"),
                 capture_output=True,
