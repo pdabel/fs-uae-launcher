@@ -51,6 +51,15 @@ File: root [conftest.py](/conftest.py), which already sets `FS_UAE_BASE_DIR`.
    `fsboot.base_dir()` resolves to the `FS_UAE_BASE_DIR` folder, so this
    fails loudly if the isolation breaks again.
 
+   The guard tests plant a synthetic `Portable.ini` (under `tmp_path`, with
+   `fsboot.executable_dir` patched to it) and clear `portable_dir`'s cache,
+   so they fail on a clean checkout too if the patch is removed. Without
+   the planted file they would pass in CI either way.
+
+   `fsui/test/test_qt_messages.py` runs a child Python that does not load
+   `conftest.py`. It passes `--base-dir=<temp dir>`, which wins over a
+   local `Portable.ini`, so the child cannot touch the developer's profile.
+
 ### Commit 2: Run the Qt tests in light mode whatever the desktop uses
 
 File: the same root `conftest.py`, before any Qt application exists.
