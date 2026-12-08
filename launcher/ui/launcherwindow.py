@@ -214,7 +214,7 @@ class LauncherWindow(fsui.Window):
         self.books[column].set_page(0)
 
     def create_menu(self):
-        menu = fsui.PopupMenu()
+        menu = fsui.Menu()
 
         if LauncherSettings.get(Option.DATABASE_AUTH):
             menu.add_item(

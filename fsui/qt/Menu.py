@@ -1,25 +1,9 @@
-import weakref
-from fsui.qt import QMenu, QCursor, QPoint
-
-
-class AutoCloseMenu(QMenu):
-    def mousePressEvent(self, event):
-        parent = self._parent()
-        # noinspection PyArgumentList
-        c = QCursor.pos()
-        p = parent.widget().mapToGlobal(QPoint(0, 0))
-        s = parent.get_size()
-        if p.x() <= c.x() < p.x() + s[0] and p.y() <= c.y() < p.y() + s[1]:
-            # We want to close the menu (and not re-open it) if we click
-            # on the widget used to open the menu.
-            pass
-        super().mousePressEvent(event)
+from fsui.qt import QMenu
 
 
 class Menu:
-    def __init__(self, implementation=QMenu):
-        self.qmenu = implementation()
-        pass
+    def __init__(self):
+        self.qmenu = QMenu()
 
     def is_open(self):
         return self.qmenu.isVisible()
@@ -42,12 +26,3 @@ class Menu:
 
     def add_separator(self):
         self.qmenu.addSeparator()
-
-    def set_parent(self, parent):
-        self._parent = weakref.ref(parent)
-        self.qmenu._parent = weakref.ref(parent)
-
-
-class PopupMenu(Menu):
-    def __init__(self):
-        super().__init__(implementation=AutoCloseMenu)
