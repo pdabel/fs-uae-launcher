@@ -3119,11 +3119,8 @@ class TestDashboard(WidgetTestCase):
         owner = Mock(books=[None, Mock(), Mock()])
         pages = []
 
-        def register_page(column, content_class, icon_name, title, tooltip=""):
+        def register_page(column, content_class):
             pages.append(content_class)
-            LauncherWindow._add_page(
-                owner, owner.books[column], Mock(), icon_name, title, tooltip
-            )
 
         owner.add_page.side_effect = register_page
         owner.add_scroll_page.side_effect = register_page
