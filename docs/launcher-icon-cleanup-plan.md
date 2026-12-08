@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress: steps 1-5 done |
+| **Status** | Done: steps 1-7 on `fix/icon-clean-up`. Step 7 is the documentation: `docs/dead-code-cleanup.md` (Phase 4) and `docs/architecture.md` (Icons) |
 | **Date** | 2026-12-08 (merges the two plans written on 2026-12-07) |
 | **Branch** | `fix/icon-clean-up` |
 
