@@ -144,8 +144,8 @@ class KickstartStatusGroup(fsui.Group):
         fsui.Group.__init__(self, parent)
         self.layout = fsui.HorizontalLayout()
 
-        self.ok_image = fsui.Image("launcher:res/ok_emblem.png")
-        self.na_image = fsui.Image("launcher:res/na_emblem.png")
+        self.ok_image = fsui.Image("launcher:res/16x16/ok_emblem.png")
+        self.na_image = fsui.Image("launcher:res/16x16/na_emblem.png")
 
         self.icon = fsui.ImageView(self, self.na_image)
         self.layout.add(self.icon)

@@ -34,13 +34,13 @@ class LobbyServersGroup(fsui.Group):
         buttons = fsui.VerticalLayout()
         row.add(buttons, fill=True)
 
-        add_button = IconButton(self, "add_button.png")
+        add_button = IconButton(self, "16x16/add_button.png")
         add_button.set_tooltip(gettext("Add Lobby Server"))
         add_button.activated.connect(self.on_add_button)
         buttons.add(add_button)
         buttons.add_spacer(10)
 
-        self.remove_button = IconButton(self, "remove_button.png")
+        self.remove_button = IconButton(self, "16x16/remove_button.png")
         self.remove_button.set_tooltip(gettext("Remove Lobby Server"))
         self.remove_button.disable()
         self.remove_button.activated.connect(self.on_remove_button)

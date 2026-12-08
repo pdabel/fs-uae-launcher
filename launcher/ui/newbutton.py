@@ -6,7 +6,7 @@ from launcher.ui.IconButton import IconButton
 
 class NewButton(IconButton):
     def __init__(self, parent):
-        super().__init__(parent, "new_button.png")
+        super().__init__(parent, "16x16/new_button.png")
         self.set_tooltip(gettext("New Config"))
 
     def on_activate(self):

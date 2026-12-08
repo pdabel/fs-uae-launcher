@@ -30,13 +30,13 @@ class FloppySelector(fsui.Panel):
         self.config_value_implicit = ""
         self.__platform = ""
 
-        self.eject_button = IconButton(self, "eject_button.png")
+        self.eject_button = IconButton(self, "16x16/eject_button.png")
         self.eject_button.set_tooltip(gettext("Eject"))
         self.eject_button.activated.connect(self.on_eject)
 
         self.text_field = fsui.TextField(self, "", read_only=True)
 
-        self.browse_button = IconButton(self, "browse_file_16.png")
+        self.browse_button = IconButton(self, "16x16/browse_file_16.png")
         self.browse_button.set_tooltip(gettext("Browse for File"))
         self.browse_button.activated.connect(self.on_browse)
 

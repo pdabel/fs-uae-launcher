@@ -31,7 +31,7 @@ class VariantsBrowser(fsui.ItemChoice):
 
         self.up_icon = fsui.Image("launcher:res/16x16/thumb_up_mod.png")
         self.down_icon = fsui.Image("launcher:res/16x16/thumb_down_mod.png")
-        self.fav_icon = fsui.Image("launcher:res/rating_fav_16.png")
+        self.fav_icon = fsui.Image("launcher:res/16x16/rating_fav_16.png")
 
         LauncherSettings.add_listener(self)
         LauncherSignal.add_listener("variant_rating", self)

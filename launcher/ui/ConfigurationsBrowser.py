@@ -63,7 +63,7 @@ class ConfigurationsBrowser(fsui.VerticalItemView):
         fsui.VerticalItemView.__init__(self, parent)
         self.items = []
         self.game_icon = fsui.Image("launcher:res/16x16/controller.png")
-        self.config_icon = fsui.Image("launcher:res/fsuae_config_16.png")
+        self.config_icon = fsui.Image("launcher:res/16x16/fsuae_config_16.png")
         LauncherSettings.add_listener(self)
         self.update_search()
 

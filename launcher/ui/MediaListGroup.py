@@ -55,17 +55,17 @@ class MediaListGroup(fsui.Group):
             hori_layout.add(save_disk_check_box, margin_right=20)
             PlatformEnableBehavior(save_disk_check_box, platforms=platforms)
 
-        clear_button = IconButton(self, "clear_button.png")
+        clear_button = IconButton(self, "16x16/clear_button.png")
         clear_button.set_tooltip(gettext("Clear List"))
         clear_button.activated.connect(self.on_clear_list)
         PlatformEnableBehavior(clear_button, platforms=platforms)
         hori_layout.add(clear_button, margin_right=10)
-        remove_button = IconButton(self, "remove_button.png")
+        remove_button = IconButton(self, "16x16/remove_button.png")
         remove_button.set_tooltip(gettext("Remove Selected Files"))
         remove_button.activated.connect(self.on_remove_button)
         PlatformEnableBehavior(remove_button, platforms=platforms)
         hori_layout.add(remove_button, margin_right=10)
-        add_button = IconButton(self, "add_button.png")
+        add_button = IconButton(self, "16x16/add_button.png")
         add_button.set_tooltip(gettext("Add Files to List"))
         add_button.activated.connect(self.on_add_button)
         PlatformEnableBehavior(add_button, platforms=platforms)
@@ -75,9 +75,9 @@ class MediaListGroup(fsui.Group):
         PlatformEnableBehavior(self.list_view, platforms=platforms)
         self.list_view.on_activate_item = self.on_activate_item
         if self.cd_mode:
-            self.default_icon = fsui.Image("launcher:res/cdrom_16.png")
+            self.default_icon = fsui.Image("launcher:res/16x16/cdrom_16.png")
         else:
-            self.default_icon = fsui.Image("launcher:res/floppy_16.png")
+            self.default_icon = fsui.Image("launcher:res/16x16/floppy_16.png")
         self.layout.add(
             self.list_view, expand=True, fill=True, margin=10, margin_top=0
         )

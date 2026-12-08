@@ -24,7 +24,7 @@ class ImportGroup(fsui.Group):
         self.layout.add(icon_layout, fill=True)
         icon_layout.add_spacer(20)
         if self.type == self.AMIGA_FOREVER:
-            image = fsui.Image("launcher:res/amiga_forever_group.png")
+            image = fsui.Image("launcher:res/48x48/amiga_forever_group.png")
         else:
             image = fsui.Image("launcher:res/kickstart.png")
         self.image_view = fsui.ImageView(self, image)
