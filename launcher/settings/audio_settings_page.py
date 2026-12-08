@@ -8,8 +8,7 @@ class AudioSettingsPage(SettingsPage):
         super().__init__(parent)
         gettext("Audio Settings")
         title = gettext("Audio")
-        subtitle = ""
-        self.add_header(title, subtitle)
+        self.add_header(title)
 
         self.add_option("volume")
         self.add_option("stereo_separation")

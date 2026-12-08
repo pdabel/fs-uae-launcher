@@ -10,11 +10,7 @@ class AdvancedSettingsPage(SettingsPage):
     def __init__(self, parent):
         super().__init__(parent)
         title = gettext("Advanced")
-        subtitle = gettext(
-            "Specify global options and settings which does "
-            "not have UI controls"
-        )
-        self.add_header(title, subtitle)
+        self.add_header(title)
 
         label = fsui.MultiLineLabel(
             self,

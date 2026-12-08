@@ -127,16 +127,6 @@ class ConfigurationsPanel(fsui.Panel):
             )
             self.text_field.setClearButtonEnabled(True)
             vert_layout.add(self.text_field, fill=True, margin=10)
-        elif VariantsBrowser.use_horizontal_layout():
-            # window is big enough to use fixed size
-            self.text_field.set_min_width(229)
-            hor_layout.add(
-                self.text_field,
-                expand=False,
-                margin=10,
-                margin_top=0,
-                margin_bottom=0,
-            )
         else:
             hor_layout.add(
                 self.text_field,

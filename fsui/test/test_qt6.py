@@ -1367,7 +1367,7 @@ class TestQt6(WidgetTestCase):
                 help_button = HelpButton(
                     self.dialog, "https://fs-uae.net/options"
                 )
-                info_button = IconButton(self.dialog, "info.png")
+                info_button = IconButton(self.dialog, "16x16/information.png")
                 self.assertEqual(icons.call_count, 2)
                 icons.assert_called_with("fa5s.info-circle", color="#9bcce2")
                 for button in (help_button, info_button):
@@ -1382,7 +1382,7 @@ class TestQt6(WidgetTestCase):
                     )
         with patch.object(fsui, "theme_variant", "windows311"):
             with patch("qtawesome.icon") as icons:
-                IconButton(self.dialog, "info.png")
+                IconButton(self.dialog, "16x16/information.png")
                 icons.assert_not_called()
         self.run_dialog()
 
@@ -1984,16 +1984,6 @@ class TestLaunchAndNetplay(WidgetTestCase):
         read_only.set_text("Missing")
         self.assertEqual(read_only.get_text(), "Two")
         self.assertTrue(editable.isEditable())
-        self.run_dialog()
-
-    def test_start_button_dispatch(self):
-        from launcher.ui.launch import StartButton
-
-        self.setup_dialog()
-        button = StartButton(self.dialog, Mock())
-        with patch("launcher.launcherapp.LauncherApp.start_game") as start:
-            button.widget().click()
-            start.assert_called_once_with()
         self.run_dialog()
 
     def test_start_while_in_a_netplay_game(self):

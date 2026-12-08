@@ -8,8 +8,7 @@ class VideoSettingsPage(SettingsPage):
         super().__init__(parent)
         gettext("Video Settings")
         title = gettext("Video")
-        subtitle = ""
-        self.add_header(title, subtitle)
+        self.add_header(title)
         self.layout.add(
             fsui.MultiLineLabel(
                 self,

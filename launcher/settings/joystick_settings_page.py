@@ -15,10 +15,7 @@ class JoystickSettingsPage(SettingsPage):
     def __init__(self, parent):
         super().__init__(parent)
         title = gettext("Controllers")
-        subtitle = gettext(
-            "Configure joysticks and set preferred joystick " "devices"
-        )
-        self.add_header(title, subtitle)
+        self.add_header(title)
 
         label = fsui.Label(
             self, gettext("Double-click a controller to configure it:")

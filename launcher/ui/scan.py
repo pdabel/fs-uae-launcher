@@ -10,12 +10,6 @@ TIMER_INTERVAL = 100
 
 
 class ScanDialog(fsui.Window):
-    @classmethod
-    def refresh_game_database(cls, window):
-        return cls(
-            window, minimal=True, interactive=False, scan_for_files=False
-        )
-
     def __init__(
         self, parent, minimal=False, interactive=True, scan_for_files=True
     ):

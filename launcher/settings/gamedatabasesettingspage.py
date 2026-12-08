@@ -8,8 +8,7 @@ class GameDatabaseSettingsPage(SettingsPage):
         super().__init__(parent)
         gettext("Game Database Settings")
         title = gettext("Game Database")
-        subtitle = ""
-        self.add_header(title, subtitle)
+        self.add_header(title)
 
         self.add_option(Option.DATABASE_SHOW_GAMES)
         self.add_option(Option.DATABASE_SHOW_ADULT)

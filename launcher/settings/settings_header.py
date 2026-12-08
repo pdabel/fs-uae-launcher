@@ -1,10 +1,8 @@
 import fsui
-from fsbc.util import unused
 
 
 class SettingsHeader(fsui.Group):
-    def __init__(self, parent, title, subtitle=""):
-        unused(subtitle)
+    def __init__(self, parent, title):
         fsui.Group.__init__(self, parent)
         self.layout = fsui.HorizontalLayout()
 

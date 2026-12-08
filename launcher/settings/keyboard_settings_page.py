@@ -7,8 +7,7 @@ class KeyboardSettingsPage(SettingsPage):
         super().__init__(parent)
         gettext("Keyboard Settings")
         title = gettext("Keyboard")
-        subtitle = ""
-        self.add_header(title, subtitle)
+        self.add_header(title)
 
         self.add_option("keyboard_input_grab")
         self.add_option("full_keyboard")

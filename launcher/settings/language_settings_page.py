@@ -8,8 +8,7 @@ class LanguageSettingsPage(SettingsPage):
     def __init__(self, parent):
         super().__init__(parent)
         title = gettext("Language")
-        subtitle = gettext("Set language for FS-UAE applications")
-        self.add_header(title, subtitle)
+        self.add_header(title)
 
         hori_layout = fsui.HorizontalLayout()
         self.layout.add(hori_layout, fill=True)

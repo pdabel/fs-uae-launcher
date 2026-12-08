@@ -11,10 +11,7 @@ class ScanSettingsPage(SettingsPage):
         super().__init__(parent)
         gettext("File Database Settings")
         title = gettext("File Database")
-        subtitle = gettext(
-            "Choose what folders you want to scan for Amiga " "files"
-        )
-        self.add_header(title, subtitle)
+        self.add_header(title)
 
         self.layout.add(
             fsui.MultiLineLabel(

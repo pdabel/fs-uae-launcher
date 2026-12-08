@@ -9,8 +9,7 @@ class AdvancedVideoSettingsPage(SettingsPage):
         super().__init__(parent)
         gettext("Advanced Video Settings")
         title = gettext("Advanced Video")
-        subtitle = ""
-        self.add_header(title, subtitle)
+        self.add_header(title)
 
         self.add_option(Option.FULLSCREEN_MODE)
         self.add_option(Option.VIDEO_FORMAT)

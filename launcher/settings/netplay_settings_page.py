@@ -9,8 +9,7 @@ class NetplaySettingsPage(SettingsPage):
         super().__init__(parent)
         gettext("Net Play Settings")
         title = gettext("Net Play")
-        subtitle = ""
-        self.add_header(title, subtitle)
+        self.add_header(title)
 
         self.add_option("netplay_name")
         self.add_option("netplay_tag")

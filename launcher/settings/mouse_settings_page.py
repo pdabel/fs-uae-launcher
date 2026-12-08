@@ -7,8 +7,7 @@ class MouseSettingsPage(SettingsPage):
         super().__init__(parent)
         gettext("Mouse Settings")
         title = gettext("Mouse")
-        subtitle = ""
-        self.add_header(title, subtitle)
+        self.add_header(title)
 
         self.add_option("automatic_input_grab")
         self.add_option("initial_input_grab")

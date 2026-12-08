@@ -7,8 +7,7 @@ class WHDLoadSettingsPage(SettingsPage):
     def __init__(self, parent):
         super().__init__(parent)
         title = gettext("WHDLoad")
-        subtitle = gettext("Options for WHDLoad support in FS-UAE Launcher")
-        self.add_header(title, subtitle)
+        self.add_header(title)
 
         label = fsui.MultiLineLabel(
             self,
