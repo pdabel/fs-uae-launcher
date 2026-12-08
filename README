@@ -53,6 +53,13 @@ passed 10 focused Python compatibility tests (one subprocess ResourceWarning),
 and initialized Qt 6.12 offscreen. Full-suite, native desktop, and frozen-build
 validation on 3.15 remain pending.
 
+### lhafile On Python 3.15
+
+`lhafile` (needed for `.lha` archives) has no prebuilt wheel for Python 3.15,
+so it is compiled during installation. Without it the launcher still runs, but
+logs `LhaFile module import problem` and skips `.lha` files. See
+[docs/compiling.md](docs/compiling.md#lhafile-on-python-315) for the steps.
+
 ## Requirements
 
 FS-UAE Launcher uses Qt 6 through `PySide6` (its essential modules are

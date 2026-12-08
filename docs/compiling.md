@@ -51,6 +51,19 @@ compatibility tests, and constructed an offscreen PySide6/Qt 6.12 application.
 The test run emitted one subprocess ResourceWarning. These checks do not
 validate the full test suite, native desktop behavior, or frozen builds.
 
+### lhafile On Python 3.15
+
+`lhafile` publishes no Python 3.15 wheel, so installing it compiles a C
+extension. Install a compiler first, then install the locked version into the
+environment:
+
+    sudo apt install build-essential
+    venv-3.15/bin/python -m pip install lhafile==0.3.1
+    venv-3.15/bin/python -c "import lhafile, lzhlib"
+
+The uv-managed interpreter above includes the Python headers. With any other
+Python 3.15, also install its development headers.
+
 Frozen builds use PyInstaller through `fsbuild/build`, `fsbuild/bundle`, and
 `fsbuild/archive`, as shown in the platform workflows under `.github/workflows`.
 `fsbuild/version` adds the branch name to the version (`3.1.57-main`), with
