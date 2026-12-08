@@ -16,8 +16,8 @@ class SettingsPage(fsui.Panel):
         self.options_on_page = set()
         self.option_groups = []
 
-    def add_header(self, icon, title, subtitle=""):
-        self.icon_header = SettingsHeader(self, icon, title, subtitle)
+    def add_header(self, title, subtitle=""):
+        self.icon_header = SettingsHeader(self, title, subtitle)
         self.layout.add(self.icon_header, fill=True, margin_bottom=20)
 
     def add_option(self, name, description=""):

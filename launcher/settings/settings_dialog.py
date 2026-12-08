@@ -40,80 +40,78 @@ class SettingsDialog(PagedDialog):
         self.add_page(
             gettext("Common"),
             LanguageSettingsPage,
-            fsui.Icon("language-settings", "pkg:workspace"),
+            "fa5s.globe",
             bold=True,
         )
         self.add_page(
             gettext("Controllers"),
             JoystickSettingsPage,
-            fsui.Icon("gamepad", "pkg:workspace"),
+            "fa5s.gamepad",
         )
         self.add_page(
             gettext("Plugins"),
             PluginsSettingsPage,
-            fsui.Icon("settings", "pkg:workspace"),
+            "fa5s.cog",
         )
         self.add_page(
             gettext("Advanced"),
             AdvancedSettingsPage,
-            fsui.Icon("settings", "pkg:workspace"),
+            "fa5s.cog",
         )
         self.add_page(
             "FS-UAE",
             FSUAESettingsPage,
-            fsui.Icon("fs-uae", "pkg:launcher"),
+            "fa5s.microchip",
             bold=True,
         )
         self.add_page(
             gettext("Keyboard"),
             KeyboardSettingsPage,
-            fsui.Icon("keyboard-settings", "pkg:workspace"),
+            "fa5s.keyboard",
         )
         self.add_page(
             gettext("Mouse"),
             MouseSettingsPage,
-            fsui.Icon("mouse-settings", "pkg:workspace"),
+            "fa5s.mouse",
         )
         self.add_page(
             gettext("Audio"),
             AudioSettingsPage,
-            fsui.Icon("audio-settings", "pkg:workspace"),
+            "fa5s.volume-up",
         )
         self.add_page(
             gettext("Video"),
             VideoSettingsPage,
-            fsui.Icon("video-settings", "pkg:workspace"),
+            "fa5s.desktop",
         )
         self.add_page(
             gettext("Advanced Video"),
             AdvancedVideoSettingsPage,
-            fsui.Icon("video-settings", "pkg:workspace"),
+            "fa5s.desktop",
         )
         self.add_page(
             f"{fsgs.product} Launcher",
             LauncherSettingsPage,
-            fsui.Icon("fs-uae-launcher", "pkg:launcher"),
+            "fa5s.home",
             bold=True,
         )
         self.add_page(
             gettext("File Database"),
             ScanSettingsPage,
-            fsui.Icon("indexing-settings", "pkg:workspace"),
+            "fa5s.folder-open",
         )
         self.add_page(
             gettext("Game Database"),
             GameDatabaseSettingsPage,
-            fsui.Icon("database-settings", "pkg:workspace"),
+            "fa5s.database",
         )
         if LauncherSettings.get(Option.NETPLAY_FEATURE) != "0":
             self.add_page(
                 gettext("Net Play"),
                 NetplaySettingsPage,
-                fsui.Icon("netplay-settings", "pkg:workspace"),
+                "fa5s.network-wired",
             )
-        self.add_page(
-            "WHDLoad", WHDLoadSettingsPage, fsui.Icon("hd", "pkg:launcher")
-        )
+        self.add_page("WHDLoad", WHDLoadSettingsPage, "fa5s.hdd")
 
         # Old texts
         gettext("Advanced")
@@ -149,27 +147,10 @@ class SettingsDialog(PagedDialog):
     def _style_navigation(self):
         from launcher.ui.navigation_icons import navigation_icon
 
-        names = {
-            "language-settings": "fa5s.globe",
-            "gamepad": "fa5s.gamepad",
-            "settings": "fa5s.cog",
-            "fs-uae": "fa5s.microchip",
-            "keyboard-settings": "fa5s.keyboard",
-            "mouse-settings": "fa5s.mouse",
-            "audio-settings": "fa5s.volume-up",
-            "video-settings": "fa5s.desktop",
-            "fs-uae-launcher": "fa5s.home",
-            "indexing-settings": "fa5s.folder-open",
-            "database-settings": "fa5s.database",
-            "netplay-settings": "fa5s.network-wired",
-            "hd": "fa5s.hdd",
-        }
         for index, item in enumerate(self.page_titles):
-            icon = item["icon"]
-            if icon is not None:
-                self.list_view.model().item(index).setIcon(
-                    navigation_icon(names.get(icon.name, "fa5s.cog"))
-                )
+            self.list_view.model().item(index).setIcon(
+                navigation_icon(item["icon_name"])
+            )
 
     def __page_changed(self):
         index = self.get_index()

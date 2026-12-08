@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | In progress: step 1 done |
+| **Status** | In progress: steps 1 and 2 done |
 | **Date** | 2026-12-08 (merges the two plans written on 2026-12-07) |
 | **Branch** | `fix/icon-clean-up` |
 

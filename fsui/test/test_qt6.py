@@ -4068,9 +4068,6 @@ class TestDashboard(WidgetTestCase):
                             self.assertEqual(window.get_index(), index)
                             self.assertIs(window.page, window.pages[index])
                             self.assertFalse(window.page.widget().isHidden())
-                            self.assertIsNone(
-                                window.page.icon_header.image_view
-                            )
                             self.assertEqual(
                                 window.page.icon_header.title_label.font().pixelSize(),
                                 25,

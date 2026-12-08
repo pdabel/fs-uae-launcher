@@ -6,10 +6,9 @@ from launcher.settings.settings_page import SettingsPage
 class WHDLoadSettingsPage(SettingsPage):
     def __init__(self, parent):
         super().__init__(parent)
-        icon = fsui.Icon("settings", "pkg:workspace")
         title = gettext("WHDLoad")
         subtitle = gettext("Options for WHDLoad support in FS-UAE Launcher")
-        self.add_header(icon, title, subtitle)
+        self.add_header(title, subtitle)
 
         label = fsui.MultiLineLabel(
             self,

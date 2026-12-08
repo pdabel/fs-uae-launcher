@@ -51,17 +51,9 @@ class PagedDialog(fsui.Window):
         v_layout = fsui.VerticalLayout()
         h_layout.add(v_layout, fill=True, expand=True)
 
-        use_scrolling = False
-        if use_scrolling:
-            scroll_area = fsui.VerticalScrollArea(self)
-            self.page_container = fsui.Panel(scroll_area)
-            self.page_container.layout = fsui.VerticalLayout()
-            scroll_area.set_widget(self.page_container)
-            v_layout.add(scroll_area, fill=True, expand=True)
-        else:
-            self.page_container = fsui.Panel(self)
-            self.page_container.layout = fsui.VerticalLayout()
-            v_layout.add(self.page_container, fill=True, expand=True)
+        self.page_container = fsui.Panel(self)
+        self.page_container.layout = fsui.VerticalLayout()
+        v_layout.add(self.page_container, fill=True, expand=True)
 
         self.page_titles = []
         self.pages = []
@@ -169,8 +161,10 @@ class PagedDialog(fsui.Window):
                 return i
         return None
 
-    def add_page(self, title, function, icon=None, bold=False):
-        self.page_titles.append({"label": title, "icon": icon, "bold": bold})
+    def add_page(self, title, function, icon_name=None, bold=False):
+        self.page_titles.append(
+            {"label": title, "icon_name": icon_name, "bold": bold}
+        )
         self.pages.append(function)
         self.list_view.set_items(self.page_titles)
 
