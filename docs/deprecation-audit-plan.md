@@ -11,10 +11,10 @@
 
 | | |
 | --- | --- |
-| **Next action** | Step 2. Ask before starting it. |
+| **Next action** | Step 3. |
 | **Branch** | `fix/deprecations-190`, for steps 1-7 and 10. Steps 8 and 9 get their own branches from `main`. |
 | **Uncommitted work** | None |
-| **Last session** | 2026-12-09: plan reviewed against `066c1017` and split into steps. Step 1 done and reviewed; gate passes on both versions (502 Python tests, 97 Qt). |
+| **Last session** | 2026-12-09: plan reviewed against `066c1017` and split into steps. Steps 1-2 done and reviewed; gate passes on both versions (502 Python tests, 101 Qt). |
 
 To resume, tell Claude: *"Continue issue #190 from `docs/deprecation-audit-plan.md`."*
 
@@ -25,7 +25,7 @@ Status is one of: To do, In progress, Awaiting commit, Done, Blocked, Deferred.
 | Step | Work | Model | Needs | Status | Commit |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Replace `cElementTree` | Haiku | | Done | "Replace the deprecated cElementTree import" |
-| 2 | Replace `QCheckBox.stateChanged` | Sonnet | | To do | |
+| 2 | Replace `QCheckBox.stateChanged` | Sonnet | | Done | "Replace the deprecated checkbox signal" |
 | 3 | Modernise `typing` aliases, enable the Ruff rules | Haiku | Step 1 | To do | |
 | 4 | Move the ADF and HDF creators off `Button.clicked` | Sonnet | | To do | |
 | 5 | Remove the unused project-owned shims | Sonnet | Step 4 | To do | |
@@ -343,7 +343,7 @@ steps.
   The module only writes XML with it (`write_dat_file`).
   [Import](../fsgs/ogd/GameDatabaseSynchronizer.py#L5) ·
   [Python documentation](https://docs.python.org/3.12/library/xml.etree.elementtree.html)
-- [ ] (Step 2) **`QCheckBox.stateChanged(int)`.** The shared checkbox wrapper connects
+- [x] (Step 2) **`QCheckBox.stateChanged(int)`.** The shared checkbox wrapper connects
   to this signal, deprecated since Qt 6.9. Switch to `checkStateChanged`
   through the existing Qt import surface and preserve the wrapper's
   argument-free `changed` signal and its inhibition behavior. A PySide6

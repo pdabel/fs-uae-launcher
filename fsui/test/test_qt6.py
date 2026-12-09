@@ -685,6 +685,65 @@ class TestQt6(WidgetTestCase):
             self.assertTrue(all(value is None for value in selected))
         self.run_dialog()
 
+    def test_checkbox_click_emits_changed_once_per_toggle(self):
+        self.setup_dialog()
+        checkbox = fsui.CheckBox(self.dialog, "Option")
+        emitted = []
+        checkbox.changed.connect(lambda: emitted.append(None))
+        checkbox.click()
+        self.assertTrue(checkbox.is_checked())
+        self.assertEqual(len(emitted), 1)
+        checkbox.click()
+        self.assertFalse(checkbox.is_checked())
+        self.assertEqual(len(emitted), 2)
+        self.run_dialog()
+
+    def test_checkbox_check_emits_only_on_change(self):
+        self.setup_dialog()
+        checkbox = fsui.CheckBox(self.dialog, "Option")
+        emitted = []
+        checkbox.changed.connect(lambda: emitted.append(None))
+        checkbox.check(True)
+        self.assertEqual(len(emitted), 1)
+        checkbox.check(True)
+        self.assertEqual(len(emitted), 1)
+        checkbox.check(False)
+        self.assertEqual(len(emitted), 2)
+        checkbox.check(False)
+        self.assertEqual(len(emitted), 2)
+        self.run_dialog()
+
+    def test_checkbox_constructed_checked_is_silent(self):
+        calls = []
+
+        # A listener connected after construction could not see a signal
+        # emitted during it, so record in on_changed itself.
+        class RecordingCheckBox(fsui.CheckBox):
+            def on_changed(self):
+                calls.append(None)
+
+        self.setup_dialog()
+        checkbox = RecordingCheckBox(self.dialog, "Option", check=True)
+        self.assertTrue(checkbox.is_checked())
+        self.assertEqual(calls, [])
+        # The connection is live once construction is done.
+        checkbox.check(False)
+        self.assertEqual(len(calls), 1)
+        self.run_dialog()
+
+    def test_checkbox_inhibit_suppresses_changed(self):
+        self.setup_dialog()
+        checkbox = fsui.CheckBox(self.dialog, "Option")
+        emitted = []
+        checkbox.changed.connect(lambda: emitted.append(None))
+        with checkbox.changed.inhibit:
+            checkbox.check(True)
+        self.assertTrue(checkbox.is_checked())
+        self.assertEqual(emitted, [])
+        checkbox.check(False)
+        self.assertEqual(len(emitted), 1)
+        self.run_dialog()
+
     def test_modern_dark_palette(self):
         from fsui.qt import QPalette
         from fsui.qt.modern_theme import apply_modern_theme
