@@ -14,7 +14,6 @@ import logging
 import os
 import sys
 import zipfile
-import zlib
 
 logger = logging.getLogger(__name__)
 
@@ -51,80 +50,36 @@ class ZipFile(zipfile.ZipFile):
         return names
 
 
-def _get_compressor(compress_type):
-    if compress_type == zipfile.ZIP_DEFLATED:
-        return zlib.compressobj(9, zlib.DEFLATED, -15)
-    # noinspection PyProtectedMember,PyUnresolvedReferences
-    return zipfile._get_compressor_fspy(compress_type)
-
-
-def create_deterministic_archive(
-    src, dst, fix_pyc_timestamps=False, torrentzip=False
-):
-    sz = ZipFile(src, "r")
-    # Sort and remove duplicates
-    names = sorted(set(sz.namelist()), key=str.lower)
-    dz = ZipFile(dst, "w")
-    for name in names:
-        data = sz.read(name)
-        if name.endswith(".pyc") and fix_pyc_timestamps:
-            data = data[0:4] + b"\x00\x00\x00\x00" + data[8:]
-        zinfo = zipfile.ZipInfo()
-        zinfo.filename = name
-        zinfo.date_time = (1996, 12, 24, 23, 32, 00)
-        zinfo.compress_type = zipfile.ZIP_DEFLATED
-        zinfo.create_system = 0
-        zinfo.create_version = 0
-        zinfo.extract_version = 20
-        zinfo.flag_bits = 2
-        if torrentzip:
-            zinfo.external_attr = 0
-        else:
+def create_deterministic_archive(src, dst, fix_pyc_timestamps=False):
+    # Both archives are closed by the with blocks, even if a write fails.
+    with ZipFile(src, "r") as sz, ZipFile(dst, "w") as dz:
+        # Sort and remove duplicates so the output does not depend on the
+        # source's entry order.
+        names = sorted(set(sz.namelist()), key=str.lower)
+        for name in names:
+            data = sz.read(name)
+            # Zero the pyc mtime field (bytes 4 to 7) when requested.
+            if name.endswith(".pyc") and fix_pyc_timestamps:
+                data = data[0:4] + b"\x00\x00\x00\x00" + data[8:]
+            zinfo = zipfile.ZipInfo()
+            zinfo.filename = name
+            zinfo.date_time = (1996, 12, 24, 23, 32, 00)
+            zinfo.compress_type = zipfile.ZIP_DEFLATED
+            zinfo.create_system = 0
+            zinfo.create_version = 0
+            zinfo.extract_version = 20
+            zinfo.flag_bits = 2
             zinfo.external_attr = (0o644 & 0xFFFF) << 16
             if name.endswith("/"):
+                # MS-DOS directory attribute, so directory entries are
+                # recognised as directories.
                 zinfo.external_attr |= 0x10
-        try:
-            if torrentzip:
-                # noinspection PyProtectedMember
-                zipfile._get_compressor_fspy = zipfile._get_compressor
-                zipfile._get_compressor = _get_compressor
             dz.writestr(zinfo, data)
-        finally:
-            if torrentzip:
-                # noinspection PyProtectedMember,PyUnresolvedReferences
-                zipfile._get_compressor = zipfile._get_compressor_fspy
-                # noinspection PyProtectedMember,PyUnresolvedReferences
-                del zipfile._get_compressor_fspy
-    sz.close()
-    if torrentzip:
-        # Placeholder for the CRC-32 of the central directory records.
-        dz.comment = b"TORRENTZIPPED-XXXXXXXX"
-    dz.close()
-    if torrentzip:
-        with open(dst, "r+b") as f:
-            f.seek(-22 - 2 - 4 - 4, 2)
-            size = (
-                f.read(1)[0]
-                + f.read(1)[0] * 256
-                + f.read(1)[0] * 256**2
-                + f.read(1)[0] * 256**2
-            )
-            socd = (
-                f.read(1)[0]
-                + f.read(1)[0] * 256
-                + f.read(1)[0] * 256**2
-                + f.read(1)[0] * 256**2
-            )
-            f.seek(socd)
-            data = f.read(size)
-            checksum = zlib.crc32(data)
-            f.seek(-8, 2)
-            f.write(f"{checksum:X}".encode("ASCII"))
 
 
-def convert_deterministic_archive(
-    src, fix_pyc_timestamps=False, torrentzip=False
-):
+def convert_deterministic_archive(src, fix_pyc_timestamps=False):
+    # Write beside the source and rename over it, so a failed conversion
+    # leaves the original archive untouched.
     tmp = os.path.join(
         os.path.dirname(src), ".~" + os.path.basename(src) + ".tmp"
     )
@@ -133,7 +88,6 @@ def convert_deterministic_archive(
             src,
             tmp,
             fix_pyc_timestamps=fix_pyc_timestamps,
-            torrentzip=torrentzip,
         )
         os.remove(src)
         os.rename(tmp, src)
@@ -149,21 +103,15 @@ def main():
             if "--fix-pyc-timestamps" in sys.argv:
                 sys.argv.remove("--fix-pyc-timestamps")
                 fix_pyc_timestamps = True
-            torrentzip = False
-            if "--torrentzip" in sys.argv:
-                sys.argv.remove("--torrentzip")
-                torrentzip = True
             if len(sys.argv) == 3:
                 convert_deterministic_archive(
                     sys.argv[2],
-                    torrentzip=torrentzip,
                     fix_pyc_timestamps=fix_pyc_timestamps,
                 )
             else:
                 create_deterministic_archive(
                     sys.argv[2],
                     sys.argv[3],
-                    torrentzip=torrentzip,
                     fix_pyc_timestamps=fix_pyc_timestamps,
                 )
 

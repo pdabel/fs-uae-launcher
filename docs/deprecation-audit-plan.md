@@ -11,10 +11,10 @@
 
 | | |
 | --- | --- |
-| **Next action** | Step 7. |
+| **Next action** | Step 10. |
 | **Branch** | `fix/deprecations-190`, for steps 1-7 and 10. Steps 8 and 9 get their own branches from `main`. |
 | **Uncommitted work** | None |
-| **Last session** | 2026-12-09: plan reviewed against `066c1017` and split into steps. Steps 1-6 done and reviewed; gate passes on both versions (502 Python tests, 102 Qt). |
+| **Last session** | 2026-12-09: plan reviewed against `066c1017` and split into steps. Steps 1-7 done and reviewed; gate passes on both versions (505 Python tests, 102 Qt). |
 
 To resume, tell Claude: *"Continue issue #190 from `docs/deprecation-audit-plan.md`."*
 
@@ -30,7 +30,7 @@ Status is one of: To do, In progress, Awaiting commit, Done, Blocked, Deferred.
 | 4 | Move the ADF and HDF creators off `Button.clicked` | Sonnet | | Done | "Use Button.activated in the disk creators" |
 | 5 | Remove the unused project-owned shims | Sonnet | Step 4 | Done | "Remove the unused deprecated aliases" |
 | 6 | Settle the widget and listener aliases | Haiku | Decision A | Done | "Keep the widget and listener aliases in use" |
-| 7 | Remove the broken TorrentZip mode | Haiku | Decision B; step 3 | To do | |
+| 7 | Remove the broken TorrentZip mode | Haiku | Decision B; step 3 | Done | "Remove the broken TorrentZip mode" |
 | 8 | Migrate notarization to `notarytool` | Sonnet | Decision C; step 3 | To do | |
 | 9 | Use a supported Go toolchain everywhere | Sonnet | Decision D | To do | |
 | 10 | Make the workflows' apt commands consistent | Haiku | | To do | |
@@ -327,7 +327,7 @@ steps.
   [App caller](../fsbuild/notarize#L19) ·
   [DMG caller](../fsbuild/__init__.py#L578) ·
   [Apple migration guide](https://developer.apple.com/documentation/technotes/tn3147-migrating-to-the-latest-notarization-tool)
-- [ ] (Step 7) **TorrentZip compatibility.** The optional `deterministic --torrentzip`
+- [x] (Step 7) **TorrentZip compatibility.** The optional `deterministic --torrentzip`
   mode replaces CPython's private `zipfile._get_compressor` with a
   one-argument function. The installed Python 3.15.1 passed two arguments
   and raised `TypeError` on a one-file fixture. The regular deterministic
