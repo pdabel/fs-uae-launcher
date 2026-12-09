@@ -10,7 +10,7 @@ verify_ssl = true
 [dev-packages]
 # The Format job runs this black; its style only changes between major
 # (yearly) releases.
-black = "~=26.10"
+black = "~=26.12"
 mypy = "~=2.4"
 pyinstaller = "~=6.22"
 pytest = "~=9.2"
@@ -27,7 +27,7 @@ qtawesome = "~=1.4"
 requests = "~=2.34"
 # .lha archives (fsgs.archive); without it they are skipped. Wheels up to
 # CPython 3.13; newer Pythons build it from source.
-lhafile = "~=0.3.1"
+lhafile = "~=0.4.1"
 
 [requires]
 python_version = "3.12"
