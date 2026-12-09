@@ -257,7 +257,6 @@ class Window(QObject):
     def real_widget(self):
         return self._real_widget
 
-    # DEPRECATED
     def get_container(self):
         return self.real_widget()
 
@@ -413,37 +412,20 @@ class Window(QObject):
             self.layout.set_size(self.get_size())
             self.layout.update()
 
-    # DEPRECATED
     def resize(self, width, height):
         self.set_size((width, height))
 
-    # DEPRECATED
     def get_size(self):
         return self.size()
 
     def get_window(self):
         return self.top_level()
 
-    # DEPRECATED
     def get_position(self):
         return self.position()
 
-    # DEPRECATED
-    def maximized(self):
-        return self.is_maximized()
-
-    # DEPRECATED
     def get_parent(self):
         return None
 
-    # DEPRECATED
-    def set_icon_from_path(self, _):
-        pass
-
-    # DEPRECATED
-    def get_title(self):
-        return self.title()
-
-    # DEPRECATED
     def maximize(self, maximize=True):
         return self.set_maximized(maximize)

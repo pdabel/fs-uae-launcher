@@ -218,26 +218,17 @@ class Widget(QObject):
     def is_mouse_over(self):
         return self.widget().underMouse()
 
-    # DEPRECATED
     def get_parent(self):
         return self.parent()
 
-    # DEPRECATED
-    def visible(self):
-        return self.is_visible()
-
-    # DEPRECATED
     def get_font(self):
         return self.font()
 
-    # DEPRECATED
     def show_or_hide(self, show=True):
         self.set_visible(show)
 
-    # DEPRECATED
     def get_position(self):
         return self.position()
 
-    # DEPRECATED
     def get_size(self) -> tuple[int, int]:
         return self.size()
