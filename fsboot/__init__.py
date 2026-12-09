@@ -8,16 +8,16 @@ import time
 from configparser import ConfigParser
 from datetime import datetime, timezone
 from functools import lru_cache
-from typing import Dict, List, Optional
+from typing import Optional
 
 # The original argument list at boot time, before any modifications
-_argv: List[str] = []
+_argv: list[str] = []
 
 # The current directory when the application was started
 _cwd = os.getcwd()
 
 # Key-value store
-_values: Dict[str, str] = {}
+_values: dict[str, str] = {}
 
 logger = logging.getLogger(__name__)
 perf_counter_epoch = time.perf_counter()
@@ -45,7 +45,7 @@ class EarlyRecords(logging.Handler):
 
     def __init__(self) -> None:
         super().__init__(logging.DEBUG)
-        self.records: List[logging.LogRecord] = []
+        self.records: list[logging.LogRecord] = []
 
     def emit(self, record: logging.LogRecord) -> None:
         if len(self.records) < self.limit:

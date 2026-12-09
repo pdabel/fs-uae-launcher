@@ -6,9 +6,21 @@ target-version = "py312"
 line-length = 79
 
 [tool.ruff.lint]
-# Ruff's defaults (pycodestyle errors and Pyflakes), string formatting, and
-# no print() for diagnostics (T20).
-select = ["E4", "E7", "E9", "F", "T20", "UP031", "UP032"]
+# Ruff's defaults (pycodestyle errors and Pyflakes), string formatting, no
+# print() for diagnostics (T20), and deprecated imports and annotations: typing
+# aliases and cElementTree (UP006, UP023, UP035).
+select = [
+    "E4",
+    "E7",
+    "E9",
+    "F",
+    "T20",
+    "UP006",
+    "UP023",
+    "UP031",
+    "UP032",
+    "UP035",
+]
 
 [tool.ruff.lint.per-file-ignores]
 # Package re-exports. fsui/qt/qt.py is the Qt import surface, re-exported

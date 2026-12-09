@@ -5,7 +5,6 @@ import os
 import shutil
 import tempfile
 import zlib
-from typing import Dict, List
 from urllib.parse import unquote
 
 from fsbc.paths import Paths
@@ -599,7 +598,7 @@ class LaunchHandler(object):
         file_list = json.loads(values["file_list"])
         return file_list
 
-    def get_cue_sheets_for_game_uuid(self, game_uuid) -> List[Dict]:
+    def get_cue_sheets_for_game_uuid(self, game_uuid) -> list[dict]:
         try:
             game_database = self.fsgs.get_game_database()
             values = game_database.get_game_values_for_uuid(game_uuid)

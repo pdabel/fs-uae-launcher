@@ -1,5 +1,4 @@
 import logging
-from typing import Tuple
 
 from fsui.common.layout import Layout
 from fsui.qt import QPoint
@@ -240,5 +239,5 @@ class Widget(QObject):
         return self.position()
 
     # DEPRECATED
-    def get_size(self) -> Tuple[int, int]:
+    def get_size(self) -> tuple[int, int]:
         return self.size()

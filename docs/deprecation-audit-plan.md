@@ -11,10 +11,10 @@
 
 | | |
 | --- | --- |
-| **Next action** | Step 3. |
+| **Next action** | Step 4. |
 | **Branch** | `fix/deprecations-190`, for steps 1-7 and 10. Steps 8 and 9 get their own branches from `main`. |
 | **Uncommitted work** | None |
-| **Last session** | 2026-12-09: plan reviewed against `066c1017` and split into steps. Steps 1-2 done and reviewed; gate passes on both versions (502 Python tests, 101 Qt). |
+| **Last session** | 2026-12-09: plan reviewed against `066c1017` and split into steps. Steps 1-3 done and reviewed; gate passes on both versions (502 Python tests, 101 Qt). |
 
 To resume, tell Claude: *"Continue issue #190 from `docs/deprecation-audit-plan.md`."*
 
@@ -26,7 +26,7 @@ Status is one of: To do, In progress, Awaiting commit, Done, Blocked, Deferred.
 | --- | --- | --- | --- | --- | --- |
 | 1 | Replace `cElementTree` | Haiku | | Done | "Replace the deprecated cElementTree import" |
 | 2 | Replace `QCheckBox.stateChanged` | Sonnet | | Done | "Replace the deprecated checkbox signal" |
-| 3 | Modernise `typing` aliases, enable the Ruff rules | Haiku | Step 1 | To do | |
+| 3 | Modernise `typing` aliases, enable the Ruff rules | Haiku | Step 1 | Done | "Replace the deprecated typing aliases" |
 | 4 | Move the ADF and HDF creators off `Button.clicked` | Sonnet | | To do | |
 | 5 | Remove the unused project-owned shims | Sonnet | Step 4 | To do | |
 | 6 | Settle the widget and listener aliases | Haiku | Decision A | To do | |
@@ -76,6 +76,7 @@ document.
 - Do not invent APIs. If you cannot confirm one exists, stop and report it.
 - Do not commit, push, edit this document, touch `Pipfile.lock`, or use
   `pipenv run`.
+- Delete only files you created. Never delete the scratchpad directory.
 - Tests use synthetic data, mocks and loopback only.
 - Use descriptive names, and comment only what is not obvious.
 - Report the files changed, the gate output, and anything you were unsure of.
@@ -103,8 +104,7 @@ tests (274 subtests). Go checks pass. Counts may rise but must not fall,
 except where a step removes a test. One 3.12 Qt run also printed
 `AttributeError: Slot 'Dashboard::' not found.` but passed.
 
-Both environments lag `Pipfile.lock`: for example, Ruff is 0.17.2 and CI uses
-0.17.6. Sync them before step 3, which depends on Ruff's rules.
+Both environments were synced to `Pipfile.lock` on 2026-12-09 (Ruff 0.17.6).
 
 ## Steps
 
@@ -353,7 +353,7 @@ steps.
   [Checkbox wrapper](../fsui/qt/CheckBox.py#L17) ·
   [Qt obsolete members](https://doc.qt.io/qt-6/qcheckbox-obsolete.html) ·
   [PySide6 signal documentation](https://doc.qt.io/qtforpython-6/PySide6/QtWidgets/QCheckBox.html)
-- [ ] (Step 3) **Deprecated `typing` aliases.** Ruff found 46 UP006 annotation
+- [x] (Step 3) **Deprecated `typing` aliases.** Ruff found 46 UP006 annotation
   uses and 27 UP035 imports across 15 modules. Use built-in generics and
   replace `typing.DefaultDict` and `typing.Callable` with
   `collections.defaultdict` and `collections.abc.Callable` respectively.

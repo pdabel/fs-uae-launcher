@@ -6,9 +6,6 @@ import sys
 import hashlib
 from io import BytesIO
 
-# noinspection PyUnresolvedReferences
-from typing import List, Dict
-
 logger = logging.getLogger(__name__)
 
 B_SIZE = 512
@@ -90,7 +87,7 @@ class ADFFile(object):
                 data = f.read()
         assert isinstance(data, bytes)
         assert len(data) == B_SIZE * B_COUNT
-        self.blocks: List[Block] = []
+        self.blocks: list[Block] = []
         for i in range(0, B_SIZE * B_COUNT, B_SIZE):
             self.blocks.append(Block(data[i : i + B_SIZE]))
         assert len(self.blocks) == B_COUNT
@@ -98,8 +95,8 @@ class ADFFile(object):
         self.dos = False
         self.ofs = False
         self.ffs = False
-        self.warnings: List[str] = []
-        self.file_map: Dict[str, FileInfo] = {}
+        self.warnings: list[str] = []
+        self.file_map: dict[str, FileInfo] = {}
         self.root_block_number = 880
         self.bitmap_pages = []
         self._parse()
@@ -294,7 +291,7 @@ class ADFFile(object):
 
         first_data = b.ulong(16)
         next_data = first_data
-        file_blocks_1: List[int] = []
+        file_blocks_1: list[int] = []
         ofs_accum_size = 0
         k = 0
 
@@ -325,7 +322,7 @@ class ADFFile(object):
             next_data = data_b.ulong(16)
             k += 1
 
-        file_blocks_2: List[int] = []
+        file_blocks_2: list[int] = []
         extension = block_number
         k = 0
         while extension:
@@ -420,8 +417,8 @@ class ADFFile(object):
 
         self._parse_directory_content(file_info.path, block_number)
 
-    def namelist(self) -> List[str]:
-        names: List[str] = []
+    def namelist(self) -> list[str]:
+        names: list[str] = []
         keys = sorted(self.file_map.keys())
         for key in keys:
             names.append(self.file_map[key].path)
@@ -439,7 +436,7 @@ class ADFFile(object):
         name = name.lower()
         file_info = self.file_map[name]
         bytes_left = file_info.size
-        data: List[bytes] = []
+        data: list[bytes] = []
         for block_number in file_info.block_list:
             if self.ffs:
                 start_index = 0

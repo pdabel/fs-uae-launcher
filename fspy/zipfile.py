@@ -16,8 +16,6 @@ import sys
 import zipfile
 import zlib
 
-from typing import List
-
 logger = logging.getLogger(__name__)
 
 
@@ -38,7 +36,7 @@ class ZipFile(zipfile.ZipFile):
             pass
         return zipfile.ZipFile.getinfo(self, name)
 
-    def namelist(self) -> List[str]:
+    def namelist(self) -> list[str]:
         names = zipfile.ZipFile.namelist(self)
         for i, name in enumerate(names):
             logger.debug("... %r", name)
