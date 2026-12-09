@@ -6,11 +6,9 @@ from launcher.settings.settings_page import SettingsPage
 class VideoSettingsPage(SettingsPage):
     def __init__(self, parent):
         super().__init__(parent)
-        icon = fsui.Icon("video-settings", "pkg:workspace")
         gettext("Video Settings")
         title = gettext("Video")
-        subtitle = ""
-        self.add_header(icon, title, subtitle)
+        self.add_header(title)
         self.layout.add(
             fsui.MultiLineLabel(
                 self,

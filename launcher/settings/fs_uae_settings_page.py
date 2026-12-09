@@ -8,8 +8,7 @@ from fsbc.system import linux
 class FSUAESettingsPage(SettingsPage):
     def __init__(self, parent):
         super().__init__(parent)
-        icon = fsui.Icon("fs-uae", "pkg:launcher")
-        self.add_header(icon, "FS-UAE")
+        self.add_header("FS-UAE")
 
         if linux:
             from launcher.settings.cpu_performance_group import (

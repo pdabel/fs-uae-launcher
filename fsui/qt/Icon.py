@@ -11,10 +11,7 @@ class Icon(object):
     def data_for_size(self, size):
         assert self.path.startswith("pkg:")
         resources = Resources(self.path[4:])
-        try:
-            return resources.read(f"res/{size}x{size}/{self.name}.png")
-        except LookupError:
-            return resources.read(f"res/{size}/{self.name}.png")
+        return resources.read(f"res/{size}x{size}/{self.name}.png")
 
     def qimage(self, size):
         qimage = QImage()

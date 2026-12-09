@@ -192,6 +192,24 @@ saves settings and re-executes the process so a new theme applies cleanly.
 control in points. Both preview changes immediately; dragging the slider commits
 on release. **Use Default Size** restores the selected theme's font size.
 
+## Icons
+
+Square PNGs live in `<pkg>/res/<w>x<h>/<name>.png`, in the folder that matches
+their pixel size (`launcher/res/16x16/`, `workspace/res/48x48/`). Rectangular
+artwork (covers, screenshots, the group images) stays in the resource root.
+[fsui/qt/Icon.py](../fsui/qt/Icon.py) reads only that path. It has no bare-size
+fallback, and `qicon()` skips sizes that are not packaged.
+[launcher/tests/test_resources.py](../launcher/tests/test_resources.py) checks
+that every `launcher:res/` and `workspace:res/` literal and `IconButton` name
+resolves, and that each PNG matches its folder.
+
+Dashboard navigation and the Settings list icons are qtawesome glyphs, named in
+[launcher/ui/navigation_icons.py](../launcher/ui/navigation_icons.py) and
+coloured from the active palette, so they follow live theme changes. Settings
+page headers take no icon. The desktop icon in `share/icons/hicolor` is a copy
+of `launcher/res/{size}x{size}/fs-uae-launcher.png`; the `.ico` and `.icns`
+files are separate.
+
 ## Data and external processes
 
 ```mermaid

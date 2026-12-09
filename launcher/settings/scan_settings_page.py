@@ -9,13 +9,9 @@ from launcher.settings.settings_page import SettingsPage
 class ScanSettingsPage(SettingsPage):
     def __init__(self, parent):
         super().__init__(parent)
-        icon = fsui.Icon("indexing-settings", "pkg:workspace")
         gettext("File Database Settings")
         title = gettext("File Database")
-        subtitle = gettext(
-            "Choose what folders you want to scan for Amiga " "files"
-        )
-        self.add_header(icon, title, subtitle)
+        self.add_header(title)
 
         self.layout.add(
             fsui.MultiLineLabel(

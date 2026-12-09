@@ -28,7 +28,9 @@ class LoginWindow(fsui.Window):
         heading_layout = fsui.HorizontalLayout()
         self.layout.add(heading_layout)
         heading_layout.add(
-            fsui.ImageView(self, fsui.Image("workspace:res/48/password.png"))
+            fsui.ImageView(
+                self, fsui.Image("workspace:res/48x48/password.png")
+            )
         )
         heading_layout.add_spacer(20)
         heading_layout_2 = fsui.VerticalLayout()

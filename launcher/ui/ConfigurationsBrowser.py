@@ -63,7 +63,7 @@ class ConfigurationsBrowser(fsui.VerticalItemView):
         fsui.VerticalItemView.__init__(self, parent)
         self.items = []
         self.game_icon = fsui.Image("launcher:res/16x16/controller.png")
-        self.config_icon = fsui.Image("launcher:res/fsuae_config_16.png")
+        self.config_icon = fsui.Image("launcher:res/16x16/fsuae_config_16.png")
         LauncherSettings.add_listener(self)
         self.update_search()
 
@@ -344,11 +344,8 @@ class ConfigurationsBrowser(fsui.VerticalItemView):
             extra = " \u00b7 " + extra.strip(" ]")
         else:
             extra = ""
-        if fsui.toolkit == "wx":
-            sep = "\n"
-        else:
-            sep = " \u00b7 "
-            name = name.replace("\n", " \u00b7 ")
+        sep = " \u00b7 "
+        name = name.replace("\n", " \u00b7 ")
         if platform == "Amiga":
             platform = ""
         elif platform:

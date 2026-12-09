@@ -10,51 +10,37 @@ TIMER_INTERVAL = 100
 
 
 class ScanDialog(fsui.Window):
-    @classmethod
-    def refresh_game_database(cls, window):
-        return cls(
-            window, minimal=True, interactive=False, scan_for_files=False
-        )
-
-    def __init__(
-        self, parent, minimal=False, interactive=True, scan_for_files=True
-    ):
+    def __init__(self, parent):
         super().__init__(parent, gettext("Update File Database"))
         buttons, layout = fsui.DialogButtons.create_with_layout(self)
         buttons.create_close_button()
 
         self.layout.add_spacer(640, 0)
 
-        self.interactive = interactive
-        self.scan_for_files = scan_for_files
         self.update_game_database = False
 
-        if not minimal:
-            self.scan_kickstart_group = ScanKickstartGroup(self)
-            layout.add(self.scan_kickstart_group, fill=True)
+        self.scan_kickstart_group = ScanKickstartGroup(self)
+        layout.add(self.scan_kickstart_group, fill=True)
 
-            layout.add_spacer(20)
+        layout.add_spacer(20)
 
-            label = fsui.HeadingLabel(
-                self, gettext("Scan for Kickstarts, Files and Configurations")
-            )
-            layout.add(label, margin_bottom=10)
+        label = fsui.HeadingLabel(
+            self, gettext("Scan for Kickstarts, Files and Configurations")
+        )
+        layout.add(label, margin_bottom=10)
 
-            self.scan_paths_group = ScanPathsGroup(self)
-            layout.add(self.scan_paths_group, fill=True, margin=0)
+        self.scan_paths_group = ScanPathsGroup(self)
+        layout.add(self.scan_paths_group, fill=True, margin=0)
 
-            layout.add_spacer(20)
+        layout.add_spacer(20)
 
         self.scan_progress_group = ScanProgressGroup(self)
         layout.add(self.scan_progress_group, fill=True)
 
-        if interactive:
-            self.scan_button = buttons.add_button(
-                fsui.Button(buttons, gettext("Scan"))
-            )
-            self.scan_button.activated.connect(self.on_scan_button)
-        else:
-            self.scan_button = None
+        self.scan_button = buttons.add_button(
+            fsui.Button(buttons, gettext("Scan"))
+        )
+        self.scan_button.activated.connect(self.on_scan_button)
 
         self.stop_button = buttons.add_button(
             fsui.Button(buttons, gettext("Stop"))
@@ -68,9 +54,6 @@ class ScanDialog(fsui.Window):
         self.timer = fsui.IntervalTimer(TIMER_INTERVAL)
         self.timer.activated.connect(self.on_timer)
         self.closed.connect(self.timer.stop)
-
-        if not self.interactive:
-            self.start_scan()
 
     def on_close(self):
         Scanner.stop_flag = True
@@ -98,9 +81,6 @@ class ScanDialog(fsui.Window):
                     self.set_scan_title(gettext("Scan error"))
                     self.set_scan_status(Scanner.error)
                 else:
-                    if not self.interactive:
-                        self.end_modal(True)
-                        return
                     self.set_scan_title(gettext("Scan complete"))
                     self.set_scan_status(
                         gettext("Click 'Scan' button if you want to re-scan")
@@ -110,8 +90,7 @@ class ScanDialog(fsui.Window):
                 self.set_scan_status(
                     gettext("Click 'Scan' button to start scan")
                 )
-            if self.scan_button is not None:
-                self.scan_button.enable()
+            self.scan_button.enable()
             self.stop_button.disable()
             return
 
@@ -123,8 +102,7 @@ class ScanDialog(fsui.Window):
         self.start_scan()
 
     def start_scan(self):
-        if self.scan_button is not None:
-            self.scan_button.disable()
+        self.scan_button.disable()
         self.has_started_scan = True
         self.set_scan_title(gettext("Starting scan"))
         self.set_scan_status(gettext("Please wait..."))
@@ -134,7 +112,6 @@ class ScanDialog(fsui.Window):
 
         Scanner.start(
             paths,
-            scan_for_files=self.scan_for_files,
             update_game_database=self.update_game_database,
             purge_other_dirs=True,
         )
@@ -150,8 +127,8 @@ class KickstartStatusGroup(fsui.Group):
         fsui.Group.__init__(self, parent)
         self.layout = fsui.HorizontalLayout()
 
-        self.ok_image = fsui.Image("launcher:res/ok_emblem.png")
-        self.na_image = fsui.Image("launcher:res/na_emblem.png")
+        self.ok_image = fsui.Image("launcher:res/16x16/ok_emblem.png")
+        self.na_image = fsui.Image("launcher:res/16x16/na_emblem.png")
 
         self.icon = fsui.ImageView(self, self.na_image)
         self.layout.add(self.icon)

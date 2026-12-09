@@ -18,10 +18,7 @@ class IconButton(ImageButton):
         self._apply_modern_icon(name)
 
     def _apply_modern_icon(self, name):
-        if fsui.theme_variant == "modern" and name in (
-            "16x16/information.png",
-            "info.png",
-        ):
+        if fsui.theme_variant == "modern" and name == "16x16/information.png":
             import qtawesome as qta
             from fsui.qt import QSize, modern_theme
 

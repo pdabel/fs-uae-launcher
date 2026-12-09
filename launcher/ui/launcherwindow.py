@@ -1,6 +1,5 @@
 import logging
 import sys
-import time
 import weakref
 
 import fsgs as fsgs_module
@@ -28,16 +27,13 @@ from launcher.panels.mainpanel import MainPanel
 from launcher.panels.romrampanel import RomRamPanel
 from launcher.ui.aboutdialog import AboutDialog
 from launcher.ui.book import Book
-from launcher.ui.bottombar.BottomPanel import BottomPanel
 from launcher.ui.bottombar.GameInfoPanel import GameInfoPanel
 from launcher.ui.bottombar.ScreenshotsPanel import ScreenshotsPanel
 from launcher.ui.config.configscrollarea import ConfigScrollArea
 from launcher.ui.ConfigurationsPanel import ConfigurationsPanel
-from launcher.ui.Constants import Constants
 from launcher.ui.kickstartimportdialog import KickstartImportDialog
 from launcher.ui.skin import Skin
 from launcher.ui.statusbar.StatusBar import StatusBar
-from launcher.ui.WindowWithTabs import WindowWithTabs
 from launcher.update_manager import UpdateManager
 from workspace.apps.adf_creator_app import ADFCreatorWindow
 from workspace.apps.hdf_creator_app import HDFCreatorWindow
@@ -48,11 +44,9 @@ from workspace.apps.refresh import RefreshWindow
 
 logger = logging.getLogger(__name__)
 
-GAME_INFO_PANEL_MIN_WIDTH = 500
-
 
 # noinspection PyMethodMayBeStatic
-class LauncherWindow(WindowWithTabs):
+class LauncherWindow(fsui.Window):
     @classmethod
     def open(cls, parent=None):
         return fsui.open_window_instance(cls, parent)
@@ -90,84 +84,26 @@ class LauncherWindow(WindowWithTabs):
             app_name = "FS-UAE Launcher"
         title = f"{app_name} {Application.instance().version}"
 
-        WindowWithTabs.__init__(self, None, title, border=border, menu=False)
-        self.main_layout = fsui.VerticalLayout()
-
-        self.books = []
-        self.configurations_panel = None
-        self.main_menu_close_time = 0
-        self.main_panel = None
-        self._menu = None
-        self.menu_button = None
-        self.tab_panels = []
-        self.user_button = None
-        self.user_menu_close_time = 0
-
-        self.set_content(self.main_layout)
-        self.column_layout = fsui.HorizontalLayout()
-        self.main_layout.add(self.column_layout, fill=True, expand=True)
-
-        # left border
-        self.create_column(
-            0, min_width=Skin.get_window_padding_left(), content=False
+        fsui.Window.__init__(
+            self, None, title, border=border, separator=False, menu=False
         )
-        # left content
-        left_width = 462
-        self.create_column(1, min_width=left_width)
+        Skin.set_background_color(self)
 
-        # right content
-        extra_screenshot_width = Constants.SCREEN_SIZE[0] + 21
-        need_width = 1280
-
-        right_width = 518
-
-        if self.is_editor_enabled():
-            pass
-        else:
-            if launcher.ui.get_screen_size()[0] >= need_width:
-                # make room for one more screenshot
-                right_width += extra_screenshot_width
-                pass
-
-        self.create_column(2, min_width=right_width, expand=True)
-
-        # right border
-        self.create_column(
-            3, min_width=Skin.get_window_padding_right(), content=False
-        )
+        # The dashboard shows books[1] (library) and books[2] (editor).
+        self.books = [None]
+        for column in (1, 2):
+            book = Book(self)
+            Skin.set_background_color(book)
+            self.books.append(book)
+            self.add_column_content(column)
 
         if launcher.ui.get_screen_size()[1] >= 720:
-            self.bottom_layout = fsui.HorizontalLayout()
-            self.main_layout.add(self.bottom_layout, fill=True)
-
-            bottom_panel = BottomPanel(self)
-            bottom_panel.set_min_width(10)
-            bottom_panel.set_min_height(Skin.get_bottom_panel_height())
-            self.bottom_layout.add(bottom_panel, fill=True)
-
             self.screenshots_panel = ScreenshotsPanel(self)
-            self.bottom_layout.add(self.screenshots_panel, fill=True)
-
             self.game_info_panel = GameInfoPanel(self)
-            self.game_info_panel.set_min_width(GAME_INFO_PANEL_MIN_WIDTH)
-            self.bottom_layout.add(
-                self.game_info_panel, fill=True, expand=True
-            )
-
-            bottom_panel = BottomPanel(self)
-            bottom_panel.set_min_width(10)
-            bottom_panel.set_min_height(Skin.get_bottom_panel_height())
-            self.bottom_layout.add(bottom_panel, fill=True)
         else:
-            self.bottom_layout = None
             self.screenshots_panel = None
 
-        self.realize_tabs()
-        if fsui.System.macosx and fsui.toolkit == "wx":
-            pass
-
         self.status_bar = StatusBar(self)
-        self.layout.add(self.status_bar, fill=True)
 
         self.install_dashboard()
 
@@ -260,150 +196,25 @@ class LauncherWindow(WindowWithTabs):
         else:
             unused(value)
 
-    def is_editor_enabled(self):
-        return "--editor" in sys.argv
-
-    def create_column(self, column, content=True, expand=False, min_width=0):
-        layout = fsui.VerticalLayout()
-        self.column_layout.add(layout, fill=True, expand=expand)
-        if min_width:
-            layout.add_spacer(min_width, 0)
-
-        layout.add_spacer(0, 10 + Skin.EXTRA_GROUP_MARGIN)
-
-        if content:
-            book = Book(self)
-            Skin.set_background_color(book)
-            if column == 1:
-                margin_right = Skin.EXTRA_GROUP_MARGIN
-                expand = True
-            else:
-                margin_right = 0
-                expand = True
-            hor_layout = fsui.HorizontalLayout()
-            layout.add(
-                hor_layout, fill=True, expand=expand, margin_right=margin_right
-            )
-
-            vert_layout = fsui.VerticalLayout()
-            hor_layout.add(
-                vert_layout,
-                fill=True,
-                expand=expand,
-                margin_right=margin_right,
-            )
-
-            hor_layout_2 = fsui.HorizontalLayout()
-            vert_layout.add(hor_layout_2, fill=True, expand=True)
-
-            hor_layout_2.add(book, fill=True, expand=True)
-
-            self.books.append(book)
-            self.add_column_content(column)
-        else:
-            layout.add_spacer(0, expand=True)
-            self.books.append(None)
-
-        layout.add_spacer(0, 10 + Skin.EXTRA_GROUP_MARGIN)
-
     def add_column_content(self, column):
-        default_page_index = 0
         if column == 1:
-            icon = fsui.Image("launcher:res/32/main-menu.png")
-            self.menu_button = self.add_tab_button(
-                None,
-                icon,
-                gettext("Main Menu"),
-                menu_function=self.open_main_menu,
-                left_padding=5,
-            )
-
             self.configurations_panel = self.add_page(
-                column,
-                ConfigurationsPanel,
-                "",
-                gettext("Configurations"),
-                gettext("Configuration Browser"),
+                column, ConfigurationsPanel
             )
-
-            self.add_tab_spacer(0, expand=True)
-
         elif column == 2:
-            self.new_tab_group()
-
-            self.add_tab_spacer(10)
-            self.add_page(
-                column,
-                MainPanel,
-                "32x32/go-home",
-                gettext("Config"),
-                gettext("Main Configuration Options"),
-            )
-            self.add_page(
-                column,
-                FloppiesPanel,
-                "32x32/media-floppy",
-                gettext("Floppies"),
-                gettext("Floppy Drives"),
-            )
-            self.add_page(
-                column,
-                CDPanel,
-                "32x32/media-optical",
-                gettext("CD-ROMs"),
-                gettext("CD-ROM Drives"),
-            )
-            # noinspection SpellCheckingInspection
-            self.add_page(
-                column,
-                HardDrivesPanel,
-                "32x32/drive-harddisk",
-                gettext("Hard Drives"),
-            )
-            self.add_scroll_page(
-                column,
-                RomRamPanel,
-                "32x32/application-x-firmware",
-                gettext("Hardware"),
-                gettext("ROM and RAM"),
-            )
-            self.add_page(
-                column,
-                InputPanel,
-                "32x32/applications-games",
-                gettext("Input"),
-                gettext("Input Options"),
-            )
-            self.add_scroll_page(
-                column,
-                ExpansionsPanel,
-                "32x32/audio-card",
-                gettext("Expansions"),
-                gettext("Expansions"),
-            )
-            self.add_scroll_page(
-                column,
-                DisplaySettingsPanel,
-                "32/quick-settings-sidebar",
-                gettext("Display settings"),
-                gettext("Display settings"),
-            )
-            self.add_scroll_page(
-                column,
-                AdditionalConfigPanel,
-                "32x32/system-shutdown",
-                gettext("Additional Configuration"),
-                gettext("Additional Configuration"),
-            )
-
-            self.add_tab_spacer(0, expand=True)
-
-            # column - 1 is the group id of the tab group
-            self.select_tab(default_page_index, column - 1)
-        self.books[column].set_page(default_page_index)
+            self.add_page(column, MainPanel)
+            self.add_page(column, FloppiesPanel)
+            self.add_page(column, CDPanel)
+            self.add_page(column, HardDrivesPanel)
+            self.add_scroll_page(column, RomRamPanel)
+            self.add_page(column, InputPanel)
+            self.add_scroll_page(column, ExpansionsPanel)
+            self.add_scroll_page(column, DisplaySettingsPanel)
+            self.add_scroll_page(column, AdditionalConfigPanel)
+        self.books[column].set_page(0)
 
     def create_menu(self):
-        menu = fsui.PopupMenu()
+        menu = fsui.Menu()
 
         if LauncherSettings.get(Option.DATABASE_AUTH):
             menu.add_item(
@@ -457,61 +268,18 @@ class LauncherWindow(WindowWithTabs):
         menu.add_about_item(gettext("Quit"), self.on_quit)
         return menu
 
-    def _add_page(self, book, instance, icon_name, title, tooltip):
-        book.add_page(instance)
-        if icon_name:
-            icon = fsui.Image(f"launcher:res/{icon_name}.png")
-        else:
-            icon = None
-
-        def function():
-            book.set_page(instance)
-
-        if icon:
-            self.add_tab(function, icon, title, tooltip)
-        return instance
-
-    def add_page(self, column, content_class, icon_name, title, tooltip=""):
+    def add_page(self, column, content_class):
         book = self.books[column]
         instance = content_class(book)
-        if content_class == MainPanel:
-            self.main_panel = instance
-        return self._add_page(book, instance, icon_name, title, tooltip)
+        book.add_page(instance)
+        return instance
 
-    def add_scroll_page(
-        self, column, content_class, icon_name, title, tooltip=""
-    ):
+    def add_scroll_page(self, column, content_class):
         book = self.books[column]
         instance = ConfigScrollArea(book)
-        content_instance = content_class(instance)
-        instance.set_widget(content_instance)
-        if content_class == MainPanel:
-            self.main_panel = instance
-        return self._add_page(book, instance, icon_name, title, tooltip)
-
-    def on_custom_button(self):
-        from .config.configdialog import ConfigDialog
-
-        ConfigDialog.run(self.get_window())
-
-    def menu(self):
-        self._menu = self.create_menu()
-        return self._menu
-
-    def open_main_menu(self):
-        if fsui.System.windows:
-            if time.time() - getattr(self, "main_menu_close_time", 0) < 0.2:
-                return
-        self._menu = self.create_menu()
-        if Skin.use_unified_toolbar():
-            self.popup_menu(self._menu, (0, -2))
-        else:
-            self.menu_button.popup_menu(
-                self._menu, (0, self.menu_button.size()[1] - 2)
-            )
-        if fsui.System.windows:
-            self.main_menu_close_time = time.time()
-        return self._menu
+        instance.set_widget(content_class(instance))
+        book.add_page(instance)
+        return instance
 
     def add_user_menu_content(self, menu):
         if LauncherSettings.get(Option.DATABASE_AUTH):
@@ -523,11 +291,6 @@ class LauncherWindow(WindowWithTabs):
             menu.add_item(gettext("Log Out"), self.on_log_out)
         else:
             menu.add_item(gettext("Log In / Register"), self.on_log_in)
-
-    def create_user_menu(self):
-        menu = fsui.Menu()
-        self.add_user_menu_content(menu)
-        return menu
 
     def on_log_in(self):
         logger.debug("on_log_in")

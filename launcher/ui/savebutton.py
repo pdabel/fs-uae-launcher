@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 
 class SaveButton(IconButton):
     def __init__(self, parent):
-        super().__init__(parent, "save_button.png")
+        super().__init__(parent, "16x16/save_button.png")
         self.set_tooltip(gettext("Save Config"))
         LauncherConfig.add_listener(self)
         self.on_config("__changed", LauncherConfig.get("__changed"))

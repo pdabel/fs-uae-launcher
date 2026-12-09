@@ -11,8 +11,7 @@ logger = logging.getLogger(__name__)
 class PluginsSettingsPage(SettingsPage):
     def __init__(self, parent):
         super().__init__(parent)
-        icon = fsui.Icon("plugins", "pkg:workspace")
-        self.add_header(icon, gettext("Plugins"))
+        self.add_header(gettext("Plugins"))
 
         self.list_view = fsui.ListView(self)
         self.list_view.set_min_height(140)
