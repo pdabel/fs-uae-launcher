@@ -26,20 +26,6 @@ class Application(object):
         return cls._instance
 
     @classmethod
-    def get_instance(cls):
-        """
-        :deprecated
-        """
-        return cls._instance
-
-    @classmethod
-    def get(cls):
-        """
-        :deprecated
-        """
-        return cls._instance
-
-    @classmethod
     def set_instance(cls, instance):
         """
         :type instance: Application

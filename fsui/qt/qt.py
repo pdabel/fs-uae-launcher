@@ -55,17 +55,8 @@ def open_url_in_browser(url):
     QDesktopServices.openUrl(QUrl(url))
 
 
-class DesktopScreens:
-    def screenCount(self):
-        return len(QGuiApplication.screens())
-
-    def screenGeometry(self, index):
-        return QGuiApplication.screens()[index].geometry()
-
-
 class QtBaseApplication(QApplication):
-    def desktop(self):
-        return DesktopScreens()
+    pass
 
 
 # QtSystemMsg has the same value as QtCriticalMsg, so it needs no entry.

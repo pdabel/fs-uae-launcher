@@ -1470,11 +1470,7 @@ class TestQt6(WidgetTestCase):
         self.run_dialog()
 
     def test_screen_enumeration(self):
-        desktop = self.application.desktop()
-        screens = self.application.screens()
-        self.assertEqual(desktop.screenCount(), len(screens))
-        for index, screen in enumerate(screens):
-            self.assertEqual(desktop.screenGeometry(index), screen.geometry())
+        self.assertGreaterEqual(len(self.application.screens()), 1)
         geometry = self.application.primaryScreen().virtualGeometry()
         self.assertEqual(
             fsui.get_screen_size(), (geometry.width(), geometry.height())
@@ -2759,7 +2755,7 @@ class TestDashboard(WidgetTestCase):
             self.assertEqual(widget.option_value, "enabled")
         finally:
             widget.deleteLater()
-            self.application.sendPostedEvents(None, QEvent.DeferredDelete)
+            self.application.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
         self.assertEqual(options.listeners, [])
 

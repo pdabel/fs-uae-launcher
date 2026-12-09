@@ -1,5 +1,3 @@
-import warnings
-
 import fsui.qt
 from fsui.qt.widget import Widget
 from fsui.qt import QParent, QPushButton, QSignal
@@ -29,8 +27,3 @@ class ImageButton(Widget):
 
     def on_activate(self):
         pass
-
-    @property
-    def clicked(self):
-        warnings.warn("use activated instead", DeprecationWarning)
-        return self.activated

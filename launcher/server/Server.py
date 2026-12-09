@@ -310,7 +310,3 @@ class Server:
             process.kill()
         except Exception:
             logger.exception("Could not kill the netplay server")
-
-    def kill(self):
-        """Deprecated alias for stop(), which shuts the server down cleanly."""
-        self.stop()

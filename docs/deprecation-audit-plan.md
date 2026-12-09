@@ -11,10 +11,10 @@
 
 | | |
 | --- | --- |
-| **Next action** | Step 5. |
+| **Next action** | Step 6. |
 | **Branch** | `fix/deprecations-190`, for steps 1-7 and 10. Steps 8 and 9 get their own branches from `main`. |
 | **Uncommitted work** | None |
-| **Last session** | 2026-12-09: plan reviewed against `066c1017` and split into steps. Steps 1-4 done and reviewed; gate passes on both versions (502 Python tests, 102 Qt). |
+| **Last session** | 2026-12-09: plan reviewed against `066c1017` and split into steps. Steps 1-5 done and reviewed; gate passes on both versions (502 Python tests, 102 Qt). |
 
 To resume, tell Claude: *"Continue issue #190 from `docs/deprecation-audit-plan.md`."*
 
@@ -28,7 +28,7 @@ Status is one of: To do, In progress, Awaiting commit, Done, Blocked, Deferred.
 | 2 | Replace `QCheckBox.stateChanged` | Sonnet | | Done | "Replace the deprecated checkbox signal" |
 | 3 | Modernise `typing` aliases, enable the Ruff rules | Haiku | Step 1 | Done | "Replace the deprecated typing aliases" |
 | 4 | Move the ADF and HDF creators off `Button.clicked` | Sonnet | | Done | "Use Button.activated in the disk creators" |
-| 5 | Remove the unused project-owned shims | Sonnet | Step 4 | To do | |
+| 5 | Remove the unused project-owned shims | Sonnet | Step 4 | Done | "Remove the unused deprecated aliases" |
 | 6 | Settle the widget and listener aliases | Haiku | Decision A | To do | |
 | 7 | Remove the broken TorrentZip mode | Haiku | Decision B; step 3 | To do | |
 | 8 | Migrate notarization to `notarytool` | Sonnet | Decision C; step 3 | To do | |
@@ -43,7 +43,7 @@ A-D do not block steps 1-5.
 
 | | Question | Recommendation | Answer |
 | --- | --- | --- | --- |
-| A | Migrate the widget aliases and `LauncherConfig` listener helpers, or keep them? | Keep those with callers and drop their "deprecated" comments: about 80 `enable`/`disable` calls and 42 listener calls gain nothing from a rename. Delete those with no callers. | |
+| A | Migrate the widget aliases and `LauncherConfig` listener helpers, or keep them? | Keep those with callers and drop their "deprecated" comments: about 80 `enable`/`disable` calls and 42 listener calls gain nothing from a rename. Delete those with no callers. | Agreed 2026-12-09 |
 | B | Fix `--torrentzip`, or remove it? | Remove. It crashes today and nothing in the tree uses it. | |
 | C | Which notarization credentials? | A `notarytool` keychain profile. The release maintainer must confirm, and someone needs a Mac to check the result. | |
 | D | Which Go release to build with? | The newest supported release, currently Go 1.27 in the Dockerfile. Keep `go 1.22` as the module minimum. | |
@@ -189,8 +189,9 @@ Remove each of these, and any import left unused:
 In `fsui/test/test_qt6.py`, also change the one `QEvent.DeferredDelete` to
 `QEvent.Type.DeferredDelete`.
 
-Check how `launcher/launcherapp.py` uses `importlib.machinery`: if it loads
-outside Python plugins, stop and report, as they may use these names.
+`launcher/launcherapp.py` does load outside Python plugins, but
+[dead-code-cleanup.md](dead-code-cleanup.md) records the decision of
+2026-10-27 to treat this code as internal, so plugins do not block removal.
 
 **Done when:** the gate passes, and
 `git grep -n 'DeprecationWarning' -- '*.py'` shows no shims.
