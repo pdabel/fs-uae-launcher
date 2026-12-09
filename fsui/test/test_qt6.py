@@ -1520,6 +1520,62 @@ class TestQt6(WidgetTestCase):
         )
         window.close()
 
+    def test_disk_creator_buttons_are_connected(self):
+        import tempfile
+        import warnings
+        from shiboken6 import isValid
+        from fsui.qt import QEvent
+        from workspace.apps.adf_creator_app import ADFCreatorWindow
+        from workspace.apps.hdf_creator_app import HDFCreatorWindow
+
+        # Each window and the FSGSDirectories method that picks its folder.
+        windows = (
+            (ADFCreatorWindow, "get_floppies_dir"),
+            (HDFCreatorWindow, "get_hard_drives_dir"),
+        )
+        for window_class, directory_method in windows:
+            with self.subTest(window=window_class.__name__):
+                with tempfile.TemporaryDirectory() as temporary:
+                    # The handlers are bound when the window connects its
+                    # buttons, so they are patched before it is built.
+                    with patch.object(
+                        window_class, "on_browse_clicked"
+                    ) as browse, patch.object(
+                        window_class, "on_create_clicked"
+                    ) as create, patch(
+                        "fsgs.FSGSDirectories.FSGSDirectories."
+                        f"{directory_method}",
+                        return_value=temporary,
+                    ), warnings.catch_warnings(
+                        record=True
+                    ) as caught:
+                        warnings.simplefilter("always")
+                        window = window_class()
+                        try:
+                            handlers = {"browse": browse, "create": create}
+                            for name, handler in handlers.items():
+                                button = getattr(window, f"{name}_button")
+                                button.widget().click()
+                                handler.assert_called_once_with()
+                        finally:
+                            # The Qt window is a separate object; deleting the
+                            # wrapper alone would leave it behind.
+                            real_window = window.real_window()
+                            window.close()
+                            real_window.deleteLater()
+                            self.application.sendPostedEvents(
+                                None, QEvent.Type.DeferredDelete
+                            )
+                    self.assertFalse(isValid(real_window))
+                    self.assertEqual(
+                        [
+                            str(item.message)
+                            for item in caught
+                            if issubclass(item.category, DeprecationWarning)
+                        ],
+                        [],
+                    )
+
     def test_painting(self):
         image = QImage(200, 100, QImage.Format.Format_ARGB32)
         image.fill(fsui.Color(255, 255, 255))

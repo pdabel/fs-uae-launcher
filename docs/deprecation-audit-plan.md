@@ -11,10 +11,10 @@
 
 | | |
 | --- | --- |
-| **Next action** | Step 4. |
+| **Next action** | Step 5. |
 | **Branch** | `fix/deprecations-190`, for steps 1-7 and 10. Steps 8 and 9 get their own branches from `main`. |
 | **Uncommitted work** | None |
-| **Last session** | 2026-12-09: plan reviewed against `066c1017` and split into steps. Steps 1-3 done and reviewed; gate passes on both versions (502 Python tests, 101 Qt). |
+| **Last session** | 2026-12-09: plan reviewed against `066c1017` and split into steps. Steps 1-4 done and reviewed; gate passes on both versions (502 Python tests, 102 Qt). |
 
 To resume, tell Claude: *"Continue issue #190 from `docs/deprecation-audit-plan.md`."*
 
@@ -27,7 +27,7 @@ Status is one of: To do, In progress, Awaiting commit, Done, Blocked, Deferred.
 | 1 | Replace `cElementTree` | Haiku | | Done | "Replace the deprecated cElementTree import" |
 | 2 | Replace `QCheckBox.stateChanged` | Sonnet | | Done | "Replace the deprecated checkbox signal" |
 | 3 | Modernise `typing` aliases, enable the Ruff rules | Haiku | Step 1 | Done | "Replace the deprecated typing aliases" |
-| 4 | Move the ADF and HDF creators off `Button.clicked` | Sonnet | | To do | |
+| 4 | Move the ADF and HDF creators off `Button.clicked` | Sonnet | | Done | "Use Button.activated in the disk creators" |
 | 5 | Remove the unused project-owned shims | Sonnet | Step 4 | To do | |
 | 6 | Settle the widget and listener aliases | Haiku | Decision A | To do | |
 | 7 | Remove the broken TorrentZip mode | Haiku | Decision B; step 3 | To do | |
@@ -77,6 +77,10 @@ document.
 - Do not commit, push, edit this document, touch `Pipfile.lock`, or use
   `pipenv run`.
 - Delete only files you created. Never delete the scratchpad directory.
+- Run app code only through pytest, whose `conftest.py` isolates it. For any
+  other script, set `FS_UAE_BASE_DIR` to a new temporary folder, and never
+  override `XDG_CONFIG_HOME` alone: that created `~/FS-UAE` on 2026-12-09, which
+  hid the user's real settings.
 - Tests use synthetic data, mocks and loopback only.
 - Use descriptive names, and comment only what is not obvious.
 - Report the files changed, the gate output, and anything you were unsure of.
@@ -386,7 +390,7 @@ Steps 4-6.
 | API | Current evidence and disposition |
 | --- | --- |
 | [`GameDriver`](../fsgs/drivers/gamedriver.py#L745) | The `args`, `config`, `env`, `fsgs`, `set_env`, `add_arg`, `create_temp_dir`, and `create_temp_file` warning shims have no in-tree callers identified. Check plugin and downstream use before removal. |
-| [`SaveHandler.fsgs`](../fsgs/saves.py#L176), [`Button.clicked`](../fsui/qt/Button.py#L27), [`ImageButton.clicked`](../fsui/qt/ImageButton.py#L33) | **Corrected 2026-12-09:** `adf_creator_app.py` (one call) and `hdf_creator_app.py` (two) use `Button.clicked`; migrate them first. The wrapped Qt buttons' own `clicked` connections are legitimate. |
+| [`SaveHandler.fsgs`](../fsgs/saves.py#L176), [`Button.clicked`](../fsui/qt/Button.py#L27), [`ImageButton.clicked`](../fsui/qt/ImageButton.py#L33) | **Corrected 2026-12-09:** `adf_creator_app.py` (one call) and `hdf_creator_app.py` (two) use `Button.clicked`; step 4 migrated them. The wrapped Qt buttons' own `clicked` connections are legitimate. |
 | [`Application.get` and `get_instance`](../fsbc/application.py#L28), [`BaseDatabase.create_cursor`](../fsgs/BaseDatabase.py#L88) | `Application.get()` has no in-tree callers. Move the [resource lookup](../fsbc/resources.py#L41) to `Application.instance()` and the two database callers to `cursor()` before removing the aliases. |
 | [`QtBaseApplication.desktop()`](../fsui/qt/qt.py#L58) | Only a test calls the local `DesktopScreens` shim for the Qt 5 API. Earlier removal is possible after checking plugin use. Retain independent coverage for live screen selection and geometry. |
 | [`Server.kill()`](../launcher/server/Server.py#L314) | Deprecated alias for `stop()`, with no in-tree callers identified. Preserve the worker process's own `kill()` fallback and the server shutdown tests. |
