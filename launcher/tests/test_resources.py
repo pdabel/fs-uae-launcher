@@ -33,6 +33,22 @@ def test_icon_names_exist():
         assert list((ROOT / package / "res").glob(f"*x*/{name}.png")), name
 
 
+def test_icon_header_icons_have_48x48_image():
+    # IconHeader asks for exactly 48 px, and fsui.Icon has no fallback, so a
+    # header icon that only exists at another size fails when the window opens.
+    headers = re.findall(
+        r'IconHeader\(\s*self,\s*fsui\.Icon\(\s*"([^"]+)",\s*"pkg:(\w+)"',
+        SOURCE,
+    )
+    assert headers
+    missing = [
+        (name, package)
+        for name, package in headers
+        if not (ROOT / package / "res/48x48" / f"{name}.png").is_file()
+    ]
+    assert missing == []
+
+
 def test_png_sizes_match_folders():
     for package in ("launcher", "workspace"):
         for path in (ROOT / package / "res").rglob("*.png"):

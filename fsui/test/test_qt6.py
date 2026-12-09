@@ -3121,6 +3121,51 @@ class TestDashboard(WidgetTestCase):
         self.assertEqual(Dashboard.PAGES[-2][0], "Display settings")
         self.assertEqual(Dashboard.PAGES[-1][0], "Advanced")
 
+    def test_tools_menu_dispatches_action_on_mouse_click(self):
+        # A real mouse press goes through QMenu.mousePressEvent, which
+        # action.trigger() bypasses. This crashed when the Dashboard menu
+        # subclass read a _parent that was never set.
+        from qtpy.QtTest import QTest
+        from fsui.qt import Qt, QWidget
+        from launcher.ui.dashboard import Dashboard
+
+        calls = []
+        menu = fsui.Menu()
+        menu.add_item("Tool", lambda: calls.append("tool"))
+        dashboard = Mock()
+        dashboard.owner.create_menu.return_value = menu
+        dashboard.navigation = QWidget()
+        dashboard.navigation.resize(200, 200)
+        errors = []
+
+        def click_menu_item():
+            popup = menu.qmenu
+            if not popup.isVisible():
+                errors.append("menu did not open")
+                return
+            action = popup.actions()[0]
+            QTest.mouseClick(
+                popup,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
+                popup.actionGeometry(action).center(),
+            )
+
+        def close_if_still_open():
+            # Never leave the blocking exec() running if the click failed.
+            if menu.qmenu.isVisible():
+                errors.append("menu stayed open")
+                menu.qmenu.close()
+
+        try:
+            QTimer.singleShot(200, click_menu_item)
+            QTimer.singleShot(1500, close_if_still_open)
+            Dashboard._tools(dashboard)
+        finally:
+            dashboard.navigation.deleteLater()
+        self.assertEqual(errors, [])
+        self.assertEqual(calls, ["tool"])
+
     def test_play_tile_and_editor_toggle(self):
         from launcher.launcher_settings import LauncherSettings
         from launcher.ui.book import Book
