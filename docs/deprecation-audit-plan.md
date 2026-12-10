@@ -11,10 +11,10 @@
 
 | | |
 | --- | --- |
-| **Next action** | Get [PR #242](https://github.com/pdabel/fs-uae-launcher/pull/242) and the step 9 PR through CI and review, then do step 8. |
-| **Branch** | A stack: `fix/deprecations-190` (steps 1-7, 10, R1, R2; #242), then `fix/go-toolchain-190` (step 9). Step 8 goes on top. |
+| **Next action** | Get the three stacked PRs through CI and review, starting with [PR #242](https://github.com/pdabel/fs-uae-launcher/pull/242). Check step 8 on a Mac. Then step 11. |
+| **Branch** | A stack, merged from the bottom up: `fix/deprecations-190` (steps 1-7, 10, R1, R2; #242), `fix/go-toolchain-190` (step 9), `fix/notarytool-190` (step 8). |
 | **Uncommitted work** | None |
-| **Last session** | 2026-12-10: step 9 done and reviewed; gate and Go checks pass (502 Python tests, 102 Qt). |
+| **Last session** | 2026-12-10: steps 1-10, R1 and R2 done and reviewed; gate and Go checks pass (516 Python tests, 102 Qt). |
 
 To resume, tell Claude: *"Continue issue #190 from `docs/deprecation-audit-plan.md`."*
 
@@ -31,7 +31,7 @@ Status is one of: To do, In progress, Awaiting commit, Done, Blocked, Deferred.
 | 5 | Remove the unused project-owned shims | Sonnet | Step 4 | Done | "Remove the unused deprecated aliases" |
 | 6 | Settle the widget and listener aliases | Haiku | Decision A | Done | "Keep the widget and listener aliases in use" |
 | 7 | Remove the broken TorrentZip mode | Haiku | Decision B; step 3 | Done | "Remove the broken TorrentZip mode" |
-| 8 | Migrate notarization to `notarytool` | Sonnet | Decision C; step 3 | To do | |
+| 8 | Migrate notarization to `notarytool` | Sonnet | Decision C; step 3 | Done; Mac check to do | "Notarize with notarytool" |
 | 9 | Use a supported Go toolchain everywhere | Sonnet | Decision D | Done | "Build the netplay server with Go 1.27" |
 | 10 | Make the workflows' apt commands consistent | Haiku | | Done | "Make the workflows' apt commands consistent" |
 | R1 | Review fix: the `deterministic` command | Haiku | Decision F | Done | "Remove the unused deterministic zip command" |
@@ -47,7 +47,7 @@ A-D do not block steps 1-5.
 | --- | --- | --- | --- |
 | A | Migrate the widget aliases and `LauncherConfig` listener helpers, or keep them? | Keep those with callers and drop their "deprecated" comments: about 80 `enable`/`disable` calls and 42 listener calls gain nothing from a rename. Delete those with no callers. | Agreed 2026-12-09 |
 | B | Fix `--torrentzip`, or remove it? | Remove. It crashes today and nothing in the tree uses it. | Agreed 2026-12-09 |
-| C | Which notarization credentials? | A `notarytool` keychain profile. The release maintainer must confirm, and someone needs a Mac to check the result. | |
+| C | Which notarization credentials? | A `notarytool` keychain profile. The release maintainer must confirm, and someone needs a Mac to check the result. | Recommendation taken 2026-12-10; maintainer still to confirm |
 | D | Which Go release to build with? | The newest supported release, currently Go 1.27 in the Dockerfile. Keep `go 1.22` as the module minimum. | Recommendation taken 2026-12-10 |
 | E | One branch, or a stack? | One branch and PR for steps 1-7 and 10. Separate branches from `main` for steps 8 and 9, which wait on a Mac check and CI. | Agreed 2026-12-09. Changed 2026-12-10: steps 9 and 8 are PRs stacked on #242, in that order. |
 | F | Remove the `deterministic` command in `fspy/zipfile.py`, or repair it? (R1) | Remove. Nothing in the tree calls it, and removal settles two of the three review findings. | Agreed 2026-12-10 |
@@ -250,7 +250,9 @@ Needs decision C. **Files:** `fsbuild/__init__.py`, `fsbuild/notarize`, new
 6. Document the credential setup in `docs/compiling.md`.
 
 **Do not** submit anything to Apple. **Still to do on a Mac:** check the flags
-with `xcrun notarytool submit --help`; record that here when done.
+with `xcrun notarytool submit --help`, and confirm from a real submission that
+the JSON has `id` and `status` keys, which Apple's documentation does not say.
+Record that here when done.
 
 **Done when:** the gate passes and `git grep altool -- fsbuild` is empty.
 
@@ -377,7 +379,7 @@ steps.
 
 ### 1. Restore the broken build and archive paths
 
-- [ ] (Step 8) **macOS notarization.** Apple stopped accepting `altool` notarization
+- [x] (Step 8) **macOS notarization.** Apple stopped accepting `altool` notarization
   submissions on 2023-11-01. The manual app and DMG paths both submit and
   poll with `altool`. GitHub release workflows do not invoke those paths.
   Migrate both callers together to `xcrun notarytool submit --wait` using
