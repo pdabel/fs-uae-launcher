@@ -11,10 +11,10 @@
 
 | | |
 | --- | --- |
-| **Next action** | Step 10. |
+| **Next action** | Push the branch and open the PR for steps 1-7 and 10. Then answer decisions C and D for steps 8 and 9. |
 | **Branch** | `fix/deprecations-190`, for steps 1-7 and 10. Steps 8 and 9 get their own branches from `main`. |
 | **Uncommitted work** | None |
-| **Last session** | 2026-12-09: plan reviewed against `066c1017` and split into steps. Steps 1-7 done and reviewed; gate passes on both versions (505 Python tests, 102 Qt). |
+| **Last session** | 2026-12-10: steps 1-7 and 10 done and reviewed; gate passes on both versions (505 Python tests, 102 Qt). |
 
 To resume, tell Claude: *"Continue issue #190 from `docs/deprecation-audit-plan.md`."*
 
@@ -33,7 +33,7 @@ Status is one of: To do, In progress, Awaiting commit, Done, Blocked, Deferred.
 | 7 | Remove the broken TorrentZip mode | Haiku | Decision B; step 3 | Done | "Remove the broken TorrentZip mode" |
 | 8 | Migrate notarization to `notarytool` | Sonnet | Decision C; step 3 | To do | |
 | 9 | Use a supported Go toolchain everywhere | Sonnet | Decision D | To do | |
-| 10 | Make the workflows' apt commands consistent | Haiku | | To do | |
+| 10 | Make the workflows' apt commands consistent | Haiku | | Done | "Make the workflows' apt commands consistent" |
 | 11 | Record the deferred items as issues | Opus | User approval | To do | |
 | 12 | Final audit and close-out | Opus | Steps 1-11 | To do | |
 
