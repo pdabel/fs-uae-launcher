@@ -24,8 +24,9 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Uses the Go preinstalled on the runner image, as fsbuild/build.sh
-      # does. GOTOOLCHAIN=auto means a runner with Go >= 1.21 fetches
-      # whatever fsnp-server/go.mod asks for. Add a SHA-pinned
+      # does. GOTOOLCHAIN=auto means a runner with Go >= 1.21 fetches the
+      # `toolchain` line in fsnp-server/go.mod (not the older `go` line) when
+      # the runner's own Go is older than it. Add a SHA-pinned
       # actions/setup-go step here if that ever proves unreliable.
       - name: Log Go version
         run: |

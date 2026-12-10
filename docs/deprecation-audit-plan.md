@@ -11,10 +11,10 @@
 
 | | |
 | --- | --- |
-| **Next action** | Get [PR #242](https://github.com/pdabel/fs-uae-launcher/pull/242) (steps 1-7, 10, R1 and R2) through CI and re-review. Decisions C and D can wait until it merges. |
-| **Branch** | `fix/deprecations-190`, for steps 1-7, 10, R1 and R2. Steps 8 and 9 get their own branches from `main`. |
+| **Next action** | Get [PR #242](https://github.com/pdabel/fs-uae-launcher/pull/242) and the step 9 PR through CI and review, then do step 8. |
+| **Branch** | A stack: `fix/deprecations-190` (steps 1-7, 10, R1, R2; #242), then `fix/go-toolchain-190` (step 9). Step 8 goes on top. |
 | **Uncommitted work** | None |
-| **Last session** | 2026-12-10: steps 1-7, 10, R1 and R2 done and reviewed; gate passes on both versions (502 Python tests, 102 Qt). |
+| **Last session** | 2026-12-10: step 9 done and reviewed; gate and Go checks pass (502 Python tests, 102 Qt). |
 
 To resume, tell Claude: *"Continue issue #190 from `docs/deprecation-audit-plan.md`."*
 
@@ -32,7 +32,7 @@ Status is one of: To do, In progress, Awaiting commit, Done, Blocked, Deferred.
 | 6 | Settle the widget and listener aliases | Haiku | Decision A | Done | "Keep the widget and listener aliases in use" |
 | 7 | Remove the broken TorrentZip mode | Haiku | Decision B; step 3 | Done | "Remove the broken TorrentZip mode" |
 | 8 | Migrate notarization to `notarytool` | Sonnet | Decision C; step 3 | To do | |
-| 9 | Use a supported Go toolchain everywhere | Sonnet | Decision D | To do | |
+| 9 | Use a supported Go toolchain everywhere | Sonnet | Decision D | Done | "Build the netplay server with Go 1.27" |
 | 10 | Make the workflows' apt commands consistent | Haiku | | Done | "Make the workflows' apt commands consistent" |
 | R1 | Review fix: the `deterministic` command | Haiku | Decision F | Done | "Remove the unused deterministic zip command" |
 | R2 | Review fix: declare the Qt 6.7 minimum | Haiku | | Done | "Declare the Qt 6.7 minimum" |
@@ -48,8 +48,8 @@ A-D do not block steps 1-5.
 | A | Migrate the widget aliases and `LauncherConfig` listener helpers, or keep them? | Keep those with callers and drop their "deprecated" comments: about 80 `enable`/`disable` calls and 42 listener calls gain nothing from a rename. Delete those with no callers. | Agreed 2026-12-09 |
 | B | Fix `--torrentzip`, or remove it? | Remove. It crashes today and nothing in the tree uses it. | Agreed 2026-12-09 |
 | C | Which notarization credentials? | A `notarytool` keychain profile. The release maintainer must confirm, and someone needs a Mac to check the result. | |
-| D | Which Go release to build with? | The newest supported release, currently Go 1.27 in the Dockerfile. Keep `go 1.22` as the module minimum. | |
-| E | One branch, or a stack? | One branch and PR for steps 1-7 and 10. Separate branches from `main` for steps 8 and 9, which wait on a Mac check and CI. | Agreed 2026-12-09 |
+| D | Which Go release to build with? | The newest supported release, currently Go 1.27 in the Dockerfile. Keep `go 1.22` as the module minimum. | Recommendation taken 2026-12-10 |
+| E | One branch, or a stack? | One branch and PR for steps 1-7 and 10. Separate branches from `main` for steps 8 and 9, which wait on a Mac check and CI. | Agreed 2026-12-09. Changed 2026-12-10: steps 9 and 8 are PRs stacked on #242, in that order. |
 | F | Remove the `deterministic` command in `fspy/zipfile.py`, or repair it? (R1) | Remove. Nothing in the tree calls it, and removal settles two of the three review findings. | Agreed 2026-12-10 |
 
 ## How each step runs
