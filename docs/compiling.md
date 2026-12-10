@@ -167,3 +167,29 @@ locked Pipenv setup as above. Native build tools include:
 Use the `macos.yml` workflow's fsbuild sequence for PyInstaller app bundles,
 not the historical cx_Freeze recipe. The current CI runner is macOS 15 Intel;
 both Python matrix entries are configured but unverified for this stack.
+
+### Notarizing On macOS
+
+`fsbuild/notarize` (the app) and `python3 fsbuild/__init__.py notarize-dmg`
+(the DMG, also run by `fsbuild/notarize-dmg`) submit to Apple with
+`xcrun notarytool`, wait for the result, and staple the ticket only if Apple
+accepted the submission. Apple no longer accepts `altool` submissions. The
+workflows do not run either step.
+
+Store the credentials in the keychain once, under a profile name of your
+choice. `store-credentials` prompts for the app-specific password:
+
+    xcrun notarytool store-credentials "my-profile" \
+        --apple-id "<apple id>" --team-id "<team id>"
+
+Then name the profile when notarizing:
+
+    export NOTARIZATION_KEYCHAIN_PROFILE="my-profile"
+    fsbuild/notarize
+
+The submission waits for Apple, which can take several minutes. If it is
+rejected, the error names the submission ID; fetch the log with
+`xcrun notarytool log <id> --keychain-profile "my-profile"`.
+
+`NOTARIZATION_USERNAME`, `NOTARIZATION_PASSWORD` and `NOTARIZATION_PROVIDER`
+are no longer used.
