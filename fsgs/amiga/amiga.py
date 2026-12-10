@@ -1,5 +1,5 @@
 import os
-from typing import Any, Dict, List
+from typing import Any
 
 from fsgs.amiga.roms import (
     A1000_KICKSTARTS,
@@ -37,7 +37,7 @@ class Amiga(object):
     MAX_CDROM_IMAGES = 20
     MAX_HARD_DRIVES = 4
 
-    models: List[Dict[str, Any]] = [
+    models: list[dict[str, Any]] = [
         {
             "id": "A1000",
             "title": "A1000",

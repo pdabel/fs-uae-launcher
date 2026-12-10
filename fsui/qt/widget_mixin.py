@@ -173,11 +173,9 @@ class WidgetMixin(MixinBase):
         widget = getattr(self, "_widget", self)
         widget.setEnabled(enable)
 
-    # DEPRECATED
     def disable(self):
         return self.enable(False)
 
-    # DEPRECATED
     def enable(self, enable=True):
         self.set_enabled(enable)
 

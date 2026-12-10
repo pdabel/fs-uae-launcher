@@ -39,7 +39,7 @@ class Resources(object):
             return stream.read()
 
     def path(self, resource):
-        application = Application.get_instance()
+        application = Application.instance()
         resource_name = self.resource_name(resource)
         logger.debug("looking up resource %s", resource_name)
         logger.debug("- package: %s", self.package)

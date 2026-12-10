@@ -1,7 +1,6 @@
 import logging
 import os
 import shutil
-import warnings
 from configparser import ConfigParser
 
 from fsgs.FSGSDirectories import FSGSDirectories
@@ -172,11 +171,6 @@ class SaveHandler(object):
         shutil.rmtree(sub_dir)
 
     # -------------------------------------------------------------- legacy ---
-
-    @property
-    def fsgs(self):
-        warnings.warn("Use .fsgc instead", DeprecationWarning)
-        return self.fsgc
 
     def get_name(self):
         return self.name

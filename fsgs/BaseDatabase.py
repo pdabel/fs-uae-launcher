@@ -85,12 +85,6 @@ class BaseDatabase(object):
             return DebuggingCursor(self.connection.cursor())
         return self.connection.cursor()
 
-    def create_cursor(self):
-        """ "
-        :deprecated:
-        """
-        return self.cursor()
-
     def rollback(self):
         logger.debug("Database.rollback")
         if not self.connection:
@@ -104,7 +98,7 @@ class BaseDatabase(object):
         self.connection.commit()
 
     def updated_database_if_needed(self):
-        cursor = self.create_cursor()
+        cursor = self.cursor()
         reset_version = self.get_reset_version()
         try:
             cursor.execute("SELECT version FROM metadata")
@@ -136,7 +130,7 @@ class BaseDatabase(object):
         for i in range(old + 1, new + 1):
             logger.info(f"Upgrading database to version {i}")
             getattr(self, f"update_database_to_version_{i}")()
-            cursor = self.create_cursor()
+            cursor = self.cursor()
             cursor.execute("UPDATE metadata SET version = ?", (i,))
             self.commit()
 

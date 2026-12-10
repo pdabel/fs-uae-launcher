@@ -685,6 +685,65 @@ class TestQt6(WidgetTestCase):
             self.assertTrue(all(value is None for value in selected))
         self.run_dialog()
 
+    def test_checkbox_click_emits_changed_once_per_toggle(self):
+        self.setup_dialog()
+        checkbox = fsui.CheckBox(self.dialog, "Option")
+        emitted = []
+        checkbox.changed.connect(lambda: emitted.append(None))
+        checkbox.click()
+        self.assertTrue(checkbox.is_checked())
+        self.assertEqual(len(emitted), 1)
+        checkbox.click()
+        self.assertFalse(checkbox.is_checked())
+        self.assertEqual(len(emitted), 2)
+        self.run_dialog()
+
+    def test_checkbox_check_emits_only_on_change(self):
+        self.setup_dialog()
+        checkbox = fsui.CheckBox(self.dialog, "Option")
+        emitted = []
+        checkbox.changed.connect(lambda: emitted.append(None))
+        checkbox.check(True)
+        self.assertEqual(len(emitted), 1)
+        checkbox.check(True)
+        self.assertEqual(len(emitted), 1)
+        checkbox.check(False)
+        self.assertEqual(len(emitted), 2)
+        checkbox.check(False)
+        self.assertEqual(len(emitted), 2)
+        self.run_dialog()
+
+    def test_checkbox_constructed_checked_is_silent(self):
+        calls = []
+
+        # A listener connected after construction could not see a signal
+        # emitted during it, so record in on_changed itself.
+        class RecordingCheckBox(fsui.CheckBox):
+            def on_changed(self):
+                calls.append(None)
+
+        self.setup_dialog()
+        checkbox = RecordingCheckBox(self.dialog, "Option", check=True)
+        self.assertTrue(checkbox.is_checked())
+        self.assertEqual(calls, [])
+        # The connection is live once construction is done.
+        checkbox.check(False)
+        self.assertEqual(len(calls), 1)
+        self.run_dialog()
+
+    def test_checkbox_inhibit_suppresses_changed(self):
+        self.setup_dialog()
+        checkbox = fsui.CheckBox(self.dialog, "Option")
+        emitted = []
+        checkbox.changed.connect(lambda: emitted.append(None))
+        with checkbox.changed.inhibit:
+            checkbox.check(True)
+        self.assertTrue(checkbox.is_checked())
+        self.assertEqual(emitted, [])
+        checkbox.check(False)
+        self.assertEqual(len(emitted), 1)
+        self.run_dialog()
+
     def test_modern_dark_palette(self):
         from fsui.qt import QPalette
         from fsui.qt.modern_theme import apply_modern_theme
@@ -1411,11 +1470,7 @@ class TestQt6(WidgetTestCase):
         self.run_dialog()
 
     def test_screen_enumeration(self):
-        desktop = self.application.desktop()
-        screens = self.application.screens()
-        self.assertEqual(desktop.screenCount(), len(screens))
-        for index, screen in enumerate(screens):
-            self.assertEqual(desktop.screenGeometry(index), screen.geometry())
+        self.assertGreaterEqual(len(self.application.screens()), 1)
         geometry = self.application.primaryScreen().virtualGeometry()
         self.assertEqual(
             fsui.get_screen_size(), (geometry.width(), geometry.height())
@@ -1460,6 +1515,62 @@ class TestQt6(WidgetTestCase):
             window.real_window().screen().availableGeometry().center(),
         )
         window.close()
+
+    def test_disk_creator_buttons_are_connected(self):
+        import tempfile
+        import warnings
+        from shiboken6 import isValid
+        from fsui.qt import QEvent
+        from workspace.apps.adf_creator_app import ADFCreatorWindow
+        from workspace.apps.hdf_creator_app import HDFCreatorWindow
+
+        # Each window and the FSGSDirectories method that picks its folder.
+        windows = (
+            (ADFCreatorWindow, "get_floppies_dir"),
+            (HDFCreatorWindow, "get_hard_drives_dir"),
+        )
+        for window_class, directory_method in windows:
+            with self.subTest(window=window_class.__name__):
+                with tempfile.TemporaryDirectory() as temporary:
+                    # The handlers are bound when the window connects its
+                    # buttons, so they are patched before it is built.
+                    with patch.object(
+                        window_class, "on_browse_clicked"
+                    ) as browse, patch.object(
+                        window_class, "on_create_clicked"
+                    ) as create, patch(
+                        "fsgs.FSGSDirectories.FSGSDirectories."
+                        f"{directory_method}",
+                        return_value=temporary,
+                    ), warnings.catch_warnings(
+                        record=True
+                    ) as caught:
+                        warnings.simplefilter("always")
+                        window = window_class()
+                        try:
+                            handlers = {"browse": browse, "create": create}
+                            for name, handler in handlers.items():
+                                button = getattr(window, f"{name}_button")
+                                button.widget().click()
+                                handler.assert_called_once_with()
+                        finally:
+                            # The Qt window is a separate object; deleting the
+                            # wrapper alone would leave it behind.
+                            real_window = window.real_window()
+                            window.close()
+                            real_window.deleteLater()
+                            self.application.sendPostedEvents(
+                                None, QEvent.Type.DeferredDelete
+                            )
+                    self.assertFalse(isValid(real_window))
+                    self.assertEqual(
+                        [
+                            str(item.message)
+                            for item in caught
+                            if issubclass(item.category, DeprecationWarning)
+                        ],
+                        [],
+                    )
 
     def test_painting(self):
         image = QImage(200, 100, QImage.Format.Format_ARGB32)
@@ -2644,7 +2755,7 @@ class TestDashboard(WidgetTestCase):
             self.assertEqual(widget.option_value, "enabled")
         finally:
             widget.deleteLater()
-            self.application.sendPostedEvents(None, QEvent.DeferredDelete)
+            self.application.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
         self.assertEqual(options.listeners, [])
 

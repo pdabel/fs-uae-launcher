@@ -8,7 +8,7 @@ there would be nothing for the isolation to hide.
 import os
 import sys
 from pathlib import Path
-from typing import Iterator
+from collections.abc import Iterator
 
 import pytest
 

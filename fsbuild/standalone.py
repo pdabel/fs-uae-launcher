@@ -5,7 +5,6 @@ import os
 import shutil
 import subprocess
 import sys
-from typing import Dict, List, Set
 
 strip = False
 rpath = False
@@ -13,8 +12,8 @@ no_copy = False
 steam_runtime = False
 
 
-excluded_libraries: Dict[str, Set[str]] = {}
-included_libraries: Dict[str, Set[str]] = {}
+excluded_libraries: dict[str, set[str]] = {}
+included_libraries: dict[str, set[str]] = {}
 
 
 def fix_linux_binary(path: str):
@@ -37,7 +36,7 @@ def fix_linux_binary(path: str):
         return 0
     data = p.stdout.decode("UTF-8")
     print("fixing", path, "no_copy =", no_copy)
-    library_locations: Dict[str, str] = {}
+    library_locations: dict[str, str] = {}
     for line in data.split("\n"):
         line = line.strip()
         if "=>" not in line:
@@ -199,7 +198,7 @@ def ignore_linux_library(name: str):
 
 
 def linux_iteration(app: str):
-    binaries: List[str] = []
+    binaries: list[str] = []
     binaries_dir = app
     for name in sorted(os.listdir(binaries_dir)):
         binaries.append(os.path.join(binaries_dir, name))
@@ -273,7 +272,7 @@ def fix_macos_binary_2(path: str, frameworks_dir: str):
 
 
 def macos_iteration_2(app: str):
-    binaries: List[str] = []
+    binaries: list[str] = []
     mac_os_dir = os.path.join(app, "Contents", "MacOS")
     frameworks_dir = os.path.join(app, "Contents", "Frameworks")
     if not os.path.exists(frameworks_dir):
@@ -397,7 +396,7 @@ def fix_windows_binary(path: str, app_dir: str):
 
 
 def windows_iteration(app: str):
-    binaries: List[str] = []
+    binaries: list[str] = []
     if os.path.isdir(app):
         for name in sorted(os.listdir(app)):
             binaries.append(os.path.join(app, name))

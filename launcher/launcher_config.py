@@ -282,12 +282,10 @@ class LauncherConfig(object):
 
     @classmethod
     def add_listener(cls, listener):
-        # deprecated
         Signal("fsgs:config").connect(getattr(listener, "on_config"))
 
     @classmethod
     def remove_listener(cls, listener):
-        # deprecated
         Signal("fsgs:config").disconnect(getattr(listener, "on_config"))
 
     @classmethod

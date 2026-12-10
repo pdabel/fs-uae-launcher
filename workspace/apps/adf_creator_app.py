@@ -84,7 +84,7 @@ class ADFCreatorWindow(fsui.Window):
         self.dir_field = fsui.TextField(self, "", read_only=True)
         hori_layout.add(self.dir_field, expand=True)
         self.browse_button = fsui.Button(self, gettext("Browse"))
-        self.browse_button.clicked.connect(self.on_browse_clicked)
+        self.browse_button.activated.connect(self.on_browse_clicked)
         hori_layout.add(self.browse_button, margin_left=10)
 
         self.created_label = fsui.Label(self, "")
