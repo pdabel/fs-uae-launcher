@@ -81,10 +81,10 @@ The test workflows are `workflow_call` only. The build workflows are `workflow_c
 
 | Where | Pins | Updated by |
 | --- | --- | --- |
-| `fsnp-server/go.mod` | Minimum Go language version; also the Go that `macos-test.yml` and `macos.yml` install (`setup-go` with `go-version-file`) | Hand; keep low unless a feature needs it |
+| `fsnp-server/go.mod` | `go` line: minimum language version (keep low unless a feature needs it). `toolchain` line: the compiler every build uses; `setup-go` with `go-version-file` in `macos-test.yml` and `macos.yml` installs it, and `GOTOOLCHAIN=auto` fetches it elsewhere | Hand, both lines |
 | `fsnp-server/Dockerfile` | Build image tag | Dependabot (`docker`, daily) |
-| `fsnp-server/Makefile` `GO_VERSION` | Container fallback for local builds | Hand |
-| Ubuntu CI runners | Preinstalled Go with `GOTOOLCHAIN=auto` | Runner image |
+| `fsnp-server/Makefile` `GO_VERSION` | Container fallback for local builds; same minor as the `toolchain` line | Hand |
+| Ubuntu CI runners | Preinstalled Go with `GOTOOLCHAIN=auto`, which downloads the `go.mod` `toolchain` line when the preinstalled Go is older | Runner image |
 | Test and build workflows | Python 3.12 and 3.15 (matrix); `ruff` job 3.12 | Hand |
 | Local `venv/` | Whatever created it (currently 3.13) | Hand |
 
