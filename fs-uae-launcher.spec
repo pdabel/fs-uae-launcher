@@ -33,7 +33,7 @@ Prefix: %{_prefix}
 BuildArch: noarch
 Vendor: Frode Solheim <frode@solheim.dev>
 Requires: fs-uae
-Requires: python3dist(pyside6)
+Requires: python3dist(pyside6) >= 6.7
 Requires: python3dist(qtpy)
 Requires: python3dist(qtawesome)
 Requires: python3-lhafile

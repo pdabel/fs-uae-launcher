@@ -3,7 +3,7 @@
 | | |
 | --- | --- |
 | Issue | [#190 · Audit any deprecation warnings](https://github.com/pdabel/fs-uae-launcher/issues/190) asks whether the project uses deprecated libraries, functions, or classes. |
-| Status | Audit complete. Remediation planned, not started: see [Resume here](#resume-here). |
+| Status | Audit complete. Remediation in progress: see [Resume here](#resume-here). |
 | Audit date | 2026-12-05 |
 | Source reviewed | `7c9c996e` on `fix/logging-crash-handler`. The first draft reviewed `a3918048` on `fix-build-version-tag`. |
 
@@ -11,10 +11,10 @@
 
 | | |
 | --- | --- |
-| **Next action** | Push the branch and open the PR for steps 1-7 and 10. Then answer decisions C and D for steps 8 and 9. |
-| **Branch** | `fix/deprecations-190`, for steps 1-7 and 10. Steps 8 and 9 get their own branches from `main`. |
+| **Next action** | Get [PR #242](https://github.com/pdabel/fs-uae-launcher/pull/242) (steps 1-7, 10, R1 and R2) through CI and re-review. Decisions C and D can wait until it merges. |
+| **Branch** | `fix/deprecations-190`, for steps 1-7, 10, R1 and R2. Steps 8 and 9 get their own branches from `main`. |
 | **Uncommitted work** | None |
-| **Last session** | 2026-12-10: steps 1-7 and 10 done and reviewed; gate passes on both versions (505 Python tests, 102 Qt). |
+| **Last session** | 2026-12-10: steps 1-7, 10, R1 and R2 done and reviewed; gate passes on both versions (502 Python tests, 102 Qt). |
 
 To resume, tell Claude: *"Continue issue #190 from `docs/deprecation-audit-plan.md`."*
 
@@ -34,8 +34,10 @@ Status is one of: To do, In progress, Awaiting commit, Done, Blocked, Deferred.
 | 8 | Migrate notarization to `notarytool` | Sonnet | Decision C; step 3 | To do | |
 | 9 | Use a supported Go toolchain everywhere | Sonnet | Decision D | To do | |
 | 10 | Make the workflows' apt commands consistent | Haiku | | Done | "Make the workflows' apt commands consistent" |
+| R1 | Review fix: the `deterministic` command | Haiku | Decision F | Done | "Remove the unused deterministic zip command" |
+| R2 | Review fix: declare the Qt 6.7 minimum | Haiku | | Done | "Declare the Qt 6.7 minimum" |
 | 11 | Record the deferred items as issues | Opus | User approval | To do | |
-| 12 | Final audit and close-out | Opus | Steps 1-11 | To do | |
+| 12 | Final audit and close-out | Opus | Steps 1-11, R1, R2 | To do | |
 
 ### Decisions needed
 
@@ -48,6 +50,7 @@ A-D do not block steps 1-5.
 | C | Which notarization credentials? | A `notarytool` keychain profile. The release maintainer must confirm, and someone needs a Mac to check the result. | |
 | D | Which Go release to build with? | The newest supported release, currently Go 1.27 in the Dockerfile. Keep `go 1.22` as the module minimum. | |
 | E | One branch, or a stack? | One branch and PR for steps 1-7 and 10. Separate branches from `main` for steps 8 and 9, which wait on a Mac check and CI. | Agreed 2026-12-09 |
+| F | Remove the `deterministic` command in `fspy/zipfile.py`, or repair it? (R1) | Remove. Nothing in the tree calls it, and removal settles two of the three review findings. | Agreed 2026-12-10 |
 
 ## How each step runs
 
@@ -279,6 +282,68 @@ Change the three `sudo apt install` commands to `sudo apt-get install -y`.
 Change nothing else.
 
 **Done when:** `git grep -n 'apt install' -- .github/workflows` is empty.
+
+### PR #242 review fixes (R1, R2)
+
+The [review](https://github.com/pdabel/fs-uae-launcher/pull/242#pullrequestreview-6287951141)
+of `639ab1f3` has three findings. Each was checked on 2026-12-10, and findings
+1 and 2 on both Python versions:
+
+| # | Finding | Verdict | Fix |
+| --- | --- | --- | --- |
+| 1 | `--torrentzip` is now taken as a file name (blocking) | **Valid, fix before merging.** Step 7 caused it: the command used to crash, and now exits 0 and can overwrite a file called `--torrentzip`. Few people could hit it. | R1 |
+| 2 | The `.pyc` test is wrong | **Valid, fix in this PR.** Since PEP 552, bytes 4-7 are flags and the timestamp is in bytes 8-11, so `--fix-pyc-timestamps` does not work, and damages hash-based headers. The bug is older than this PR, but step 7 added a test and a comment that assert it. | R1 |
+| 3 | `checkStateChanged` needs Qt 6.7 | **Valid, low risk.** Pipenv is safe, but the README, `debian/control` and the RPM spec set no minimum. Declare it; a fallback would bring the deprecated signal back. | R2 |
+
+Each fix is a new commit on `fix/deprecations-190`, so there is no force-push.
+Afterwards, with approval, push, update the PR description, and reply to the
+review.
+
+#### R1: Settle the `deterministic` command (Haiku)
+
+Needs decision F. **Files:** `fspy/zipfile.py`, `fspy/tests/test_zipfile.py`
+
+If removing (recommended):
+
+1. Confirm again that nothing calls `create_deterministic_archive`,
+   `convert_deterministic_archive` or `fspy.zipfile.main`.
+2. Delete those three, the `__main__` block, and any import left unused.
+   `ZipFile`, which `fsgs/archive.py` uses, must not change.
+3. Delete the tests step 7 added, and their helpers. Keep the older `ZipFile`
+   tests.
+
+The old command line would then do nothing and exit 0, but touch no files.
+
+If repairing (use Sonnet):
+
+1. Parse the options with `argparse` (`allow_abbrev=False`) before opening any
+   file, so an unknown option exits nonzero.
+2. Test that `--torrentzip`, with and without a destination, exits nonzero,
+   leaves the source and an existing `--torrentzip` file unchanged, and
+   creates nothing.
+3. For `--fix-pyc-timestamps`, zero bytes 8-11 only when the flags (bytes 4-7)
+   are all zero. Leave hash-based files alone.
+4. Replace the made-up `.pyc` data with `py_compile` output in the
+   `TIMESTAMP`, `CHECKED_HASH` and `UNCHECKED_HASH` modes.
+
+**Done when:** the gate passes. If removed,
+`git grep -n deterministic_archive -- '*.py'` is empty, and the test count
+falls by the three removed tests.
+
+#### R2: Declare the Qt 6.7 minimum (Haiku)
+
+**Files:** `README`, `debian/control`, `fs-uae-launcher.spec`
+
+1. README: say Qt 6.7 or later is required, and use
+   `"PySide6-Essentials>=6.7"`, quoted for the shell, in all three install
+   commands.
+2. `debian/control`: add `(>= 6.7)` to the five `python3-pyside6.*` entries.
+3. Spec: `Requires: python3dist(pyside6) >= 6.7`.
+
+Leave `Pipfile` and `CheckBox.py` alone. Debian and RPM builds cannot be
+checked on this machine.
+
+**Done when:** every install path states the minimum, and the gate passes.
 
 ### Step 11: Record the deferred items as issues (Opus)
 
