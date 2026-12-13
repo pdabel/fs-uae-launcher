@@ -13,7 +13,8 @@ class _SpinBox(QSpinBox):
             QEvent.Type.StyleChange,
             QEvent.Type.LayoutDirectionChange,
         ):
-            # Qt 6.12 can place the editor outside the stylesheet padding.
+            # Qt 6.12.0 places the editor outside the stylesheet padding and
+            # 6.12.1 at it, so set the left edge rather than only clipping.
             option = QStyleOptionFrame()
             option.initFrom(self)
             contents = self.style().subElementRect(
@@ -22,7 +23,9 @@ class _SpinBox(QSpinBox):
             # QLineEdit adds two pixels before its text; dropdowns do not.
             contents.setLeft(max(0, contents.left() - 2))
             editor = self.lineEdit()
-            editor.setGeometry(editor.geometry().intersected(contents))
+            geometry = editor.geometry().intersected(contents)
+            geometry.setLeft(contents.left())
+            editor.setGeometry(geometry)
         return result
 
 
