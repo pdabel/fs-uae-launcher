@@ -1,71 +1,14 @@
 import logging
 import sys
 import fsui
-from fsbc.application import app
 from fsgs.drivers.gamedriver import GameDriver
 from launcher.i18n import gettext
 from launcher.launcher_config import LauncherConfig
 from launcher.launcher_settings import LauncherSettings
-from launcher.option import Option
-from launcher.settings.override_warning import OverrideWarning
 from launcher.ui.behaviors.configbehavior import ConfigBehavior
 from launcher.ui.behaviors.settingsbehavior import SettingsBehavior
 
 logger = logging.getLogger(__name__)
-
-
-class LaunchGroup(fsui.Group):
-    def __init__(self, parent, gsc):
-        super().__init__(parent)
-        self.layout = fsui.VerticalLayout()
-        self.hori_layout = fsui.HorizontalLayout()
-        self.layout.add(self.hori_layout, fill=True, expand=True)
-        self.progress_label = fsui.Label(self, "")
-        self.progress_label.set_visible(False)
-        self.hori_layout.add(self.progress_label, fill=True, expand=True)
-
-        self.screen_info_label = ScreenInfoLabel(self)
-        self.hori_layout.add(
-            self.screen_info_label, fill=True, expand=True, margin_right=10
-        )
-        self.override_warning = OverrideWarning(self, Option.FULLSCREEN)
-        self.hori_layout.add(self.override_warning, margin_right=10)
-        self.fullscreen_button = FullscreenToggleButton(self)
-        self.hori_layout.add(self.fullscreen_button, fill=True)
-        start_button = StartButton(self, gsc)
-        self.hori_layout.add(start_button, fill=True, margin_left=10)
-        ConfigBehavior(self, [Option.FULLSCREEN, "__running", "__progress"])
-
-    def on___running_config(self, value):
-        widgets = [
-            self.screen_info_label,
-            self.fullscreen_button,
-        ]
-        for widget in widgets:
-            widget.set_visible(value != "1")
-        self.progress_label.set_visible(value == "1")
-        self.hori_layout.update()
-
-    def on___progress_config(self, value):
-        self.progress_label.set_text(value)
-
-    def on_fullscreen_config(self, _):
-        self.layout.update()
-
-
-class StartButton(fsui.Button):
-    def __init__(self, parent, gsc):
-        super().__init__(parent, gettext("Start"))
-        self.gsc = gsc
-        ConfigBehavior(self, ["__running"])
-
-    def on_activated(self):
-        from launcher.launcherapp import LauncherApp
-
-        LauncherApp.start_game()
-
-    def on___running_config(self, value):
-        self.set_enabled(value != "1")
 
 
 class ScreenInfoLabel(fsui.Label):
@@ -135,38 +78,6 @@ class ScreenInfoLabel(fsui.Label):
         self.set_text(
             f"{w}x{h}{pos_str} @ {refresh_rate}Hz{refresh_rate_override}"
         )
-
-
-class FullscreenToggleButton(fsui.ImageButton):
-    def __init__(self, parent):
-        self.windowed_icon = fsui.Image("launcher:res/windowed_16.png")
-        self.fullscreen_icon = fsui.Image("launcher:res/fullscreen_16.png")
-        fsui.ImageButton.__init__(self, parent, self.windowed_icon)
-        self.set_tooltip(
-            gettext("Toggle Between Windowed and Full-Screen Mode")
-        )
-        self.set_min_width(40)
-        self.fullscreen_mode = False
-        self.on_setting("fullscreen", app.settings["fullscreen"])
-        LauncherSettings.add_listener(self)
-
-    def on_destroy(self):
-        LauncherSettings.remove_listener(self)
-
-    def on_setting(self, key, value):
-        if key == "fullscreen":
-            if value == "1":
-                self.fullscreen_mode = True
-                self.set_image(self.fullscreen_icon)
-            else:
-                self.fullscreen_mode = False
-                self.set_image(self.windowed_icon)
-
-    def on_activate(self):
-        if self.fullscreen_mode:
-            app.settings["fullscreen"] = "0"
-        else:
-            app.settings["fullscreen"] = "1"
 
 
 class LaunchDialog(fsui.Window):

@@ -28,20 +28,20 @@ class ScanPathsGroup(fsui.Group):
 
         self.list_view = fsui.ListView(self)
         self.list_view.set_min_height(130)
-        self.default_icon = fsui.Image("launcher:res/folder_16.png")
+        self.default_icon = fsui.Image("launcher:res/16x16/folder_16.png")
         layout3.add(self.list_view, expand=True, fill=True)
         layout3.add_spacer(10)
 
         vlayout = fsui.VerticalLayout()
         layout3.add(vlayout, fill=True)
 
-        add_button = IconButton(self, "add_button.png")
+        add_button = IconButton(self, "16x16/add_button.png")
         add_button.set_tooltip(gettext("Add Directory to Search Path"))
         add_button.activated.connect(self.on_add_button)
         vlayout.add(add_button)
         vlayout.add_spacer(10)
 
-        self.remove_button = IconButton(self, "remove_button.png")
+        self.remove_button = IconButton(self, "16x16/remove_button.png")
         self.remove_button.set_tooltip(
             gettext("Remove Directory from Search Path")
         )

@@ -30,7 +30,7 @@ from fsui.qt.ImageView import ImageView
 from fsui.qt.label import Label, PlainLabel, URLLabel, MultiLineLabel
 from fsui.qt.legacydialog import LegacyDialog
 from fsui.qt.ListView import ListView
-from fsui.qt.Menu import Menu, PopupMenu
+from fsui.qt.Menu import Menu
 from fsui.qt.Panel import Panel
 from fsui.qt.scrollarea import VerticalScrollArea
 from fsui.qt.SpinCtrl import SpinCtrl

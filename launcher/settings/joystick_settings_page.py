@@ -14,12 +14,8 @@ logger = logging.getLogger(__name__)
 class JoystickSettingsPage(SettingsPage):
     def __init__(self, parent):
         super().__init__(parent)
-        icon = fsui.Icon("joystick-settings", "pkg:workspace")
         title = gettext("Controllers")
-        subtitle = gettext(
-            "Configure joysticks and set preferred joystick " "devices"
-        )
-        self.add_header(icon, title, subtitle)
+        self.add_header(title)
 
         label = fsui.Label(
             self, gettext("Double-click a controller to configure it:")

@@ -143,3 +143,41 @@ The import graph also flags these scripts, which are all in use:
 6. ~~**Tests that CI never runs.**~~ Decided 2026-11-01: run them. `launcher/server/tests` joined the main pytest command and the Qt step runs all of `fsui/test`, adding 21 server tests and 4 widget tests. One server test, `test_successful_launch_still_waits_for_readiness`, had failed since #94 moved `--players` after `--exit-on-stdin-close` (lobby mode replaces it); fsnp-server's flags don't depend on order, so the test's expectation was updated. Original question: `launcher/server/tests/test_server_start.py` and everything in `fsui/test/` except `test_qt6.py` weren't in any CI command.
 7. ~~**`po-update.py` is broken.**~~ Decided 2026-11-01: fix it. Translations are still live: `launcher/i18n.py` loads the `.mo` catalogues that the generated `Makefile` builds from `po/*.po`, and `po-update.py` is the only thing that regenerates `po/messages.pot`. It now writes its file list in text mode, reads sources as UTF-8 instead of ISO-8859-1, skips the `arcade` directory that no longer exists, and removes its temporary file. Run end to end after `./bootstrap`, it writes `po/messages.pot` (476 strings) and builds all 19 catalogues with no errors or warnings. Original question: It fails at line 25 on `main`: it writes a `str` to a `NamedTemporaryFile` opened in binary mode, so the translation catalogue can't be updated with Python 3. Fix it (open the temp file in text mode), or delete it if translations are maintained some other way now?
 8. ~~**Scanner extensions for removed platforms.**~~ Decided 2026-11-01: remove them. The launcher's Amiga code uses `.adf`, `.ipf`, `.dms` and `.adz` floppies, `.cue`, `.iso` and `.ccd` CDs, `.rom`, `.bin` (CD tracks and ROMs), `.wav` (CD audio tracks), `.fs-uae` and archives; none of the other extensions, since #72 removed the platforms that used them. `FileScanner` now scans only `.rom`, `.adf`, `.ipf`, `.dms`, `.bin`, `.cue`, `.iso`, `.wav`, `.fs-uae` and the archive extensions. `.ccd` isn't scanned, though the config loader accepts it; adding it would be a separate change. Original finding: `launcher/filescanner.py` still adds file extensions for platforms removed in #72, among them `.dsk` (Amstrad CPC), `.chd` (arcade), `.a26`, `.a52` and `.a78` (Atari consoles), and `.st` (Atari ST). Found while dedenting its `if True:` wrapper in step 5. It's not dead code: the scanner still picks up those files. Removing them changes what a scan finds, so it needs checking against what the Amiga-only launcher should index, and it's a separate change.
+
+## Phase 4: icons and theme leftovers
+
+Follows the [launcher icon clean-up plan](launcher-icon-cleanup-plan.md),
+steps 1-6, on `fix/icon-clean-up` (`aa00b674` to `643fca29`). Removed:
+
+- **Hidden tab bar.** `WindowWithTabs.py`, `TabPanel.py` and `TabButton.py`,
+  the tab methods, `Skin.use_unified_toolbar` and `Constants.TAB_WIDTH/TAB_HEIGHT`.
+  `install_dashboard()` hid all of it, so only the Dashboard's books, panels
+  and status bar are built now.
+- **Settings PNGs.** `SettingsDialog` replaced every list icon with a qtawesome
+  name, and `SettingsHeader` ignored its icon, so the PNGs were never shown.
+  Pages now pass the name to `add_page`. Also `PagedDialog`'s dead
+  `use_scrolling` branch and the header's unused subtitle.
+- **Orphaned code.** Icon attributes that were loaded but never read,
+  `LaunchGroup`, `StartButton`, `FullscreenToggleButton`, the `info.png` case
+  in `IconButton`, `ScanDialog.refresh_game_database`, and `ScanDialog`'s
+  parameters that both callers left at their defaults (`a7832e57`).
+- **Icons.** The files those left unreferenced, the root and `16x16/`
+  glyphs, the removed-platform icons and the bare-size folders.
+
+**Rule: `NxN`-only.** Square PNGs live at `<pkg>/res/<w>x<h>/<name>.png`, in the
+folder that matches their size. `fsui.Icon` reads only that path, with no
+bare-size fallback. `launcher/tests/test_resources.py` checks that every
+`launcher:res/` or `workspace:res/` literal, `IconButton` name and `Icon` name
+resolves, and that each PNG's size matches its folder. Rectangular artwork
+stays in the resource root.
+
+**Not dead, keep:**
+
+- the `Skin` colour and gradient branches, live when `ui_background_color` is set
+- `Book`, `BottomPanel` (a base class), and `Constants.SCREEN_SIZE/COVER_SIZE`
+- `Dashboard`'s call to `create_menu()`
+- `launcher/res/__init__.py`'s `gettext` import, used by settings pages and
+  workspace apps
+- `16x16/settings.png`, used by `additionalconfigpanel.py`. The `32/settings.png`
+  copy with the same name was dead.
+- the credits text in the About dialog

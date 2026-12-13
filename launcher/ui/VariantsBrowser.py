@@ -11,22 +11,12 @@ logger = logging.getLogger(__name__)
 
 
 class VariantsBrowser(fsui.ItemChoice):
-    @staticmethod
-    def use_horizontal_layout():
-        return False
-
     def __init__(self, parent):
         fsui.ItemChoice.__init__(self, parent)
 
         self.parent_uuid = ""
         self.items: list[dict] = []
 
-        self.icon = fsui.Image("launcher:res/fsuae_config_16.png")
-        self.adf_icon = fsui.Image("launcher:res/adf_game_16.png")
-        self.ipf_icon = fsui.Image("launcher:res/ipf_game_16.png")
-        self.cd_icon = fsui.Image("launcher:res/cd_game_16.png")
-        self.hd_icon = fsui.Image("launcher:res/hd_game_16.png")
-        self.missing_icon = fsui.Image("launcher:res/16x16/delete_grey.png")
         self.missing_color = fsui.Color(0xA8, 0xA8, 0xA8)
 
         self.blank_icon = fsui.Image("launcher:res/16x16/blank.png")
@@ -41,7 +31,7 @@ class VariantsBrowser(fsui.ItemChoice):
 
         self.up_icon = fsui.Image("launcher:res/16x16/thumb_up_mod.png")
         self.down_icon = fsui.Image("launcher:res/16x16/thumb_down_mod.png")
-        self.fav_icon = fsui.Image("launcher:res/rating_fav_16.png")
+        self.fav_icon = fsui.Image("launcher:res/16x16/rating_fav_16.png")
 
         LauncherSettings.add_listener(self)
         LauncherSignal.add_listener("variant_rating", self)

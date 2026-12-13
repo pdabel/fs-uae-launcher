@@ -7,11 +7,9 @@ from launcher.settings.settings_page import SettingsPage
 class NetplaySettingsPage(SettingsPage):
     def __init__(self, parent):
         super().__init__(parent)
-        icon = fsui.Icon("netplay-settings", "pkg:workspace")
         gettext("Net Play Settings")
         title = gettext("Net Play")
-        subtitle = ""
-        self.add_header(icon, title, subtitle)
+        self.add_header(title)
 
         self.add_option("netplay_name")
         self.add_option("netplay_tag")

@@ -1367,7 +1367,7 @@ class TestQt6(WidgetTestCase):
                 help_button = HelpButton(
                     self.dialog, "https://fs-uae.net/options"
                 )
-                info_button = IconButton(self.dialog, "info.png")
+                info_button = IconButton(self.dialog, "16x16/information.png")
                 self.assertEqual(icons.call_count, 2)
                 icons.assert_called_with("fa5s.info-circle", color="#9bcce2")
                 for button in (help_button, info_button):
@@ -1382,7 +1382,7 @@ class TestQt6(WidgetTestCase):
                     )
         with patch.object(fsui, "theme_variant", "windows311"):
             with patch("qtawesome.icon") as icons:
-                IconButton(self.dialog, "info.png")
+                IconButton(self.dialog, "16x16/information.png")
                 icons.assert_not_called()
         self.run_dialog()
 
@@ -1984,16 +1984,6 @@ class TestLaunchAndNetplay(WidgetTestCase):
         read_only.set_text("Missing")
         self.assertEqual(read_only.get_text(), "Two")
         self.assertTrue(editable.isEditable())
-        self.run_dialog()
-
-    def test_start_button_dispatch(self):
-        from launcher.ui.launch import StartButton
-
-        self.setup_dialog()
-        button = StartButton(self.dialog, Mock())
-        with patch("launcher.launcherapp.LauncherApp.start_game") as start:
-            button.widget().click()
-            start.assert_called_once_with()
         self.run_dialog()
 
     def test_start_while_in_a_netplay_game(self):
@@ -3119,11 +3109,8 @@ class TestDashboard(WidgetTestCase):
         owner = Mock(books=[None, Mock(), Mock()])
         pages = []
 
-        def register_page(column, content_class, icon_name, title, tooltip=""):
+        def register_page(column, content_class):
             pages.append(content_class)
-            LauncherWindow._add_page(
-                owner, owner.books[column], Mock(), icon_name, title, tooltip
-            )
 
         owner.add_page.side_effect = register_page
         owner.add_scroll_page.side_effect = register_page
@@ -3133,6 +3120,51 @@ class TestDashboard(WidgetTestCase):
         self.assertIs(pages[-1], AdditionalConfigPanel)
         self.assertEqual(Dashboard.PAGES[-2][0], "Display settings")
         self.assertEqual(Dashboard.PAGES[-1][0], "Advanced")
+
+    def test_tools_menu_dispatches_action_on_mouse_click(self):
+        # A real mouse press goes through QMenu.mousePressEvent, which
+        # action.trigger() bypasses. This crashed when the Dashboard menu
+        # subclass read a _parent that was never set.
+        from qtpy.QtTest import QTest
+        from fsui.qt import Qt, QWidget
+        from launcher.ui.dashboard import Dashboard
+
+        calls = []
+        menu = fsui.Menu()
+        menu.add_item("Tool", lambda: calls.append("tool"))
+        dashboard = Mock()
+        dashboard.owner.create_menu.return_value = menu
+        dashboard.navigation = QWidget()
+        dashboard.navigation.resize(200, 200)
+        errors = []
+
+        def click_menu_item():
+            popup = menu.qmenu
+            if not popup.isVisible():
+                errors.append("menu did not open")
+                return
+            action = popup.actions()[0]
+            QTest.mouseClick(
+                popup,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
+                popup.actionGeometry(action).center(),
+            )
+
+        def close_if_still_open():
+            # Never leave the blocking exec() running if the click failed.
+            if menu.qmenu.isVisible():
+                errors.append("menu stayed open")
+                menu.qmenu.close()
+
+        try:
+            QTimer.singleShot(200, click_menu_item)
+            QTimer.singleShot(1500, close_if_still_open)
+            Dashboard._tools(dashboard)
+        finally:
+            dashboard.navigation.deleteLater()
+        self.assertEqual(errors, [])
+        self.assertEqual(calls, ["tool"])
 
     def test_play_tile_and_editor_toggle(self):
         from launcher.launcher_settings import LauncherSettings
@@ -4071,9 +4103,6 @@ class TestDashboard(WidgetTestCase):
                             self.assertEqual(window.get_index(), index)
                             self.assertIs(window.page, window.pages[index])
                             self.assertFalse(window.page.widget().isHidden())
-                            self.assertIsNone(
-                                window.page.icon_header.image_view
-                            )
                             self.assertEqual(
                                 window.page.icon_header.title_label.font().pixelSize(),
                                 25,

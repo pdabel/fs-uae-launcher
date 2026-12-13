@@ -26,7 +26,7 @@ class HardDriveGroup(fsui.Panel):
         hori_layout = fsui.HorizontalLayout()
         self.layout.add(hori_layout, fill=True)
 
-        self.eject_button = IconButton(self, "eject_button.png")
+        self.eject_button = IconButton(self, "16x16/eject_button.png")
         self.eject_button.set_tooltip(gettext("Eject"))
         self.eject_button.activated.connect(self.on_eject_button)
         hori_layout.add(self.eject_button)
@@ -34,12 +34,12 @@ class HardDriveGroup(fsui.Panel):
         self.text_field = fsui.TextField(self, "", read_only=True)
         hori_layout.add(self.text_field, expand=True, margin_left=10)
 
-        self.browse_button = IconButton(self, "browse_folder_16.png")
+        self.browse_button = IconButton(self, "16x16/browse_folder_16.png")
         self.browse_button.set_tooltip(gettext("Browse for Folder"))
         self.browse_button.activated.connect(self.on_browse_folder_button)
         hori_layout.add(self.browse_button, margin_left=10)
 
-        self.browse_button = IconButton(self, "browse_file_16.png")
+        self.browse_button = IconButton(self, "16x16/browse_file_16.png")
         self.browse_button.set_tooltip(gettext("Browse for File"))
         self.browse_button.activated.connect(self.on_browse_file_button)
         hori_layout.add(self.browse_button, margin_left=10)

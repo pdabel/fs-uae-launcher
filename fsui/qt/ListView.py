@@ -77,10 +77,7 @@ class ListView(QListView, WidgetMixin):
     def add_item(self, label, icon=None, bold=False):
         item = QStandardItem(label)
         if icon:
-            try:
-                item.setIcon(icon.qicon(16))
-            except TypeError:
-                item.setIcon(icon.qicon)
+            item.setIcon(icon.qicon)
         item.setData(bold, BOLD_ROLE)
         self._model.appendRow(item)
         self.refresh_items(self._model.rowCount() - 1)

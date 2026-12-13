@@ -35,7 +35,7 @@ class InputGroup(fsui.Group):
         hori_layout.add_spacer(0, expand=True)
 
         if refresh_button:
-            self.refresh_button = IconButton(self, "refresh_button.png")
+            self.refresh_button = IconButton(self, "16x16/refresh_button.png")
             self.refresh_button.set_tooltip(
                 gettext("Refresh List of Connected Joystick Devices")
             )

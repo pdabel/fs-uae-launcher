@@ -7,11 +7,9 @@ from launcher.settings.settings_page import SettingsPage
 class AdvancedVideoSettingsPage(SettingsPage):
     def __init__(self, parent):
         super().__init__(parent)
-        icon = fsui.Icon("video-settings", "pkg:workspace")
         gettext("Advanced Video Settings")
         title = gettext("Advanced Video")
-        subtitle = ""
-        self.add_header(icon, title, subtitle)
+        self.add_header(title)
 
         self.add_option(Option.FULLSCREEN_MODE)
         self.add_option(Option.VIDEO_FORMAT)

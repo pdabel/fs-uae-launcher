@@ -31,9 +31,6 @@ class GameInfoPanel(BottomPanel):
 
         self.default_image = fsui.Image("launcher:res/cover.png")
         self.cover_overlay = fsui.Image("launcher:res/cover_overlay.png")
-        self.cover_overlay_square = fsui.Image(
-            "launcher:res/cover_overlay_square.png"
-        )
 
         if not self.cover_on_right:
             self.layout.add_spacer(Constants.COVER_SIZE[0])

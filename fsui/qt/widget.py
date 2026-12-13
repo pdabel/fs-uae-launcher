@@ -207,7 +207,6 @@ class Widget(QObject):
         # caller, it will disappear (unless we keep a reference here
         widget = getattr(self, "_widget", self)
         global_pos = widget.mapToGlobal(QPoint(pos[0], pos[1]))
-        menu.set_parent(self)
         if blocking:
             menu.qmenu.exec(global_pos)
         else:

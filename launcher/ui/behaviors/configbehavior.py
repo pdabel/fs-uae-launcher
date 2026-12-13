@@ -14,7 +14,7 @@ class ConfigBehavior:
         try:
             parent.destroyed.connect(self.on_parent_destroyed)
         except AttributeError:
-            logger.warning(
+            logger.debug(
                 f"ConfigBehavior on {type(parent).__name__} without "
                 "remove_listener implementation"
             )

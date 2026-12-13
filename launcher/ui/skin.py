@@ -1,7 +1,6 @@
 import fsui
 import fsbc.system
 from fsbc.util import memoize
-from .Constants import Constants
 from ..option import Option
 from ..launcher_settings import LauncherSettings
 
@@ -40,10 +39,6 @@ class LauncherTheme(object):
 class Skin(object):
 
     EXTRA_GROUP_MARGIN = 0
-
-    @classmethod
-    def use_unified_toolbar(cls):
-        return False
 
     @classmethod
     def get_background_color(cls):
@@ -85,23 +80,9 @@ class Skin(object):
             widget.set_background_color(cls.get_background_color())
 
     @classmethod
-    def get_window_padding_left(cls):
-        return 10 + cls.EXTRA_GROUP_MARGIN
-
-    @classmethod
-    def get_window_padding_right(cls):
-        return 10 + cls.EXTRA_GROUP_MARGIN
-
-    @classmethod
     def get_window_padding_bottom(cls):
         return 10 + cls.EXTRA_GROUP_MARGIN
 
     @classmethod
     def get_bottom_margin(cls):
         return 10 + cls.get_window_padding_bottom()
-
-    @classmethod
-    def get_bottom_panel_height(cls):
-        return (
-            Constants.SCREEN_SIZE[1] + 20 + 2 + 1 + 1 + cls.get_bottom_margin()
-        )
