@@ -1,6 +1,7 @@
 import logging
 import os
-from typing import List, Dict, DefaultDict, BinaryIO
+from collections import defaultdict
+from typing import BinaryIO
 
 from fsbc import settings
 from fsgs.archive import Archive
@@ -14,7 +15,7 @@ def should_disable_drive_click() -> bool:
     return True
 
 
-def create_prefs_file(config: DefaultDict[str, str], path: str) -> bool:
+def create_prefs_file(config: defaultdict[str, str], path: str) -> bool:
     """Write a WHDLoad.prefs respecting options from config.
 
     Returns true if the prefs file was created.
@@ -43,7 +44,7 @@ def create_prefs_file(config: DefaultDict[str, str], path: str) -> bool:
     return True
 
 
-def override_config(config: DefaultDict[str, str]):
+def override_config(config: defaultdict[str, str]):
     if should_disable_drive_click():
         config[Option.FLOPPY_DRIVE_VOLUME_EMPTY] = "0"
     model = settings.get(Option.WHDLOAD_MODEL)
@@ -61,7 +62,7 @@ def override_config(config: DefaultDict[str, str]):
         config[Option.FAST_MEMORY] = "8192"
 
 
-def read_whdload_args_from_info_data(data: bytes) -> List[str]:
+def read_whdload_args_from_info_data(data: bytes) -> list[str]:
     logger.debug("Read WHDLoad args from info data")
     index = data.lower().find(b"slave=") - 1
     if not index:
@@ -78,11 +79,11 @@ def read_whdload_args_from_info_data(data: bytes) -> List[str]:
     return args
 
 
-def read_whdload_args_from_info_stream(stream: BinaryIO) -> List[str]:
+def read_whdload_args_from_info_stream(stream: BinaryIO) -> list[str]:
     return read_whdload_args_from_info_data(stream.read())
 
 
-def strip_whdload_slave_prefix(whdload_args: List[str]) -> List[str]:
+def strip_whdload_slave_prefix(whdload_args: list[str]) -> list[str]:
     result = []
     for i, arg in enumerate(whdload_args):
         arg = arg.split(";")[0]
@@ -93,7 +94,7 @@ def strip_whdload_slave_prefix(whdload_args: List[str]) -> List[str]:
     return result
 
 
-def fix_whdload_args(args: List[str]) -> str:
+def fix_whdload_args(args: list[str]) -> str:
     """Converts args list to string and corrects args for a few icons.
 
     The corrections remove binary garbage from the end of the arguments list
@@ -177,7 +178,7 @@ def calculate_whdload_args(archive_path: str) -> str:
 
 def generate_config_for_archive(
     path: str, model_config: bool = True
-) -> Dict[str, str]:
+) -> dict[str, str]:
     logger.debug(f"Generate config for archive {path}")
     config = {}
     whdload_args = ""

@@ -2,7 +2,7 @@ import json
 import logging
 import os
 import time
-import xml.etree.cElementTree as ElementTree
+import xml.etree.ElementTree as ElementTree
 from urllib.parse import quote_plus
 
 import requests

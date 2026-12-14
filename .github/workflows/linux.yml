@@ -83,7 +83,7 @@ jobs:
 
       - name: Install additional tools
         run: >-
-          sudo apt install
+          sudo apt-get install -y
           dos2unix
           gettext
 
@@ -102,7 +102,7 @@ jobs:
 
       - name: Install library dependencies
         run: >-
-          sudo apt install
+          sudo apt-get install -y
           libxcb-cursor0
           libxcb-glx0
           libxcb-icccm4

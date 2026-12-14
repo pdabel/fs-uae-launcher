@@ -1,5 +1,4 @@
 import logging
-from typing import Tuple
 from fsui.qt import Qt, QPoint, QRect, QPen, QBrush, QLinearGradient, QColor
 from fsui.qt import QFont
 from .Color import Color
@@ -65,7 +64,7 @@ class DrawingContext(object):
             text,
         )
 
-    def measure_text(self, text: str) -> Tuple[int, int]:
+    def measure_text(self, text: str) -> tuple[int, int]:
         rect = self.qpainter.boundingRect(
             0,
             0,

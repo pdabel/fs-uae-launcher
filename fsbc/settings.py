@@ -6,7 +6,7 @@ import sys
 from configparser import ConfigParser, NoSectionError
 
 # noinspection PyUnresolvedReferences
-from typing import Dict, Optional, Tuple
+from typing import Optional
 
 import fsboot
 from fsbc.signal import Signal
@@ -27,7 +27,7 @@ class Settings(object):
     def __init__(self, app=None, path: Optional[str] = None) -> None:
         self.app = app
         self.path = path
-        self.values: Dict[str, str] = {}
+        self.values: dict[str, str] = {}
         self._provider = SettingsProvider()
         self._loaded = False
         self._loading = False
@@ -79,7 +79,7 @@ class Settings(object):
         self.values.clear()
         self._loaded = False
 
-    def save(self, extra: Optional[Dict[str, str]] = None) -> None:
+    def save(self, extra: Optional[dict[str, str]] = None) -> None:
         if self.verbose:
             logger.debug("Save %s", self)
         self._provider.save(self, extra)
@@ -172,7 +172,7 @@ class SettingsProvider:
         partial_path = settings.path + ".partial"
         logger.debug("Writing to %s", partial_path)
 
-        save_values: Dict[Tuple[str, str], str] = {}
+        save_values: dict[tuple[str, str], str] = {}
         for key, value in settings.values.items():
             if key.startswith("__"):
                 # Temporary setting, do not save

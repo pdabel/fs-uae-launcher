@@ -1,6 +1,6 @@
 import re
 import functools
-from typing import List, Union, Any
+from typing import Union, Any
 
 
 def unused(_: Any) -> None:
@@ -48,7 +48,7 @@ def memoize(func):
     return wrapper
 
 
-def split_version(version_string: str) -> List[str]:
+def split_version(version_string: str) -> list[str]:
     pattern = re.compile(
         r"^([0-9]{1,4})(?:\.([0-9]{1,4}))?"
         r"(?:\.([0-9]{1,4}))?(?:\.([0-9]{1,4}))?"

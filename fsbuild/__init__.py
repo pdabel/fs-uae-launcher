@@ -12,12 +12,12 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 from os import path
-from typing import Dict, List, Optional
+from typing import Optional
 
 
 class PackageInformation:
     def __init__(self):
-        self.values: Dict[str, str] = {}
+        self.values: dict[str, str] = {}
 
     @property
     def bundleId(self) -> str:
@@ -196,14 +196,14 @@ def notarizeApp(pathToNotarize: str, bundleId: str) -> str:
     return requestUuid
 
 
-def run(args: List[str]) -> str:
+def run(args: list[str]) -> str:
     print(quoteArgs(args))
     return subprocess.run(
         args, check=True, stdout=subprocess.PIPE
     ).stdout.decode("UTF-8")
 
 
-def runCodeSign(args: List[str]) -> None:
+def runCodeSign(args: list[str]) -> None:
     # Signing sometimes fails due to Apple errors (timeouts, etc). So we try
     # multiple times before giving up.
     for i in range(20):
@@ -224,7 +224,7 @@ def quoteArg(arg: str) -> str:
     return arg
 
 
-def quoteArgs(args: List[str]) -> str:
+def quoteArgs(args: list[str]) -> str:
     return " ".join(f"{quoteArg(a)}" for a in args)
 
 

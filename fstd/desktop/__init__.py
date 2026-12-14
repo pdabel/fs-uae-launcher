@@ -1,5 +1,6 @@
 import webbrowser
-from typing import Callable, Optional
+from typing import Optional
+from collections.abc import Callable
 
 
 def default_url_open_function(url: str):

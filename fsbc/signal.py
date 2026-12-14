@@ -1,7 +1,8 @@
 import logging
 import threading
 from weakref import ref
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Optional
+from collections.abc import Callable
 
 logger = logging.getLogger(__name__)
 main_thread_id = threading.current_thread().ident
@@ -67,8 +68,8 @@ class Listener(object):
 
 
 class Signal:
-    signal_listeners: Dict[str, Any] = {}
-    notifications: List[Tuple[str, Any]] = []
+    signal_listeners: dict[str, Any] = {}
+    notifications: list[tuple[str, Any]] = []
     lock = threading.Lock()
 
     quit: "Signal"

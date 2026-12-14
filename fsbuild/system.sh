@@ -23,9 +23,6 @@ SYSTEM_EXE=
 SYSTEM_DLL=.so
 fi
 
-# Deprecated alias, kept for older scripts
-SYSTEM=$SYSTEM_OS
-
 if [ "$FSBUILD_ARCH" != "" ]; then
 SYSTEM_ARCH=$FSBUILD_ARCH
 fi

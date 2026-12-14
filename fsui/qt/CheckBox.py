@@ -14,7 +14,7 @@ class CheckBox(QCheckBox, WidgetMixin):
         self.init_widget(parent)
         if check:
             self.setChecked(True)
-        self.stateChanged.connect(self.__state_changed)
+        self.checkStateChanged.connect(self.__state_changed)
 
     def __state_changed(self):
         if not self.changed.inhibit:
