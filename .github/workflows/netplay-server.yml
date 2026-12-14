@@ -23,14 +23,14 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Uses the Go preinstalled on the runner image, as fsbuild/build.sh
-      # does. GOTOOLCHAIN=auto means a runner with Go >= 1.21 fetches the
-      # `toolchain` line in fsnp-server/go.mod (not the older `go` line) when
-      # the runner's own Go is older than it. Add a SHA-pinned
-      # actions/setup-go step here if that ever proves unreliable.
-      - name: Log Go version
-        run: |
-          go version
+      # Installs the `toolchain` release from fsnp-server/go.mod, as the macOS
+      # workflows do, so this job doesn't depend on the runner's own Go.
+      # No cache: the module has no dependencies to cache.
+      - name: Setup Golang Environment
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: fsnp-server/go.mod
+          cache: false
 
       # make, not raw go commands, so this cannot drift from what a
       # developer runs locally. Go is on PATH here, so the Makefile's
