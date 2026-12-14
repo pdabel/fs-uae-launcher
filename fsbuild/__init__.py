@@ -10,7 +10,6 @@ import re
 import subprocess
 import sys
 import time
-import xml.etree.ElementTree as ET
 from os import path
 from typing import Optional
 
@@ -18,12 +17,6 @@ from typing import Optional
 class PackageInformation:
     def __init__(self):
         self.values: dict[str, str] = {}
-
-    @property
-    def bundleId(self) -> str:
-        return self.values.get(
-            "PACKAGE_BUNDLE_ID", self.values.get("PACKAGE_MACOS_BUNDLE_ID", "")
-        )
 
     @property
     def displayName(self) -> str:
@@ -50,37 +43,6 @@ class PackageInformation:
 
 
 _packageInformation: Optional[PackageInformation] = None
-
-
-def checkNotarizationResult(requestUuid: str):
-    for _ in range(60):
-        time.sleep(10.0)
-        result = run(
-            [
-                "xcrun",
-                "altool",
-                "--notarization-info",
-                requestUuid,
-                "-u",
-                getNotarizationUserName(),
-                "-p",
-                "@env:NOTARIZATION_PASSWORD",
-                "-itc_provider",
-                getNotarizationItcProvider(),
-                "--output-format",
-                "xml",
-            ]
-        )
-        if "<string>success</string>" in result:
-            break
-        elif "<string>in progress</string>" in result:
-            print("in progress...")
-            continue
-        else:
-            print(result)
-            raise Exception("Unknown notarization result")
-    else:
-        raise Exception("Gave up notarization")
 
 
 def getPackageInformation() -> PackageInformation:
@@ -144,14 +106,6 @@ def getFrameworkName() -> str:
     return getPackageInformation().prettyName + ".framework"
 
 
-def getNotarizationItcProvider() -> str:
-    return os.environ.get("NOTARIZATION_PROVIDER", "")
-
-
-def getNotarizationUserName() -> str:
-    return os.environ.get("NOTARIZATION_USERNAME", "")
-
-
 def getOperatingSystemDist() -> str:
     envValue = os.environ.get("SYSTEM_OS_DIST", "")
     if envValue:
@@ -169,31 +123,69 @@ def isMacOS() -> bool:
     return sys.platform == "darwin"
 
 
-def notarizeApp(pathToNotarize: str, bundleId: str) -> str:
+def notarize(pathToNotarize: str) -> str:
+    """Submit a file to Apple's notary service and wait for the verdict.
+
+    Returns the submission ID only if the status is Accepted, otherwise
+    raises. The exit code is deliberately not trusted on its own: the
+    output is parsed whatever the exit code, so a rejection can be reported
+    with its submission ID.
+    """
+    profile = os.environ.get("NOTARIZATION_KEYCHAIN_PROFILE", "")
+    if not profile:
+        raise Exception(
+            "NOTARIZATION_KEYCHAIN_PROFILE is not set. Create a profile "
+            "with 'xcrun notarytool store-credentials' and set the "
+            "variable to its name (see docs/compiling.md)"
+        )
     assert path.exists(pathToNotarize)
     print(f"Notarizing {path.basename(pathToNotarize)}")
+    print("Waiting for Apple's notary service, this can take several minutes")
+    args = [
+        "xcrun",
+        "notarytool",
+        "submit",
+        pathToNotarize,
+        "--wait",
+        "--keychain-profile",
+        profile,
+        "--output-format",
+        "json",
+    ]
+    print(quoteArgs(args))
+    # No check=True: a rejected submission may also exit non-zero, and the
+    # output still holds the submission ID needed to fetch the log.
+    completed = subprocess.run(args, stdout=subprocess.PIPE)
+    output = completed.stdout.decode("UTF-8", errors="replace")
 
-    result = shell(
-        "xcrun altool --notarize-app -t osx "
-        f"-f {pathToNotarize} "
-        f"--primary-bundle-id {bundleId} "
-        f"-u {getNotarizationUserName()} "
-        "-p @env:NOTARIZATION_PASSWORD "
-        f"-itc_provider {getNotarizationItcProvider()} "
-        "--output-format xml"
+    submissionId = ""
+    status = ""
+    try:
+        result = json.loads(output)
+        submissionId = str(result.get("id", ""))
+        status = str(result.get("status", ""))
+    except (ValueError, AttributeError):
+        pass
+
+    idHint = f"submission ID {submissionId}" if submissionId else "no ID known"
+    logHint = (
+        f"xcrun notarytool log {submissionId} --keychain-profile {profile}"
+        if submissionId
+        else f"xcrun notarytool history --keychain-profile {profile}"
     )
-    print(result)
-    root = ET.fromstring(result)
-    dictNode = root.find("dict")
-    assert dictNode is not None
-    dictNode2 = dictNode.find("dict")
-    assert dictNode2 is not None
-    stringNode = dictNode2.find("string")
-    assert stringNode is not None
-    requestUuid = stringNode.text
-    assert requestUuid
-    print(requestUuid)
-    return requestUuid
+    if status == "Accepted" and completed.returncode == 0:
+        print(f"Notarization accepted ({idHint})")
+        return submissionId
+    if not status:
+        print(output)
+        raise Exception(
+            f"Could not read the notarization result ({idHint}, exit code "
+            f"{completed.returncode}). To investigate: {logHint}"
+        )
+    raise Exception(
+        f"Notarization failed with status {status!r} ({idHint}, exit code "
+        f"{completed.returncode}). To see why: {logHint}"
+    )
 
 
 def run(args: list[str]) -> str:
@@ -612,15 +604,11 @@ def notarizeDmg():
     if not isMacOS():
         print("Not notarizing DMG on non-macOS platform")
         return
-    packageInformation = getPackageInformation()
-    bundleId = packageInformation.bundleId
     dmgPath = getDmgPath()
     assert path.exists(dmgPath)
-    requestUuid = notarizeApp(dmgPath, bundleId)
-    checkNotarizationResult(requestUuid)
-
-    print(f'xcrun stapler staple "{dmgPath}"')
-    assert os.system(f'xcrun stapler staple "{dmgPath}"') == 0
+    # Raises unless accepted, so stapling only happens after acceptance
+    notarize(dmgPath)
+    run(["xcrun", "stapler", "staple", dmgPath])
 
     print("-" * 80)
     print(f"[FSBUILD] Notarized {dmgPath}")

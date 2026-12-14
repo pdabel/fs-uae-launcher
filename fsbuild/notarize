@@ -6,18 +6,16 @@ import sys
 
 sys.path.insert(0, ".")
 from fsbuild import (
-    checkNotarizationResult,
     getBundlePath,
     getPackageInformation,
     isMacOS,
-    notarizeApp,
+    notarize,
     run,
     shell,
 )
 
 
 def notarizeForMacOS():
-    bundleId = getPackageInformation().bundleId
     bundlePath = getBundlePath()
     bundleName = os.path.basename(bundlePath)
     bundleParentDir = os.path.dirname(bundlePath)
@@ -26,8 +24,8 @@ def notarizeForMacOS():
     shell(
         f'cd {bundleParentDir} && ditto -c -k --keepParent "{bundleName}" "{zip}"'
     )
-    requestUuid = notarizeApp("fsbuild/_build/notarize.zip", bundleId)
-    checkNotarizationResult(requestUuid)
+    # Raises unless the notary service accepted the zip
+    notarize("fsbuild/_build/notarize.zip")
 
     if bundlePath.endswith(".framework"):
         print(
