@@ -25,8 +25,9 @@ BUILD_FLAGS := -trimpath
 LDFLAGS := -s -w
 
 # Debian-based rather than the alpine image Dockerfile uses: it ships gcc, so
-# `make test` can use -race, which needs cgo.
-GO_VERSION ?= 1.24
+# `make test` can use -race, which needs cgo. Kept on the same minor release as
+# the toolchain line in go.mod and the golang tag in Dockerfile.
+GO_VERSION ?= 1.27
 GO_IMAGE ?= golang:$(GO_VERSION)
 
 # Go's build and module caches, so repeat container builds are not cold.

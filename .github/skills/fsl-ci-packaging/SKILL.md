@@ -22,7 +22,7 @@ ci.yml  (push to main/release-*, PRs to main/release-*, dispatch; a newer push c
   -> container.yml       buildx fsnp-server/Dockerfile (target base) for linux/amd64, arm64, arm/v7 on every run ->
                          ghcr.io/<owner>/fs-uae-netplay; pushes edge from main only, never on PRs
   -> source.yml          source bundle
-  -> netplay-server.yml  make -C fsnp-server check, then make -C fsnp-server build
+  -> netplay-server.yml  setup-go from fsnp-server/go.mod, make -C fsnp-server check, then make -C fsnp-server build
   -> agent-instructions.yml  fails if .github/copilot-instructions.md differs from AGENTS.md
   -> dependency-audit.yml    pip-audit on every package in Pipfile.lock (default and develop);
                             fails on any known vulnerability. Also runs weekly on its own schedule
@@ -81,10 +81,10 @@ The test workflows are `workflow_call` only. The build workflows are `workflow_c
 
 | Where | Pins | Updated by |
 | --- | --- | --- |
-| `fsnp-server/go.mod` | Minimum Go language version; also the Go that `macos-test.yml` and `macos.yml` install (`setup-go` with `go-version-file`) | Hand; keep low unless a feature needs it |
+| `fsnp-server/go.mod` | `go` line: minimum language version (keep low unless a feature needs it). `toolchain` line: the compiler every build uses; `setup-go` with `go-version-file` in `macos-test.yml`, `macos.yml` and `netplay-server.yml` installs it, and `GOTOOLCHAIN=auto` fetches it elsewhere | Hand, both lines |
 | `fsnp-server/Dockerfile` | Build image tag | Dependabot (`docker`, daily) |
-| `fsnp-server/Makefile` `GO_VERSION` | Container fallback for local builds | Hand |
-| Ubuntu CI runners | Preinstalled Go with `GOTOOLCHAIN=auto` | Runner image |
+| `fsnp-server/Makefile` `GO_VERSION` | Container fallback for local builds; same minor as the `toolchain` line | Hand |
+| Ubuntu CI runners (except `netplay-server.yml`) | Preinstalled Go with `GOTOOLCHAIN=auto`, which downloads the `go.mod` `toolchain` line when the preinstalled Go is older | Runner image |
 | Test and build workflows | Python 3.12 and 3.15 (matrix); `ruff` job 3.12 | Hand |
 | Local `venv/` | Whatever created it (currently 3.13) | Hand |
 
