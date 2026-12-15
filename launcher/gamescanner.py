@@ -540,7 +540,8 @@ class ScanHelper(object):
                 "NULL AND (have IS NULL OR have != (SELECT coalesce(max("
                 "have), 0) FROM game_variant WHERE game_uuid = game.uuid))"
             )
-        FileDatabase.get_instance().get_last_event_stamps()
+        # Save the stamps read when the scan started, so file changes made
+        # during this scan still trigger a recheck next time.
         self.file_stamps["database_locker"] = LauncherSettings.get(
             Option.DATABASE_LOCKER
         )

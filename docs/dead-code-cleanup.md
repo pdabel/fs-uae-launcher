@@ -192,3 +192,4 @@ One line per removal.
 - `launcher/settings/videosynccheckbox.py` and `DisplaySettingsPanel.monitor_button`: the V-Sync `OptionUI` group and `monitor_choice` are the live controls.
 - `ConfigurationsBrowser.get_item_search_text`, the empty `ConfigurationsPanel.on_verified_button` and `on_favorite_button`, `RatingChoice.active_icon` and `ScreenshotsPanel.set_min_screenshots`: no callers or readers, including dynamic listener lookups.
 - The eight write-only `WorkspaceTheme` fields (`title_font` to `title_glow_color`) and the `fsui` import only they used; the apps read only `has_close_buttons`.
+- The `FileDatabase.get_last_event_stamps()` call in `ScanHelper.finish`: its result was discarded, and `finish` saves the stamps read at scan start.
