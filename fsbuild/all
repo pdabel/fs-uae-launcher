@@ -8,5 +8,4 @@ fsbuild/configure
 fsbuild/make
 fsbuild/bundle
 fsbuild/sign
-fsbuild/notarize
 fsbuild/archive

@@ -59,7 +59,7 @@ The test workflows are `workflow_call` only. The build workflows are `workflow_c
 
 ## Packaging
 
-`fsbuild/` drives packaged builds: `version` -> `bootstrap` -> `configure` -> `build` (PyInstaller via `build.sh`) -> `bundle` -> `archive`, plus `sign`/`notarize` on macOS.
+`fsbuild/` drives packaged builds: `version` -> `bootstrap` -> `configure` -> `build` (PyInstaller via `build.sh`) -> `bundle` -> `archive`, plus `sign` on macOS (builds are not notarized).
 
 - `fsbuild/build.sh` compiles `fsnp-server` into `$BINDIR`, the PyInstaller output directory, right after PyInstaller. It **fails loudly** if `go` is missing rather than shipping a bundle without the server.
 - `fsnp-server` build flags appear in three places that must match: `fsnp-server/Makefile`, `fsbuild/build.sh`, and `fsnp-server/Dockerfile` (`CGO_ENABLED=0 -trimpath -ldflags="-s -w"`).
