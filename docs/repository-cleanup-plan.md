@@ -10,7 +10,7 @@ Each package lands as one commit, stacked on the previous package's branch so th
 
 | ID | Work package | Direction | Dependencies | Status |
 | --- | --- | --- | --- | --- |
-| C1 | Remove the OpenRetro database wrapper | Implement | None | Not started |
+| C1 | Remove the OpenRetro database wrapper | Implement | None | Done: `cleanup/c1-remove-database-client` |
 | C2 | Remove unused base and launcher UI members | Implement | None | Not started |
 | C3 | Trim dormant configuration helpers | Implement | None | Not started |
 | C4 | Trim frozen startup stubs and the CLI guard | Implement with a frozen smoke test | None | Not started |
@@ -37,13 +37,15 @@ Start with C1, C2, C7 and C10. Apply C3–C6 as separate changes. C8, C9 and C11
 
 ### C1 — Pass the database directly to the OpenRetro synchronizer
 
-**Evidence.** `GameScanner._update_game_database` constructs `GameDatabaseClient` only to pass it to `GameDatabaseSynchronizer`. In the synchronizer, `client` is used only as `client.database`. The DAT tests create a namespace with that same single attribute. The methods in `GameDatabaseClient` have no consumer through this path or elsewhere in the tracked code. This is a whole-module removal even though the module appears in the production import graph. [Scanner constructor call](../launcher/gamescanner.py#L104), [synchronizer constructor](../fsgs/ogd/GameDatabaseSynchronizer.py#L24), [game database wrapper](../fsgs/GameDatabaseClient.py#L7), [DAT fixture](../fsgs/tests/test_game_database_synchronizer.py#L45).
+**Done.** The scanner now passes its `GameDatabase` straight to `GameDatabaseSynchronizer`, and `fsgs/GameDatabaseClient.py` is deleted (`git log -- fsgs/GameDatabaseClient.py` finds the removal). The tests synchronize a disposable database inside the scanner's database context against mocked game and rating replies, with and without `FSGS_WRITE_DAT_FILES`. [Scanner constructor call](../launcher/gamescanner.py#L104), [synchronizer constructor](../fsgs/ogd/GameDatabaseSynchronizer.py#L24), [synchronization tests](../fsgs/tests/test_game_database_synchronizer.py#L144).
+
+**Evidence (before the change).** `GameScanner._update_game_database` constructed `GameDatabaseClient` only to pass it to `GameDatabaseSynchronizer`. In the synchronizer, `client` was used only as `client.database`. The DAT tests created a namespace with that same single attribute. The methods in `GameDatabaseClient` had no consumer through this path or elsewhere in the tracked code. This was a whole-module removal even though the module appeared in the production import graph.
 
 1. Change `GameDatabaseSynchronizer` to take the database it already uses and store it once. Route rollback, rating cursor creation and rating watermark lookup through that reference.
 2. Pass `game_database` from the scanner. Pass the fake database directly in the DAT test and keep its synthetic context. Remove the import and `fsgs/GameDatabaseClient.py` after checking for new consumers.
 3. Preserve the existing synchronization, database version handling, authenticated custom source selection, cancellation rollback, and `FSGS_WRITE_DAT_FILES` export. Leave SQLite tables and migrations in place.
 
-**Acceptance.** The existing DAT tests pass. Exercise synchronization with synthetic game and rating responses and a disposable database. Verify a successful update commits, cancellation rolls back, and the injected database handles both game and rating operations. Run `fsgs/tests` and the shared Python checks. [Game and rating update loop](../fsgs/ogd/GameDatabaseSynchronizer.py#L164), [transaction handling](../fsgs/ogd/GameDatabaseSynchronizer.py#L55).
+**Acceptance.** The existing DAT tests pass. Exercise synchronization with synthetic game and rating responses and a disposable database. Verify a successful update commits, cancellation rolls back, and the injected database handles both game and rating operations. Run `fsgs/tests` and the shared Python checks. [Game and rating update loop](../fsgs/ogd/GameDatabaseSynchronizer.py#L162), [transaction handling](../fsgs/ogd/GameDatabaseSynchronizer.py#L53).
 
 ### C2 — Remove unused base and launcher UI members
 
@@ -108,7 +110,7 @@ Use separate commits for base utilities and UI if both touch enough files to obs
 
 ### C7 — Respect deletion event stamps and remove a discarded read
 
-**Reproduced.** A disposable SQLite metadata row with insert stamp `101` and delete stamp `202` returned insert `101` and delete `101`. Updating only the delete stamp to `303` still returned the same pair. `ScanHelper` uses those stamps to decide whether to recheck previously available games. A deletion-only scan can leave their availability stale. There is a second path to check in `FileScanner.scan`. It purges entries outside the selected roots after the per-root stamp updates, then commits that final purge without flushing the pending stamps. Finally, `ScanHelper.finish` makes a metadata query and discards the returned dictionary before persisting the stamps captured at scan start. [File DB read and write](../fsgs/filedatabase.py#L231), [scan invalidation](../launcher/gamescanner.py#L478), [availability shortcut](../launcher/gamescanner.py#L172), [final purge and commit](../launcher/filescanner.py#L104), [discarded read](../launcher/gamescanner.py#L545).
+**Reproduced.** A disposable SQLite metadata row with insert stamp `101` and delete stamp `202` returned insert `101` and delete `101`. Updating only the delete stamp to `303` still returned the same pair. `ScanHelper` uses those stamps to decide whether to recheck previously available games. A deletion-only scan can leave their availability stale. There is a second path to check in `FileScanner.scan`. It purges entries outside the selected roots after the per-root stamp updates, then commits that final purge without flushing the pending stamps. Finally, `ScanHelper.finish` makes a metadata query and discards the returned dictionary before persisting the stamps captured at scan start. [File DB read and write](../fsgs/filedatabase.py#L231), [scan invalidation](../launcher/gamescanner.py#L476), [availability shortcut](../launcher/gamescanner.py#L170), [final purge and commit](../launcher/filescanner.py#L104), [discarded read](../launcher/gamescanner.py#L543).
 
 1. Add a regression with two distinct database stamps and one with a synthetic previously available game whose indexed file is removed. Assert the next availability scan rechecks the variant without an insert.
 2. Map the deletion field to the second selected column. Reproduce a purge outside the selected roots, then persist the deletion stamp in the same successful transaction as that purge. Keep cancellation rollback and the existing per-directory commit boundaries. Use distinct timestamps in the fixtures so the test exercises the mapping and commit path.
@@ -118,7 +120,7 @@ Use separate commits for base utilities and UI if both touch enough files to obs
 
 ### C8 — Reduce repeated SHA-1 queries within a game scan
 
-**Evidence.** `scan_game_database` checks each non-directory file entry until one is missing. The check can visit both the file and locker databases. Variants that share media can repeat the same database queries within a scan. Additionally, the file database uses a count for a membership query whose known launcher callers only consume truthiness. [Variant check loop](../launcher/gamescanner.py#L224), [file and locker lookup](../fsgs/FSGameSystemContext.py#L89), [indexed lookup](../fsgs/filedatabase.py#L134).
+**Evidence.** `scan_game_database` checks each non-directory file entry until one is missing. The check can visit both the file and locker databases. Variants that share media can repeat the same database queries within a scan. Additionally, the file database uses a count for a membership query whose known launcher callers only consume truthiness. [Variant check loop](../launcher/gamescanner.py#L222), [file and locker lookup](../fsgs/FSGameSystemContext.py#L89), [indexed lookup](../fsgs/filedatabase.py#L134).
 
 1. Build a disposable catalogue with shared and distinct synthetic checksums, archive members, a first missing file, a built-in file and locker fallback. Count actual file and locker queries for a cold scan and an unchanged scan. Capture variant and parent availability as the comparison output.
 2. Measure a scan-local cache of lookup results. Keep its lifetime within a proven stable source view. The download rescan also writes file indexes, so check its interaction with the normal scanner before caching either hits or misses. If the scan cannot establish fresh reads at the required boundaries with a small change, use the SQL-only option. [Normal scan](../launcher/scanner.py#L59), [download rescan](../launcher/ui/download.py#L140).

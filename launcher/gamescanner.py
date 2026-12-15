@@ -8,7 +8,6 @@ from functools import lru_cache
 from fsgs.FSGSDirectories import FSGSDirectories
 from fsgs.filedatabase import FileDatabase
 from fsgs.GameDatabase import IncompleteGameException
-from fsgs.GameDatabaseClient import GameDatabaseClient
 from fsgs.context import fsgs
 from fsgs.ogd.GameDatabaseSynchronizer import GameDatabaseSynchronizer
 from fsgs.ogd.locker import LockerSynchronizer
@@ -102,10 +101,9 @@ class GameScanner(object):
         synchronizer.synchronize()
 
     def _update_game_database(self, database_name, game_database):
-        game_database_client = GameDatabaseClient(game_database)
         synchronizer = GameDatabaseSynchronizer(
             self.context,
-            game_database_client,
+            game_database,
             on_status=self.on_status,
             stop_check=self.stop_check,
             platform_id=database_name,

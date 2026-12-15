@@ -181,3 +181,9 @@ stays in the resource root.
 - `16x16/settings.png`, used by `additionalconfigpanel.py`. The `32/settings.png`
   copy with the same name was dead.
 - the credits text in the About dialog
+
+## Phase 5: repository cleanup
+
+One line per removal.
+
+- `fsgs/GameDatabaseClient.py` (451 lines): `GameDatabaseSynchronizer` used only its `database` attribute, so the scanner now passes the `GameDatabase` directly.
