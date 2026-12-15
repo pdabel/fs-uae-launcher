@@ -123,78 +123,6 @@ def isMacOS() -> bool:
     return sys.platform == "darwin"
 
 
-def notarize(pathToNotarize: str) -> str:
-    """Submit a file to Apple's notary service and wait for the verdict.
-
-    Returns the submission ID only if the status is Accepted, otherwise
-    raises. The exit code is deliberately not trusted on its own: the
-    output is parsed whatever the exit code, so a rejection can be reported
-    with its submission ID.
-    """
-    profile = os.environ.get("NOTARIZATION_KEYCHAIN_PROFILE", "")
-    if not profile:
-        raise Exception(
-            "NOTARIZATION_KEYCHAIN_PROFILE is not set. Create a profile "
-            "with 'xcrun notarytool store-credentials' and set the "
-            "variable to its name (see docs/compiling.md)"
-        )
-    assert path.exists(pathToNotarize)
-    print(f"Notarizing {path.basename(pathToNotarize)}")
-    print("Waiting for Apple's notary service, this can take several minutes")
-    args = [
-        "xcrun",
-        "notarytool",
-        "submit",
-        pathToNotarize,
-        "--wait",
-        "--keychain-profile",
-        profile,
-        "--output-format",
-        "json",
-    ]
-    print(quoteArgs(args))
-    # No check=True: a rejected submission may also exit non-zero, and the
-    # output still holds the submission ID needed to fetch the log.
-    completed = subprocess.run(args, stdout=subprocess.PIPE)
-    output = completed.stdout.decode("UTF-8", errors="replace")
-
-    submissionId = ""
-    status = ""
-    try:
-        result = json.loads(output)
-        submissionId = str(result.get("id", ""))
-        status = str(result.get("status", ""))
-    except (ValueError, AttributeError):
-        pass
-
-    idHint = f"submission ID {submissionId}" if submissionId else "no ID known"
-    logHint = (
-        f"xcrun notarytool log {submissionId} --keychain-profile {profile}"
-        if submissionId
-        else f"xcrun notarytool history --keychain-profile {profile}"
-    )
-    if status == "Accepted" and completed.returncode == 0:
-        print(f"Notarization accepted ({idHint})")
-        return submissionId
-    if not status:
-        print(output)
-        raise Exception(
-            f"Could not read the notarization result ({idHint}, exit code "
-            f"{completed.returncode}). To investigate: {logHint}"
-        )
-    raise Exception(
-        f"Notarization failed with status {status!r} ({idHint}, exit code "
-        f"{completed.returncode}). To see why: {logHint}"
-    )
-
-
-def run(args: list[str]) -> str:
-    print(quoteArgs(args))
-    return subprocess.run(
-        args, check=True, stdout=subprocess.PIPE
-    ).stdout.decode("UTF-8")
-
-
 def runCodeSign(args: list[str]) -> None:
     # Signing sometimes fails due to Apple errors (timeouts, etc). So we try
     # multiple times before giving up.
@@ -600,20 +528,6 @@ def signDmg():
     runCodeSign(args)
 
 
-def notarizeDmg():
-    if not isMacOS():
-        print("Not notarizing DMG on non-macOS platform")
-        return
-    dmgPath = getDmgPath()
-    assert path.exists(dmgPath)
-    # Raises unless accepted, so stapling only happens after acceptance
-    notarize(dmgPath)
-    run(["xcrun", "stapler", "staple", dmgPath])
-
-    print("-" * 80)
-    print(f"[FSBUILD] Notarized {dmgPath}")
-
-
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         print("Missing command")
@@ -624,8 +538,6 @@ if __name__ == "__main__":
         buildDmg()
     elif sys.argv[1] == "sign-dmg":
         signDmg()
-    elif sys.argv[1] == "notarize-dmg":
-        notarizeDmg()
     else:
         print("Unknown command")
         sys.exit(1)

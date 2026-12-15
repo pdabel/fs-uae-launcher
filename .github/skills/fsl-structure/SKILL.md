@@ -45,7 +45,7 @@ fsnp-server/                    Go module, standard library only
   internal/lobby/               Port-25101 sniffer, password router, registry, session API (session.go,
                                 api.go), game listing and presence (listing.go)
   compose.yaml                  Reference lobby deployment
-fsbuild/                        Packaging scripts (build, bundle, archive, sign, notarize)
+fsbuild/                        Packaging scripts (build, bundle, archive, sign)
 docs/                           architecture.md (launcher map); netplay-go-server-design.md (server and
                                 protocol spec); netplay-rooms-design.md (lobby browser)
 po/                             Translations; po-update.py extracts strings

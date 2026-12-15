@@ -102,7 +102,10 @@ bundle-cleaning scripts are retired. Supported Ubuntu/macOS packaging uses
 Qt 6/PySide6 through `fsbuild/fix-qt.py` and `fsbuild/build.sh`; Windows
 packaging remains unsupported. Do not mix Qt bindings in one environment.
 Use the locked source environment above and the platform workflows described
-in docs/compiling.md. Packaging policy checks run with:
+in docs/compiling.md. macOS builds are not notarized (signing is a manual step):
+`fsbuild/notarize`, `fsbuild/notarize-dmg` and the
+`NOTARIZATION_KEYCHAIN_PROFILE` setting have been removed (see the macOS
+section of docs/compiling.md). Packaging policy checks run with:
 
   pipenv run python -m pytest fsbuild/tests/test_python_support.py
 

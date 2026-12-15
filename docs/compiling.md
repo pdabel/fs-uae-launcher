@@ -168,28 +168,26 @@ Use the `macos.yml` workflow's fsbuild sequence for PyInstaller app bundles,
 not the historical cx_Freeze recipe. The current CI runner is macOS 15 Intel;
 both Python matrix entries are configured but unverified for this stack.
 
-### Notarizing On macOS
+### Signing And Notarization On macOS
 
-`fsbuild/notarize` (the app) and `python3 fsbuild/__init__.py notarize-dmg`
-(the DMG, also run by `fsbuild/notarize-dmg`) submit to Apple with
-`xcrun notarytool`, wait for the result, and staple the ticket only if Apple
-accepted the submission. Apple no longer accepts `altool` submissions. The
-workflows do not run either step.
+`fsbuild/sign` (the app) and `fsbuild/sign-dmg` (the DMG) sign with a
+Developer ID certificate when run by hand on a Mac. The workflows do not
+sign.
 
-Store the credentials in the keychain once, under a profile name of your
-choice. `store-credentials` prompts for the app-specific password:
+The builds are not notarized.
+[PR #244](https://github.com/pdabel/fs-uae-launcher/pull/244) moved the notarization scripts from
+Apple's retired `altool` to `notarytool`, but they were then removed: no
+workflow ran them, and nobody could test them on a Mac. They are still in Git
+history if someone asks for notarization. Scripts that call these need
+updating:
 
-    xcrun notarytool store-credentials "my-profile" \
-        --apple-id "<apple id>" --team-id "<team id>"
+- `fsbuild/notarize` and `fsbuild/notarize-dmg` no longer exist, and
+  `python3 fsbuild/__init__.py notarize-dmg` is an unknown command.
+- `fsbuild/all` goes straight from `sign` to `archive`.
+- `NOTARIZATION_KEYCHAIN_PROFILE` is no longer read.
 
-Then name the profile when notarizing:
-
-    export NOTARIZATION_KEYCHAIN_PROFILE="my-profile"
-    fsbuild/notarize
-
-The submission waits for Apple, which can take several minutes. If it is
-rejected, the error names the submission ID; fetch the log with
-`xcrun notarytool log <id> --keychain-profile "my-profile"`.
-
-`NOTARIZATION_USERNAME`, `NOTARIZATION_PASSWORD` and `NOTARIZATION_PROVIDER`
-are no longer used.
+Without notarization, macOS blocks a downloaded copy the first time it is
+opened. If you trust the download, Apple describes how to
+[open it anyway](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac)
+from System Settings > Privacy & Security. That button is only there for
+about an hour after the blocked attempt.

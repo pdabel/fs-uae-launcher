@@ -44,8 +44,8 @@ for LIB in libfreetype.so.6 libfontconfig.so.1; do
 done
 fi
 
-# These do not work with macOS notarization, but might as well remove for all
-# platforms. fix-qt.py has removed them from Qt before pyinstaller ran; this
+# These used to break macOS notarization, and the launcher doesn't need them,
+# so remove them on all platforms. fix-qt.py has removed them from Qt before pyinstaller ran; this
 # catches any that got in anyway. PyInstaller puts PySide6 in _internal on
 # Linux, and in Contents/Frameworks and Contents/Resources in a macOS app.
 for QTDIR in $BINDIR/_internal/PySide6/Qt \
