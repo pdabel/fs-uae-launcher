@@ -187,3 +187,8 @@ stays in the resource root.
 One line per removal.
 
 - `fsgs/GameDatabaseClient.py` (451 lines): `GameDatabaseSynchronizer` used only its `database` attribute, so the scanner now passes the `GameDatabase` directly.
+- `fsbc/fs.py`: `encode_path`, `unicode_path` and `normalize_path` had no importers. `fsbc/path.py` has the live `unicode_path` and `normalize_path`; `encode_path` had no callers and needs no replacement.
+- `Application.__settings`, `Resources.resource_sha1s`, and the empty `CurrentTaskProxy.set_download_indicator` and `set_upload_indicator`: never read or called.
+- `launcher/settings/videosynccheckbox.py` and `DisplaySettingsPanel.monitor_button`: the V-Sync `OptionUI` group and `monitor_choice` are the live controls.
+- `ConfigurationsBrowser.get_item_search_text`, the empty `ConfigurationsPanel.on_verified_button` and `on_favorite_button`, `RatingChoice.active_icon` and `ScreenshotsPanel.set_min_screenshots`: no callers or readers, including dynamic listener lookups.
+- The eight write-only `WorkspaceTheme` fields (`title_font` to `title_glow_color`) and the `fsui` import only they used; the apps read only `has_close_buttons`.

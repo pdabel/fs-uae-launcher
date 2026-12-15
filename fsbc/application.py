@@ -40,7 +40,6 @@ class Application(object):
         self.stop_flag = False
         self.name = name or Application.app_name
         self.version = version or Application.app_version
-        self.__settings = None
         self._data_dirs = None
         Application.set_instance(self)
 

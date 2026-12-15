@@ -194,12 +194,6 @@ class ConfigurationsPanel(fsui.Panel):
             if self.text_field.get_text() != value:
                 self.text_field.set_text(value)
 
-    def on_verified_button(self):
-        pass
-
-    def on_favorite_button(self):
-        pass
-
     def on_search_changed(self):
         text = self.text_field.get_text()
         LauncherSettings.set("config_search", text)
@@ -217,7 +211,6 @@ class RatingChoice(Choice):
     """
 
     def __init__(self, parent):
-        self.active_icon = 1
         super().__init__(parent, [], cursor_keys=False)
         with self.changed.inhibit:
             self.add_item(

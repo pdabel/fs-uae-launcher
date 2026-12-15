@@ -45,14 +45,6 @@ class ScreenshotsPanel(BottomPanel):
         LauncherSettings.remove_listener(self)
         self.image_loader.stop()
 
-    def set_min_screenshots(self, count):
-        w = (
-            Constants.SCREEN_SIZE[0] * count
-            + BORDER * 2
-            + BORDER * (count - 1)
-        )
-        self.set_min_width(w)
-
     def load_images(self):
         handler = GamePaths.current()
         for i in range(6):

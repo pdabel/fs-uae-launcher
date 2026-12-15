@@ -353,9 +353,6 @@ class ConfigurationsBrowser(fsui.VerticalItemView):
         text = f"{name}{extra}{platform}" or "Missing Name"
         return text
 
-    def get_item_search_text(self, index):
-        return self.items[index][str("sort_key")]
-
     def get_item_text_color(self, index):
         have = self.items[index][str("have")]
         if not have:
