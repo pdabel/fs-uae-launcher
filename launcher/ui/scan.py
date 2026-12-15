@@ -138,8 +138,13 @@ class KickstartStatusGroup(fsui.Group):
         self.layout.add(self.label)
         self.update()
         LauncherSignal.add_listener("scan_done", self)
+        # A Group is not a Qt widget, so nothing calls an on_destroy here.
+        # Stop listening when the window closes: Qt then deletes the icon's
+        # QLabel, while this object can outlive it, and a later scan_done
+        # (Update Game Database, an import) would touch the deleted label.
+        self.get_window().closed.connect(self._remove_listener)
 
-    def on_destroy(self):
+    def _remove_listener(self):
         LauncherSignal.remove_listener("scan_done", self)
 
     def on_scan_done_signal(self):
