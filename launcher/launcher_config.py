@@ -329,12 +329,6 @@ class LauncherConfig(object):
         cls.set_multiple(changes)
 
     @classmethod
-    def sync_items(cls):
-        for key, value in fsgs.config.values.items():
-            if key in cls.sync_keys_set:
-                yield key, value
-
-    @classmethod
     def checksum(cls):
         return cls.checksum_config(fsgs.config.copy())
 
@@ -551,97 +545,13 @@ class LauncherConfig(object):
         )
 
     @classmethod
-    def fix_joystick_ports(cls, config):
-        logger.debug(f"--- {config['joystick_port_0']}")
-        logger.debug(f"--- {config['joystick_port_1']}")
-
-        from .devicemanager import DeviceManager
-
-        available = DeviceManager.get_joystick_names()
-        available.extend(["none", "mouse", "keyboard"])
-        available_lower = [x.lower() for x in available]
-
-        device_ids = DeviceManager.get_joystick_ids()
-        device_ids.extend(["none", "mouse", "keyboard"])
-
-        # remove devices from available list if specified and found
-        try:
-            index = available_lower.index(config["joystick_port_1"].lower())
-        except ValueError:
-            pass
-        else:
-            del available[index]
-            del available_lower[index]
-        try:
-            index = available_lower.index(config["joystick_port_0"].lower())
-        except ValueError:
-            pass
-        else:
-            del available[index]
-            del available_lower[index]
-
-        # if config in
-        if config["joystick_port_1_mode"] in ["joystick", "cd32 gamepad"]:
-            if not config["joystick_port_1"]:
-                want = LauncherSettings.get("primary_joystick").lower()
-                try:
-                    index = available_lower.index(want)
-                except ValueError:
-                    index = -1
-                logger.debug(f"available {available_lower}")
-                logger.debug(f"want {want!r} index {index}")
-                if index == -1:
-                    index = len(available) - 1
-                if index >= 0:
-                    config["joystick_port_1"] = device_ids[index]
-                    del available[index]
-                    del available_lower[index]
-                    del device_ids[index]
-        elif config["joystick_port_1_mode"] in ["mouse"]:
-            if not config["joystick_port_1"]:
-                config["joystick_port_1"] = "mouse"
-        elif config["joystick_port_1_mode"] in ["nothing"]:
-            if not config["joystick_port_1"]:
-                config["joystick_port_1"] = "none"
-
-        if config["joystick_port_0_mode"] in ["joystick", "cd32 gamepad"]:
-            if not config["joystick_port_0"]:
-                want = LauncherSettings.get("secondary_joystick").lower()
-                try:
-                    index = available_lower.index(want)
-                except ValueError:
-                    index = -1
-                if index == -1:
-                    index = len(available) - 1
-                if index >= 0:
-                    config["joystick_port_0"] = device_ids[index]
-                    del available[index]
-                    del available_lower[index]
-                    del device_ids[index]
-        elif config["joystick_port_0_mode"] in ["mouse"]:
-            if not config["joystick_port_0"]:
-                config["joystick_port_0"] = "mouse"
-        elif config["joystick_port_0_mode"] in ["nothing"]:
-            if not config["joystick_port_0"]:
-                config["joystick_port_0"] = "none"
-
-    @classmethod
     def load_file(cls, path):
         try:
-            return cls._load_file(path, "")
+            return cls._load_file(path)
         except Exception:
             cls.load_default_config()
             logger.exception(f"Could not load config {path}")
         return False
-
-    @classmethod
-    def load_data(cls, data):
-        logger.debug("Config.load_data")
-        try:
-            cls._load_file("", data)
-        except Exception:
-            cls.load_default_config()
-            logger.exception("Could not load config data")
 
     @classmethod
     def create_fs_name(cls, name):
@@ -659,38 +569,33 @@ class LauncherConfig(object):
         return name
 
     @classmethod
-    def _load_file(cls, path, data):
+    def _load_file(cls, path):
         path = Paths.expand_path(path)
-        if data:
-            logger.debug("loading config from data")
-        else:
-            logger.debug(f"loading config from {path!r}")
-            if not os.path.exists(path):
-                logger.warning(f"config file does not exist: {path!r}")
-        if data:
-            raise Exception("_load_file (data) not implemented")
-        else:
-            config_xml_path = ""
-            cp = ConfigParser(interpolation=None, strict=False)
-            try:
-                with open(path, "r", encoding="UTF-8") as f:
-                    cp.read_file(f)
-            except Exception as e:
-                logger.warning(f"could not read config {path!r}: {e}")
-                return False
-            config = {}
-            try:
-                keys = cp.options("config")
-            except NoSectionError:
-                keys = []
-            for key in keys:
-                config[key] = cp.get("config", key)
-            try:
-                keys = cp.options("fs-uae")
-            except NoSectionError:
-                keys = []
-            for key in keys:
-                config[key] = cp.get("fs-uae", key)
+        logger.debug(f"loading config from {path!r}")
+        if not os.path.exists(path):
+            logger.warning(f"config file does not exist: {path!r}")
+        config_xml_path = ""
+        cp = ConfigParser(interpolation=None, strict=False)
+        try:
+            with open(path, "r", encoding="UTF-8") as f:
+                cp.read_file(f)
+        except Exception as e:
+            logger.warning(f"could not read config {path!r}: {e}")
+            return False
+        # Keys in [fs-uae] override the legacy [config] section.
+        config = {}
+        try:
+            keys = cp.options("config")
+        except NoSectionError:
+            keys = []
+        for key in keys:
+            config[key] = cp.get("config", key)
+        try:
+            keys = cp.options("fs-uae")
+        except NoSectionError:
+            keys = []
+        for key in keys:
+            config[key] = cp.get("fs-uae", key)
 
         stored_path = (
             Paths.contract_path(path, force_real_case=False)
@@ -861,10 +766,6 @@ class LauncherConfig(object):
         LauncherSettings.set(Option.CONFIG_NAME, config_name)
         LauncherSettings.set("config_xml_path", "")
         cls.set("__changed", "0")
-
-    @staticmethod
-    def is_implicit_option(key):
-        return key.startswith("__implicit_")
 
     @staticmethod
     def is_custom_uae_option(key):

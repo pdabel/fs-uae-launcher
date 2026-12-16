@@ -595,7 +595,7 @@ def test_loading_portable_configuration_keeps_relative_preference(
     monkeypatch.setattr(LauncherConfig, "load", lambda config: None)
     monkeypatch.setattr(LauncherConfig, "get", lambda key, default="": default)
     monkeypatch.setattr(LauncherConfig, "set", lambda key, value: None)
-    assert LauncherConfig._load_file("$BASE/Game.fs-uae", "")
+    assert LauncherConfig._load_file("$BASE/Game.fs-uae")
     assert settings["config_path"] == "$BASE/Game.fs-uae"
     assert Paths.expand_path("$CONFIG/disks/game.adf") == str(
         tmp_path / "disks" / "game.adf"

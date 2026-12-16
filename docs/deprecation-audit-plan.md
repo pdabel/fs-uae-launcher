@@ -466,7 +466,7 @@ Steps 4-6.
 
 Keep the compatibility paths for [saved `$BASE_DIR` values](../fsbc/paths.py#L47),
 [legacy save directories](../fsgs/drivers/gamedriver.py#L385), and
-[existing `uaegfx_card` configs](../launcher/launcher_config.py#L985) until
+[existing `uaegfx_card` configs](../launcher/launcher_config.py#L886) until
 there is a migration plan. `uaegfx_card` also appears in the netplay
 sync/checksum vocabulary.
 

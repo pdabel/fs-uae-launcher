@@ -6,17 +6,17 @@ The largest supported removal is the 451-line `GameDatabaseClient`. Its sole run
 
 ## Delegation and order
 
-Each package lands as one commit, stacked on the previous package's branch so this plan stays current; the commit that completes or drops a package updates its Status here. Each row can be handed to one implementation worker. Give the worker the named section, the reviewed commit and the shared verification rules. Each row should produce one reviewable change. Split the driver work from the refresh-rate work and land each while its parent branch is green.
+Each package lands as one commit, stacked on the previous package's branch so this plan stays current; the commit that completes or drops a package updates its Status here. A package is marked cross-checked once its change has been tested by hand in the launcher and confirmed working. Each row can be handed to one implementation worker. Give the worker the named section, the reviewed commit and the shared verification rules. Each row should produce one reviewable change. Split the driver work from the refresh-rate work and land each while its parent branch is green.
 
 | ID | Work package | Direction | Dependencies | Status |
 | --- | --- | --- | --- | --- |
-| C1 | Remove the OpenRetro database wrapper | Implement | None | Done: `cleanup/c1-remove-database-client` |
-| C2 | Remove unused base and launcher UI members | Implement | None | Done: `cleanup/c2-remove-unused-ui-members` |
-| C3 | Trim dormant configuration helpers | Implement | None | Not started |
+| C1 | Remove the OpenRetro database wrapper | Implement | None | Done: `cleanup/c1-remove-database-client`; cross-checked by hand 2026-12-16 |
+| C2 | Remove unused base and launcher UI members | Implement | None | Done: `cleanup/c2-remove-unused-ui-members`; cross-checked by hand 2026-12-16 |
+| C3 | Trim dormant configuration helpers | Implement | None | Done: `cleanup/c3-config-helpers`; cross-checked by hand 2026-12-16 |
 | C4 | Trim frozen startup stubs and the CLI guard | Implement with a frozen smoke test | None | Not started |
 | C5 | Remove the obsolete current-mode implementation | Implement | None | Not started |
 | C6 | Remove the unused emulator lookup method | Implement | None | Not started |
-| C7 | Fix scanner deletion stamps and remove an unused query | Reproduce and fix | None | Done: `cleanup/c7-scanner-deletion-stamps` |
+| C7 | Fix scanner deletion stamps and remove an unused query | Reproduce and fix | None | Done: `cleanup/c7-scanner-deletion-stamps`; cross-checked by hand 2026-12-16 |
 | C8 | Reduce repeated game-availability queries | Optional: measure; drop unless the gain justifies the added code | C7 | Not started |
 | C9 | Reduce repeated input accounting work in Go | Optional: measure; drop unless the gain justifies the added code | None | Not started |
 | C10 | Run the Python support tests once per CI job | Implement | None | Dropped: `cleanup/c10-python-support-once`; the gain is about 2 s a job |
@@ -64,7 +64,9 @@ Use separate commits for base utilities and UI if both touch enough files to obs
 
 ### C3 — Remove dormant configuration entry points
 
-**Evidence.** `LauncherConfig.load_data` has no caller and delegates to the branch of `_load_file` that raises for non-empty input. `load_file` is the other caller and passes an empty data argument. `fix_joystick_ports`, `sync_items` and `is_implicit_option` have no tracked consumers. Netplay builds its document and config hash through the active key-list path. [Helpers and load calls](../launcher/launcher_config.py#L553), [file loader](../launcher/launcher_config.py#L662), [sync iterator](../launcher/launcher_config.py#L331), [implicit-key helper](../launcher/launcher_config.py#L865), [netplay session](../launcher/netplay/session.py).
+**Done.** `LauncherConfig.load_data`, `fix_joystick_ports`, `sync_items` and `is_implicit_option` are removed, and `_load_file` takes only a path; its file-reading code is unchanged apart from the dedent (`git diff -w` shows only the removed data branch). `launcher/tests/test_portable.py` calls the one-argument form. `launcher/tests/test_config_load.py` covers what no test did: `[fs-uae]` keys overriding the legacy `[config]` section, a UTF-8 file, the `__config_name` and file-name fallbacks for the config name, game overrides applied once, a missing file returning `False` without loading or falling back to defaults, and a failed load falling back to the default config. Those four tests pass against the loader before and after the change. Checked: black, ruff, mypy (411 files), the Python suite (512 passed) and the offscreen Qt suite (103 passed, 276 subtests). [File loader](../launcher/launcher_config.py#L547), [loader tests](../launcher/tests/test_config_load.py).
+
+**Evidence (before the change).** `LauncherConfig.load_data` has no caller and delegates to the branch of `_load_file` that raises for non-empty input. `load_file` is the other caller and passes an empty data argument. `fix_joystick_ports`, `sync_items` and `is_implicit_option` have no tracked consumers. Netplay builds its document and config hash through the active key-list path. On the reviewed commit they were at lines 331, 553, 638, 662 and 865 of `launcher/launcher_config.py`. [Netplay session](../launcher/netplay/session.py).
 
 1. Remove the text-loader method and its unsupported branch. Simplify `_load_file` to take a path while preserving the current result and error handling. `launcher/tests/test_portable.py` calls `_load_file(path, "")` directly; update that call in the same commit.
 2. Remove the three uncalled helpers. Keep the joystick configuration, implicit settings, netplay key lists and their current callers.
