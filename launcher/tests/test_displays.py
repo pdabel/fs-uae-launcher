@@ -179,6 +179,26 @@ def test_actual_fsuae_process_receives_selected_screen_position(monkeypatch):
     )
 
 
+def test_missing_fsuae_executable_fails_before_starting_a_process(
+    monkeypatch,
+):
+    from unittest.mock import Mock
+
+    import pytest
+
+    from fsgs.amiga.fsuae import FSUAE
+
+    monkeypatch.setattr(
+        "fsgs.amiga.fsuae.PluginExecutableFinder.find_executable",
+        lambda self, name: None,
+    )
+    process = Mock()
+    monkeypatch.setattr("fsgs.amiga.fsuae.subprocess.Popen", process)
+    with pytest.raises(Exception, match="Could not find fs-uae executable"):
+        FSUAE.start_with_args(["/temporary/config.fs-uae"])
+    process.assert_not_called()
+
+
 def test_generic_driver_uses_same_monitor_for_window_placement(monkeypatch):
     from fsgs.drivers.gamedriver import GameDriver
 

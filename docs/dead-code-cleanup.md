@@ -197,3 +197,4 @@ One line per removal.
 - `LauncherConfig.load_data` and the data branch of `_load_file`, which raised for any input, and the uncalled `fix_joystick_ports`, `sync_items` and `is_implicit_option`.
 - The three frozen-startup helpers in `fs-uae-launcher` (two empty, one that only printed path probes) and the always-true `if app_main is None:` guard in `launcher.apps.main`.
 - `RefreshRateTool.get_current_mode`, `_get_current_mode_x`, its constructor's write-only fields, the Win32 and Quartz imports, `XRANDR_TEST_DATA`, and `Quartz`, `win32api` and `win32con` in the mypy override: nothing reached them; `screens_xrandr` is the live lookup.
+- `GameDriver.find_emulator_executable`, `set_vsync`, the write-only `__vsync` field, and the `fsboot` import only the lookup used: `PluginExecutableFinder` is the live lookup.
