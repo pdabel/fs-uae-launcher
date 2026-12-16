@@ -24,49 +24,7 @@ def print_version():
     print(launcher.version.VERSION)
 
 
-def frozen_qpa_platform_plugin_path():
-    pass
-
-
-def frozen_python_libs():
-    pass
-
-
-def frozen_requests_ca_cert():
-    import fsboot
-
-    data_dirs = [fsboot.executable_dir()]
-
-    if sys.platform == "darwin":
-        data_dir = os.path.abspath(
-            os.path.join(fsboot.executable_dir(), "..", "Resources", "Data")
-        )
-        print(data_dir, os.path.exists(data_dir))
-        if os.path.exists(data_dir):
-            data_dirs.append(data_dir)
-        data_dir = os.path.abspath(
-            os.path.join(
-                fsboot.executable_dir(), "..", "..", "..", "..", "..", "Data"
-            )
-        )
-        print(data_dir, os.path.exists(data_dir))
-        if os.path.exists(data_dir):
-            data_dirs.append(data_dir)
-    else:
-        data_dir = os.path.abspath(
-            os.path.join(fsboot.executable_dir(), "..", "..", "Data")
-        )
-        print(data_dir, os.path.exists(data_dir))
-        if os.path.exists(data_dir):
-            data_dirs.append(data_dir)
-
-
 def main():
-    if getattr(sys, "frozen", False):
-        frozen_qpa_platform_plugin_path()
-        frozen_python_libs()
-        frozen_requests_ca_cert()
-
     if "--version" in sys.argv:
         print_version()
         sys.exit(0)
