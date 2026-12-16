@@ -3,8 +3,8 @@
 ## FIXME cleanup stack
 
 - Removed unused VSYNC configuration and display-mode switching code from
-  `RefreshRateTool` and `GameDriver`. The current-mode and monitor lookup used
-  by launcher launch logic remains intact.
+  `RefreshRateTool` and `GameDriver`. The per-display refresh and monitor
+  lookup used by launcher launch logic remains intact.
 
 What's left to remove after phase 1 (#67), phase 2 (#78) and the amitools and legacy module removal (#116), how to remove it, and the questions to settle first.
 
@@ -196,3 +196,4 @@ One line per removal.
 - Dropped C10, removing the standalone `Check Python support` CI steps: it would save about 2.4 s a job, and the named step shows a packaging-policy failure at a glance.
 - `LauncherConfig.load_data` and the data branch of `_load_file`, which raised for any input, and the uncalled `fix_joystick_ports`, `sync_items` and `is_implicit_option`.
 - The three frozen-startup helpers in `fs-uae-launcher` (two empty, one that only printed path probes) and the always-true `if app_main is None:` guard in `launcher.apps.main`.
+- `RefreshRateTool.get_current_mode`, `_get_current_mode_x`, its constructor's write-only fields, the Win32 and Quartz imports, `XRANDR_TEST_DATA`, and `Quartz`, `win32api` and `win32con` in the mypy override: nothing reached them; `screens_xrandr` is the live lookup.

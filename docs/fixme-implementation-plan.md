@@ -385,8 +385,10 @@ into it, and the typed text is never used.
 
 **Implemented:** unused refresh-rate selection and display-mode switching
 code, including its hard-coded Amiga refresh-rate override, has been removed.
-The current-mode lookup used by launch logic remains, and the existing display
-tests still cover it.
+The per-display refresh lookup used by launch logic (`screens_xrandr`)
+remains, and the display tests cover it. `get_current_mode` and
+`_get_current_mode_x` were never reached from it, and went in C5 of the
+[repository cleanup plan](repository-cleanup-plan.md).
 
 **Why it's worth it:** seven FIXMEs (in `fsgs/refreshratetool.py` and the
 Amiga driver's hard-coded 50 Hz) sit in code that never runs:
@@ -406,9 +408,10 @@ Deleting the dead code removes the markers and about 200 lines of confusion.
    `allow_vsync`, `get_display_refresh`, `get_all_modes`, `set_mode`,
    `_set_mode_windows`, `_set_mode_x`, `_get_all_modes_x`. Delete only
    the ones with no callers outside dead code. **Keep** everything reached
-   from `screen_refresh_rate_for_monitor` (`get_current_mode`,
-   `_get_current_mode_x`, `screens_xrandr`, `_screens_xrandr`, and their
-   helpers) and `XRANDR_TEST_DATA` if a test uses it.
+   from `screen_refresh_rate_for_monitor` (`screens_xrandr` and
+   `_screens_xrandr`). This originally listed `get_current_mode`,
+   `_get_current_mode_x` and `XRANDR_TEST_DATA` too, but nothing reached
+   them; C5 of the repository cleanup plan removed them.
 2. In `gamedriver.py`, delete `configure_vsync`. Keep
    `GameDriver.get_game_refresh_rate` only if something besides
    `configure_vsync` calls it; otherwise delete it too.

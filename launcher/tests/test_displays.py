@@ -237,6 +237,87 @@ def test_refresh_rate_uses_selected_qt_screen_when_xrandr_does_not_match(
     assert GameDriver.screen_refresh_rate_for_monitor(display_id(screen)) == 60
 
 
+def test_refresh_rate_uses_xrandr_when_its_geometry_matches(monkeypatch):
+    from fsbc.system import System
+    from fsgs.drivers.gamedriver import GameDriver
+
+    # Pin Linux: on Windows and macOS the Qt rate is used without xrandr.
+    monkeypatch.setattr(System, "windows", False)
+    monkeypatch.setattr(System, "macos", False)
+    screen = display("DP-1")
+    monkeypatch.setattr(GameDriver, "_screens", lambda: ([screen], screen))
+    tool = SimpleNamespace(
+        screens_xrandr=lambda: {(0, 0, 1920, 1080): {"refresh_rate": 50.02}}
+    )
+    monkeypatch.setattr(
+        "fsgs.drivers.gamedriver.RefreshRateTool", lambda: tool
+    )
+    assert (
+        GameDriver.screen_refresh_rate_for_monitor(display_id(screen)) == 50.02
+    )
+
+
+# Synthetic "xrandr -q" output: two connected displays side by side, one
+# with a named mode, and a disconnected output.
+XRANDR_OUTPUT = b"""\
+Screen 0: minimum 8 x 8, current 3600 x 1080, maximum 32767 x 32767
+HDMI-1 connected primary 1920x1080+0+0 (normal left inverted right) 531mm x 298mm
+   1920x1080     60.00*+  50.00
+   Amiga         50.02
+DP-1 connected 1680x1050+1920+0 (normal left inverted right) 474mm x 296mm
+   1680x1050     59.95 +  49.97*
+VGA-1 disconnected (normal left inverted right x axis y axis)
+"""
+
+
+def test_xrandr_screens_are_keyed_by_geometry_with_current_rate(monkeypatch):
+    import io
+
+    from fsgs.refreshratetool import RefreshRateTool
+
+    monkeypatch.setattr(
+        "fsgs.refreshratetool.subprocess.Popen",
+        lambda args, stdout: SimpleNamespace(stdout=io.BytesIO(XRANDR_OUTPUT)),
+    )
+    screens = RefreshRateTool().screens_xrandr()
+    assert {key: value["refresh_rate"] for key, value in screens.items()} == {
+        (0, 0, 1920, 1080): 60.0,
+        (1920, 0, 1680, 1050): 49.97,
+    }
+
+
+def test_missing_xrandr_falls_back_to_the_qt_refresh_rate(
+    tmp_path, monkeypatch
+):
+    from fsbc.system import System
+    from fsgs.drivers.gamedriver import GameDriver
+    from fsgs.refreshratetool import RefreshRateTool
+
+    # The real command with an empty PATH: /usr/bin/env starts, finds no
+    # xrandr and exits 127 with nothing on stdout. No exception is raised.
+    monkeypatch.setenv("PATH", str(tmp_path))
+    assert RefreshRateTool().screens_xrandr() == {}
+
+    monkeypatch.setattr(System, "windows", False)
+    monkeypatch.setattr(System, "macos", False)
+    screen = display("DP-1")
+    monkeypatch.setattr(GameDriver, "_screens", lambda: ([screen], screen))
+    assert GameDriver.screen_refresh_rate_for_monitor(display_id(screen)) == 60
+
+
+def test_xrandr_command_that_cannot_start_returns_no_screens(monkeypatch):
+    from fsgs.refreshratetool import RefreshRateTool
+
+    # Only when /usr/bin/env itself cannot run; a missing xrandr is above.
+    def env_cannot_start(args, stdout):
+        raise FileNotFoundError("/usr/bin/env")
+
+    monkeypatch.setattr(
+        "fsgs.refreshratetool.subprocess.Popen", env_cannot_start
+    )
+    assert RefreshRateTool().screens_xrandr() == {}
+
+
 def test_saved_serial_follows_reconnected_monitor():
     saved = display_id(display("DP-1", serial="physical-monitor"))
     primary = display("HDMI-1", serial="other-monitor")

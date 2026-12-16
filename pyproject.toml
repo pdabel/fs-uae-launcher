@@ -71,9 +71,6 @@ module = [
     "CoreFoundation",
     "lhafile",
     "qtawesome",
-    "Quartz",
-    "win32api",
-    "win32con",
 ]
 ignore_missing_imports = true
 
