@@ -193,3 +193,4 @@ One line per removal.
 - `ConfigurationsBrowser.get_item_search_text`, the empty `ConfigurationsPanel.on_verified_button` and `on_favorite_button`, `RatingChoice.active_icon` and `ScreenshotsPanel.set_min_screenshots`: no callers or readers, including dynamic listener lookups.
 - The eight write-only `WorkspaceTheme` fields (`title_font` to `title_glow_color`) and the `fsui` import only they used; the apps read only `has_close_buttons`.
 - The `FileDatabase.get_last_event_stamps()` call in `ScanHelper.finish`: its result was discarded, and `finish` saves the stamps read at scan start.
+- Dropped C10, removing the standalone `Check Python support` CI steps: it would save about 2.4 s a job, and the named step shows a packaging-policy failure at a glance.

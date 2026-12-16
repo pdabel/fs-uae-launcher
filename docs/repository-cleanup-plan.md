@@ -19,7 +19,7 @@ Each package lands as one commit, stacked on the previous package's branch so th
 | C7 | Fix scanner deletion stamps and remove an unused query | Reproduce and fix | None | Done: `cleanup/c7-scanner-deletion-stamps` |
 | C8 | Reduce repeated game-availability queries | Optional: measure; drop unless the gain justifies the added code | C7 | Not started |
 | C9 | Reduce repeated input accounting work in Go | Optional: measure; drop unless the gain justifies the added code | None | Not started |
-| C10 | Run the Python support tests once per CI job | Implement | None | Not started |
+| C10 | Run the Python support tests once per CI job | Implement | None | Dropped: `cleanup/c10-python-support-once`; the gain is about 2 s a job |
 | C11 | Measure library search updates during typing | Optional: measure; drop unless the gain justifies the added code | None | Not started |
 | C12 | Remove unused launcher-index query methods | Implement | None | Not started |
 | C13 | Remove completed plan documents | Implement | None; the deprecation audit and this plan wait for their own work | Not started |
@@ -146,7 +146,9 @@ Use separate commits for base utilities and UI if both touch enough files to obs
 
 ### C10 — Run Python support checks once per test job
 
-**Evidence.** Four workflows each run `fsbuild/tests/test_python_support.py` as a standalone step. The suite later in each same job includes `fsbuild/tests`, so every test in that file is collected again. The dedicated and build-with-tests paths apply the same relevant job conditions to both calls. The current file has seven test functions. [Linux tests](../.github/workflows/linux-test.yml#L77), [macOS tests](../.github/workflows/macos-test.yml#L48), [Linux build](../.github/workflows/linux.yml#L152), [macOS build](../.github/workflows/macos.yml#L102), [support tests](../fsbuild/tests/test_python_support.py).
+**Dropped.** The duplicate run costs about 2.4 s a job (7 tests in 1.8 s, plus pytest start-up). Removing it would lose the separately named `Check Python support` step, which identifies a packaging-policy failure without opening the log. The workflows are unchanged. Decided 2026-12-16.
+
+**Evidence (when reviewed).** Four workflows each run `fsbuild/tests/test_python_support.py` as a standalone step. The suite later in each same job includes `fsbuild/tests`, so every test in that file is collected again. The dedicated and build-with-tests paths apply the same relevant job conditions to both calls. The current file has seven test functions. [Linux tests](../.github/workflows/linux-test.yml#L77), [macOS tests](../.github/workflows/macos-test.yml#L48), [Linux build](../.github/workflows/linux.yml#L152), [macOS build](../.github/workflows/macos.yml#L102), [support tests](../fsbuild/tests/test_python_support.py).
 
 1. Remove the four standalone invocations. Keep `fsbuild/tests` in each full Python command and preserve the build jobs' `inputs.run-tests` condition. The policy tests will report within the main Python step. This gives up the separately named `Check Python support` step that #109 and #156 introduced, so a packaging-policy failure is no longer distinguishable from other failures by step name alone. Record that trade-off in the PR.
 2. Update the documents that describe the standalone step: the `Python support` row of the tests table in `docs/architecture.md`, the `linux-test.yml` summary in `.github/skills/fsl-ci-packaging/SKILL.md`, and both `README` mentions. The README command remains valid for local use, so keep it there and stop describing it as a separate CI step.
