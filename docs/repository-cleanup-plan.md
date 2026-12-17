@@ -22,7 +22,7 @@ Each package lands as one commit, stacked on the previous package's branch so th
 | C10 | Run the Python support tests once per CI job | Implement | None | Dropped: `cleanup/c10-python-support-once`; the gain is about 2 s a job |
 | C11 | Measure library search updates during typing | Optional: measure; drop unless the gain justifies the added code | None | Not started |
 | C12 | Remove unused launcher-index query methods | Implement | None | Done: `cleanup/c12-launcher-index-queries`; cross-check pending |
-| C13 | Remove completed plan documents | Implement | None; the deprecation audit and this plan wait for their own work | Not started |
+| C13 | Remove completed plan documents | Implement | None; the deprecation audit and this plan wait for their own work | Done: `cleanup/c13-completed-plans`; review pending |
 
 Start with C1, C2, C7 and C10. Apply C3–C6 as separate changes. C8, C9 and C11 are optional. Each adds code, so drop it unless its measurements show a clear gain. C13 touches only documents and can land at any time, from its own branch. If running workers concurrently, have them use separate branches and have the integrating reviewer reconcile the cleanup-log lines when merging.
 
@@ -185,7 +185,9 @@ Two review findings were not taken up. Two deletion scans in the same second, wi
 
 ### C13 — Remove completed plan documents
 
-**Evidence.** Six documents in `docs/` are plans whose work has landed. Together they hold about 1,500 lines, roughly a third of `docs/`. Git history keeps them.
+**Done.** The six plans and `todo-fixme-inventory.md` are deleted. `docs/dead-code-cleanup.md` is now one cleanup log: the rules for removals, the "not dead" list, the deferred ideas from the FIXME review, and a short log of each pass, with the phase 5 removal lines unchanged. `python-dependency-modernization.md` keeps only its open items, including the `check_untyped_defs` follow-on from `next-steps.md` (818 errors with the flag on, 2026-12-17). The startup plan's item 4 is a Next stage TODO below. `README`, the cleanup log and the deprecation audit no longer link to deleted files.
+
+**Evidence (before the change).** Six documents in `docs/` are plans whose work has landed. Together they hold about 1,500 lines, roughly a third of `docs/`. Git history keeps them.
 
 | Document | Lines | Evidence of completion |
 | --- | --- | --- |
@@ -262,6 +264,8 @@ Follow-up work found while checking the packages above. It is outside this clean
 - [ ] **TODO (found while checking C4): packaged builds lack the theme arrow and check icons.** The modern and retro themes load `check.svg`, `chevron-up.svg`, `chevron-down.svg` and `retro-chevron.svg` from `fsui/qt/res` beside the module (`Path(__file__).parent / "res"`), but `fsbuild/bundle.sh` copies only `fsui/res`, and PyInstaller does not collect the SVGs. A frozen Linux build of `cleanup/c4-startup-stubs` logged `qt.svg: Cannot open file '…/_internal/fsui/qt/res/chevron-down.svg'`, so drop-down and spin-box arrows and check marks are probably missing in packaged builds since #88. A frozen build of the commit before C4 lacks them too. Copy `fsui/qt/res` where the themes look (or resolve the path through the data directory as the other resources do), and check a frozen build in each theme. [Modern theme path](../fsui/qt/modern_theme.py#L309), [retro theme path](../fsui/qt/retro_theme.py#L143), [bundle copy](../fsbuild/bundle.sh#L57).
 
 - [ ] **TODO (found while checking C7): the Update File Database window can crash the launcher after it closes.** Fix this first, on its own branch from `origin/main`: it is a crash and it is on `main` too. The window polls the scanner with `fsui.IntervalTimer`, a parentless `QObject` that calls `startTimer`. Closing the window calls `IntervalTimer.stop()`, which only disconnects the `activated` signal and leaves the Qt timer running. Python's cyclic garbage collector can later free the closed window on a worker thread, such as the scanner thread, so Qt destroys a running timer from the wrong thread: it logs `QObject::~QObject: Timers cannot be stopped from another thread`, and the launcher can then crash. Seen on Linux with Python 3.15 after several scans, 7 seconds into an availability scan. That scan never committed, so a re-added game stayed missing until the next scan. An offscreen script that stops an `IntervalTimer` and releases it on another thread reproduces the warning; keeping the id `startTimer` returns and calling `killTimer` in `stop()` removes it. Fix `IntervalTimer` that way, so it is stopped on the Qt thread when the window closes, and add an offscreen Qt test that releases a stopped timer on a worker thread and asserts Qt logs no warning. Check closing the window during and after a scan, and several open-close cycles. [Timer](../fsui/qt/timer.py#L23), [Scan window](../launcher/ui/scan.py#L54).
+
+- [ ] **TODO (from the startup plan, item 4): confirm the listener lifecycle.** `SettingsBehavior`, `ConfigBehavior` and `fsgs/SignalContext.py` log `without remove_listener implementation` when their parent has no usable `destroyed` signal. The signal registry holds weak references, so the warning alone doesn't prove a leak. Reproduce it, record each parent's type, and check that a disposed parent gets no further callbacks; plain `fsui.Group` parents are the likely source. Then either tie removal to the owning widget or stop warning when it's harmless. [Settings behaviour](../launcher/ui/behaviors/settingsbehavior.py#L19), [config behaviour](../launcher/ui/behaviors/configbehavior.py#L19), [signal context](../fsgs/SignalContext.py#L19).
 
 ## Close-out
 
