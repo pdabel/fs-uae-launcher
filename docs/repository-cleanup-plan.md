@@ -21,7 +21,7 @@ Each package lands as one commit, stacked on the previous package's branch so th
 | C9 | Reduce repeated input accounting work in Go | Optional: measure; drop unless the gain justifies the added code | None | Not started |
 | C10 | Run the Python support tests once per CI job | Implement | None | Dropped: `cleanup/c10-python-support-once`; the gain is about 2 s a job |
 | C11 | Measure library search updates during typing | Optional: measure; drop unless the gain justifies the added code | None | Not started |
-| C12 | Remove unused launcher-index query methods | Implement | None | Not started |
+| C12 | Remove unused launcher-index query methods | Implement | None | Done: `cleanup/c12-launcher-index-queries`; cross-check pending |
 | C13 | Remove completed plan documents | Implement | None; the deprecation audit and this plan wait for their own work | Not started |
 
 Start with C1, C2, C7 and C10. Apply C3–C6 as separate changes. C8, C9 and C11 are optional. Each adds code, so drop it unless its measurements show a clear gain. C13 touches only documents and can land at any time, from its own branch. If running workers concurrently, have them use separate branches and have the integrating reviewer reconcile the cleanup-log lines when merging.
@@ -109,7 +109,9 @@ Use separate commits for base utilities and UI if both touch enough files to obs
 
 ### C12 — Remove unused launcher-index query methods
 
-**Evidence.** `Database.get_files`, `get_configuration_path`, `search_games`, `find_game` and `find_file` have no tracked consumers. The library reads through `find_games_new`, with separate query paths for local configurations and variants. The file lookup callers use the separate `FileDatabase.find_file`. The old wrappers use persisted tables that have other responsibilities. [Unused file and path queries](../fsgs/Database.py#L49), [unused game queries](../fsgs/Database.py#L133), [unused launcher-index file lookup](../fsgs/Database.py#L168), [active file lookup caller](../fsgs/FSGameSystemContext.py#L38), [active library query](../launcher/ui/ConfigurationsBrowser.py#L400), [local and variant queries](../fsgs/Database.py#L92).
+**Done.** The five methods are removed from `Database`. `Database` and `FileDatabase` are sibling `BaseDatabase` subclasses, and every remaining `find_file` call is made on `FileDatabase` (or a mock of it in `launcher/tests/test_cd_checksums.py`). `encode_path` and `decode_path` keep their callers in `Database`, `launcher/configuration_scanner.py` and `launcher/ui/ConfigurationsBrowser.py`. Tables and migrations are unchanged.
+
+**Evidence (before the change).** `Database.get_files`, `get_configuration_path`, `search_games`, `find_game` and `find_file` have no tracked consumers. The library reads through `find_games_new`, with separate query paths for local configurations and variants. The file lookup callers use the separate `FileDatabase.find_file`. The old wrappers use persisted tables that have other responsibilities. [Unused file and path queries](../fsgs/Database.py#L49), [unused game queries](../fsgs/Database.py#L133), [unused launcher-index file lookup](../fsgs/Database.py#L168), [active file lookup caller](../fsgs/FSGameSystemContext.py#L38), [active library query](../launcher/ui/ConfigurationsBrowser.py#L400), [local and variant queries](../fsgs/Database.py#L92).
 
 1. Remove the five methods from `Database` after verifying receiver types on the implementation branch. Keep `FileDatabase.find_file`, thread-local connections, all existing tables and migrations, and the active path encoding and decoding helpers.
 2. Check the local configuration list, library search, variant selection and deletion with synthetic indexed entries. Run `launcher/tests/test_configuration_delete.py`, `launcher/tests/test_game_overrides.py` and the offscreen Qt suite.

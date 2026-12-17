@@ -46,29 +46,6 @@ class Database(BaseDatabase):
             cls.thread_local.database = cls(cls.SENTINEL)
         return cls.thread_local.database
 
-    def get_files(self, ext=None):
-        self.init()
-        query = "SELECT path, name FROM file WHERE 1 = 1 "
-        args = []
-        if ext is not None:
-            query += " AND path like ?"
-            args.append("%" + ext)
-        cursor = self.internal_cursor()
-        cursor.execute(query, args)
-        results = []
-        for row in cursor:
-            data = {"path": self.decode_path(row[0]), "name": row[1]}
-            results.append(data)
-        return results
-
-    def get_configuration_path(self, id):
-        self.init()
-        query = "SELECT path FROM configuration WHERE id = ?"
-        cursor = self.internal_cursor()
-        cursor.execute(query, (id,))
-        path = self.decode_path(cursor.fetchone()[0])
-        return path
-
     def encode_path(self, path):
         # this only works if both path and FSGSDirectories.base_dir
         # (etc) have been normalized with get_real_case.
@@ -129,81 +106,6 @@ class Database(BaseDatabase):
         for row in cursor:
             result.append(dict(row))
         return result
-
-    def search_games(self, search):
-        self.init()
-        query = "SELECT id, name FROM game"
-        args = []
-        for word in search.split(" "):
-            word = word.strip().lower()
-            if word:
-                if len(args) == 0:
-                    query += " WHERE search like ?"
-                else:
-                    query += " AND search like ?"
-                args.append(f"%{word}%")
-        query += " ORDER BY name"
-        cursor = self.internal_cursor()
-        cursor.execute(query, args)
-        return cursor.fetchall()
-
-    def find_game(self, uuid="", result=None):
-        self.init()
-        cursor = self.internal_cursor()
-        if uuid:
-            cursor.execute(
-                "SELECT path FROM game WHERE uuid = ? LIMIT 1", (uuid,)
-            )
-        row = cursor.fetchone()
-        if row:
-            path = self.decode_path(row[0])
-            if result is not None:
-                result["path"] = path
-            return path
-        else:
-            if result is not None:
-                result["path"] = None
-            return None
-
-    def find_file(self, name="", sha1="", path="", result=None):
-        cursor = self.internal_cursor()
-        if sha1:
-            cursor.execute(
-                "SELECT id, path, sha1, mtime, size FROM file "
-                "WHERE sha1 = ? LIMIT 1",
-                (sha1,),
-            )
-        elif name:
-            cursor.execute(
-                "SELECT id, path, sha1, mtime, size FROM file "
-                "WHERE name = ? COLLATE NOCASE LIMIT 1",
-                (name.lower(),),
-            )
-        else:
-            path = self.encode_path(path)
-            cursor.execute(
-                "SELECT id, path, sha1, mtime, size FROM file "
-                "WHERE path = ? LIMIT 1",
-                (path,),
-            )
-        row = cursor.fetchone()
-        if row:
-            path = self.decode_path(row[1])
-            if result is not None:
-                result["id"] = row[0]
-                result["path"] = path
-                result["sha1"] = row[2]
-                result["mtime"] = row[3]
-                result["size"] = row[4]
-            return path
-        else:
-            if result is not None:
-                result["id"] = None
-                result["path"] = None
-                result["sha1"] = None
-                result["mtime"] = None
-                result["size"] = None
-            return None
 
     def add_file(
         self,

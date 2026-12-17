@@ -198,3 +198,4 @@ One line per removal.
 - The three frozen-startup helpers in `fs-uae-launcher` (two empty, one that only printed path probes) and the always-true `if app_main is None:` guard in `launcher.apps.main`.
 - `RefreshRateTool.get_current_mode`, `_get_current_mode_x`, its constructor's write-only fields, the Win32 and Quartz imports, `XRANDR_TEST_DATA`, and `Quartz`, `win32api` and `win32con` in the mypy override: nothing reached them; `screens_xrandr` is the live lookup.
 - `GameDriver.find_emulator_executable`, `set_vsync`, the write-only `__vsync` field, and the `fsboot` import only the lookup used: `PluginExecutableFinder` is the live lookup.
+- `Database.get_files`, `get_configuration_path`, `search_games`, `find_game` and `find_file`: no callers. The library searches through `find_games_new`, and file lookups go to `FileDatabase.find_file`.
