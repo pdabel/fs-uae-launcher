@@ -323,3 +323,24 @@ def test_added_file_rechecks_downloadable_variant(
 
     assert indexes.sha1_checks == 1
     assert indexes.variant_rows() == [(variant_row_id, HAVE_ALL_FILES)]
+
+
+@pytest.mark.parametrize("locker", ["0", "1"])
+def test_unchanged_locker_setting_skips_available_variant(
+    indexes, available_variant, monkeypatch, locker
+):
+    # SQLite stores the setting's "0" and "1" in an INTEGER column as 0 and
+    # 1. Read back, they must still compare equal to the setting, or every
+    # scan treats the locker setting as changed and rechecks every variant.
+    _, variant_row_id = available_variant
+    monkeypatch.setattr(
+        gamescanner.LauncherSettings, "get", lambda key: locker
+    )
+    indexes.scan_availability()
+
+    helper = ScanHelper(indexes.launcher)
+    assert not helper.added_files
+    assert not helper.deleted_files
+    indexes.scan_availability()
+    assert indexes.sha1_checks == 0
+    assert indexes.variant_rows() == [(variant_row_id, HAVE_ALL_FILES)]
