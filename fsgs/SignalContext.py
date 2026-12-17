@@ -1,33 +1,5 @@
-import logging
-import weakref
 from fsbc.signal import Signal
 from .contextaware import ContextAware
-
-logger = logging.getLogger(__name__)
-
-
-class SignalBehavior:
-    def __init__(self, context, parent, names):
-        parent.__signal_enable_behavior = self
-        self._context = context
-        self._parent = weakref.ref(parent)
-        self._names = set(names)
-        try:
-            parent.destroyed.connect(self.on_parent_destroyed)
-        except AttributeError:
-            logger.warning(
-                "SignalBehavior without remove_listener implementation"
-            )
-        for signal in self._names:
-            self._context.connect(
-                signal, getattr(self._parent(), f"on_{signal}_signal")
-            )
-
-    def on_parent_destroyed(self):
-        for signal in self._names:
-            self._context.disconnect(
-                signal, getattr(self._parent(), f"on_{signal}_signal")
-            )
 
 
 # noinspection PyMethodMayBeStatic
@@ -52,6 +24,3 @@ class SignalContext(ContextAware):
 
     def process(self):
         Signal.process_all_signals()
-
-    def add_behavior(self, parent, names):
-        SignalBehavior(self, parent, names)
