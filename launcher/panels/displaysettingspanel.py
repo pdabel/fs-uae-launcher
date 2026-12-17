@@ -83,7 +83,6 @@ class DisplaySettingsPanel(fsui.Panel):
             margin_bottom=0,
         )
         self.monitor_choice = MonitorChoice(self, per_game=True)
-        self.monitor_button = self.monitor_choice
         self.layout.add(self.monitor_choice, fill=True, margin=10)
 
         fullscreen_layout = fsui.HorizontalLayout()

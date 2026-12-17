@@ -5,7 +5,6 @@ import shutil
 import tempfile
 from collections import defaultdict
 
-import fsboot
 from fsbc.logging import redact_secrets
 from fsbc.resources import Resources
 from fsbc.settings import Settings
@@ -40,7 +39,6 @@ class GameDriver:
         self._allow_gsync = True
         self._model_name = ""
         self._emulator_skin_prepared = {}
-        self.__vsync = False
         self.__game_temp_file = None
 
         self.temp_root = TemporaryItem(
@@ -649,77 +647,6 @@ class GameDriver:
         process = emulator.popen(args, **kwargs)
         self.write_emulator_pid_file(self.emulator_pid_file(), process)
         return process
-
-    def find_emulator_executable(self, name):
-        if "/" in name:
-            package, name = name.split("/")
-        else:
-            package = name
-
-        if System.windows:
-            # first we check if the emulator is bundled inside the launcher
-            # directory
-            exe = os.path.join(fsboot.executable_dir(), package, name + ".exe")
-            if not os.path.exists(exe):
-                # for when the emulators are placed alongside the launcher /
-                # game center directory
-                exe = os.path.join(
-                    fsboot.executable_dir(), "..", package, name + ".exe"
-                )
-            if not os.path.exists(exe):
-                # when the emulators are placed alongside the fs-uae/ directory
-                # containing launcher/, for FS-UAE Launcher & FS-UAE Arcade
-                exe = os.path.join(
-                    fsboot.executable_dir(), "..", "..", package, name + ".exe"
-                )
-            if not os.path.exists(exe):
-                return None
-            return exe
-        elif System.macos:
-            exe = os.path.join(
-                fsboot.executable_dir(),
-                "..",
-                package + ".app",
-                "Contents",
-                "MacOS",
-                name,
-            )
-            if not os.path.exists(exe):
-                exe = os.path.join(
-                    fsboot.executable_dir(),
-                    "..",
-                    "..",
-                    "..",
-                    package + ".app",
-                    "Contents",
-                    "MacOS",
-                    name,
-                )
-            if not os.path.exists(exe):
-                exe = os.path.join(
-                    "/Applications",
-                    package + ".app",
-                    "Contents",
-                    "MacOS",
-                    name,
-                )
-            if not os.path.exists(exe):
-                return None
-            return exe
-
-        if os.path.exists(f"/opt/{package}/bin/{name}"):
-            return f"/opt/{package}/bin/{name}"
-
-        if package == name:
-            for directory in os.environ["PATH"].split(":"):
-                path = os.path.join(directory, name)
-                if os.path.exists(path):
-                    return path
-        return None
-
-    def set_vsync(self, vsync):
-        logger.debug(f"GameRunner - set vsync to {vsync}")
-        self.__vsync = vsync
 
     def abort(self):
         logger.warning("GameRunner.abort - not implemented")

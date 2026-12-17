@@ -36,17 +36,16 @@ def main():
                 launcher.version.VERSION = value
 
     app_main = None
-    if app_main is None:
-        if app_name:
-            app_main = find_app(app_name)
-        elif len(sys.argv) > 1:
-            app_main = find_app(sys.argv[1])
-            if app_main is not None:
-                # A positional command names the app too, so logging is
-                # set up for it (--logging needs that) as with --app=.
-                app_name = sys.argv[1]
-                # Remove app name from sys.argv
-                del sys.argv[1]
+    if app_name:
+        app_main = find_app(app_name)
+    elif len(sys.argv) > 1:
+        app_main = find_app(sys.argv[1])
+        if app_main is not None:
+            # A positional command names the app too, so logging is
+            # set up for it (--logging needs that) as with --app=.
+            app_name = sys.argv[1]
+            # Remove app name from sys.argv
+            del sys.argv[1]
 
     if app_main is None and not app_name:
         app_name = "fs-uae-launcher"

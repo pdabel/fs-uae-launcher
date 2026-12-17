@@ -101,12 +101,6 @@ class CurrentTaskProxy(object):
     def set_progress(self, text):
         self.task.set_progress(text)
 
-    def set_download_indicator(self, progress):
-        pass
-
-    def set_upload_indicator(self, progress):
-        pass
-
 
 null_task = Task("Null Task")
 current_task = CurrentTaskProxy()

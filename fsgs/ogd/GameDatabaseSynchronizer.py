@@ -24,15 +24,13 @@ class GameDatabaseSynchronizer(object):
     def __init__(
         self,
         context,
-        client,
+        database,
         on_status=None,
         stop_check=None,
         platform_id="amiga",
     ):
         self.context = context
-        if client:
-            self.client = client
-            self.database = client.database
+        self.database = database
         self.on_status = on_status
         self._stop_check = stop_check
         if "/" in platform_id:
@@ -61,7 +59,7 @@ class GameDatabaseSynchronizer(object):
 
         self._synchronize()
         if self.stop_check():
-            self.client.database.rollback()
+            self.database.rollback()
         else:
             logger.debug("Committing data")
             self.set_status(
@@ -218,7 +216,7 @@ class GameDatabaseSynchronizer(object):
             logger.debug(f"Processing {num_changes} entries")
             t1 = time.time()
             for update in json_data["ratings"]:
-                cursor = self.client.database.cursor()
+                cursor = self.database.cursor()
                 cursor.execute(
                     "SELECT count(*) FROM rating WHERE game_uuid = "
                     "? AND work_rating = ? AND like_rating = ? "
@@ -273,7 +271,7 @@ class GameDatabaseSynchronizer(object):
         return data
 
     def fetch_rating_entries(self):
-        cursor = self.client.database.cursor()
+        cursor = self.database.cursor()
         cursor.execute("SELECT max(updated) FROM rating")
         row = cursor.fetchone()
         last_time = row[0]

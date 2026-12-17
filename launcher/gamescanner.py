@@ -8,7 +8,6 @@ from functools import lru_cache
 from fsgs.FSGSDirectories import FSGSDirectories
 from fsgs.filedatabase import FileDatabase
 from fsgs.GameDatabase import IncompleteGameException
-from fsgs.GameDatabaseClient import GameDatabaseClient
 from fsgs.context import fsgs
 from fsgs.ogd.GameDatabaseSynchronizer import GameDatabaseSynchronizer
 from fsgs.ogd.locker import LockerSynchronizer
@@ -102,10 +101,9 @@ class GameScanner(object):
         synchronizer.synchronize()
 
     def _update_game_database(self, database_name, game_database):
-        game_database_client = GameDatabaseClient(game_database)
         synchronizer = GameDatabaseSynchronizer(
             self.context,
-            game_database_client,
+            game_database,
             on_status=self.on_status,
             stop_check=self.stop_check,
             platform_id=database_name,
@@ -170,17 +168,16 @@ class GameScanner(object):
                 continue
 
             if update_stamp == existing_variant[0]:
-                # entry was already updated and has not changed
-                if existing_variant[1] and not helper.deleted_files:
-                    # have this entry already and no files have been deleted
-                    # since the last time
-
+                # Entry was already updated and has not changed. Only a
+                # variant with all its files (have == 4) can lose them, and
+                # only one without them (missing or downloadable) can gain
+                # them, so skip it when the opposite file event is all
+                # that happened since the last scan.
+                have_all_files = existing_variant[1] == 4
+                if have_all_files and not helper.deleted_files:
                     helper.variant_seen(variant_uuid)
                     continue
-                if not existing_variant[1] and not helper.added_files:
-                    # do not have this entry, but no files have been added
-                    # since the last time
-
+                if not have_all_files and not helper.added_files:
                     helper.variant_seen(variant_uuid)
                     continue
             else:
@@ -542,7 +539,8 @@ class ScanHelper(object):
                 "NULL AND (have IS NULL OR have != (SELECT coalesce(max("
                 "have), 0) FROM game_variant WHERE game_uuid = game.uuid))"
             )
-        FileDatabase.get_instance().get_last_event_stamps()
+        # Save the stamps read when the scan started, so file changes made
+        # during this scan still trigger a recheck next time.
         self.file_stamps["database_locker"] = LauncherSettings.get(
             Option.DATABASE_LOCKER
         )

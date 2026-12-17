@@ -403,7 +403,7 @@ steps.
   entries, repeatability, and the TorrentZip comment and central-directory
   CRC. If no external users need the flag, remove the flag and its
   format-specific code as a separate change.
-  [Archive implementation](../fspy/zipfile.py#L56) ·
+  [Archive implementation](https://github.com/pdabel/fs-uae-launcher/blob/04e619ff/fspy/zipfile.py#L56) ·
   [Python 3.12 ZIP API](https://docs.python.org/3.12/library/zipfile.html#zipfile.ZipFile.writestr)
 
 ### 2. Replace live Python and Qt deprecations
@@ -456,17 +456,17 @@ Steps 4-6.
 | API | Current evidence and disposition |
 | --- | --- |
 | [`GameDriver`](../fsgs/drivers/gamedriver.py#L745) | The `args`, `config`, `env`, `fsgs`, `set_env`, `add_arg`, `create_temp_dir`, and `create_temp_file` warning shims have no in-tree callers identified. Check plugin and downstream use before removal. |
-| [`SaveHandler.fsgs`](../fsgs/saves.py#L176), [`Button.clicked`](../fsui/qt/Button.py#L27), [`ImageButton.clicked`](../fsui/qt/ImageButton.py#L33) | **Corrected 2026-12-09:** `adf_creator_app.py` (one call) and `hdf_creator_app.py` (two) use `Button.clicked`; step 4 migrated them. The wrapped Qt buttons' own `clicked` connections are legitimate. |
+| [`SaveHandler.fsgs`](../fsgs/saves.py#L176), [`Button.clicked`](https://github.com/pdabel/fs-uae-launcher/blob/04e619ff/fsui/qt/Button.py#L27), [`ImageButton.clicked`](https://github.com/pdabel/fs-uae-launcher/blob/04e619ff/fsui/qt/ImageButton.py#L33) | **Corrected 2026-12-09:** `adf_creator_app.py` (one call) and `hdf_creator_app.py` (two) use `Button.clicked`; step 4 migrated them. The wrapped Qt buttons' own `clicked` connections are legitimate. |
 | [`Application.get` and `get_instance`](../fsbc/application.py#L28), [`BaseDatabase.create_cursor`](../fsgs/BaseDatabase.py#L88) | `Application.get()` has no in-tree callers. Move the [resource lookup](../fsbc/resources.py#L41) to `Application.instance()` and the two database callers to `cursor()` before removing the aliases. |
 | [`QtBaseApplication.desktop()`](../fsui/qt/qt.py#L58) | Only a test calls the local `DesktopScreens` shim for the Qt 5 API. Earlier removal is possible after checking plugin use. Retain independent coverage for live screen selection and geometry. |
-| [`Server.kill()`](../launcher/server/Server.py#L314) | Deprecated alias for `stop()`, with no in-tree callers identified. Preserve the worker process's own `kill()` fallback and the server shutdown tests. |
+| [`Server.kill()`](https://github.com/pdabel/fs-uae-launcher/blob/04e619ff/launcher/server/Server.py#L314) | Deprecated alias for `stop()`, with no in-tree callers identified. Preserve the worker process's own `kill()` fallback and the server shutdown tests. |
 | [`LauncherConfig.add_listener` / `remove_listener`](../launcher/launcher_config.py#L283) | 21 tracked calls to each helper. Decide whether to retain the helpers as supported APIs or migrate each connect/disconnect pair. Preserve listener lifetime and configuration notifications through the Net Play paths. |
 | [`Widget`](../fsui/qt/widget.py#L223), [`WidgetMixin`](../fsui/qt/widget_mixin.py#L176), [`Window`](../fsui/qt/window.py#L260) | Several comment-marked methods still have live callers, including `enable()`, `disable()`, and `get_container()`. Inventory by receiver type before migrating. These names also appear on other widget and layout classes. |
 | [`SYSTEM` shell alias](../fsbuild/system.sh#L26) | No tracked reads of this deprecated alias identified. Check downstream build scripts before removing it. |
 
 Keep the compatibility paths for [saved `$BASE_DIR` values](../fsbc/paths.py#L47),
-[legacy save directories](../fsgs/drivers/gamedriver.py#L385), and
-[existing `uaegfx_card` configs](../launcher/launcher_config.py#L985) until
+[legacy save directories](../fsgs/drivers/gamedriver.py#L384), and
+[existing `uaegfx_card` configs](../launcher/launcher_config.py#L886) until
 there is a migration plan. `uaegfx_card` also appears in the netplay
 sync/checksum vocabulary.
 
@@ -561,7 +561,7 @@ of #190. [Download requests](../fsgs/download.py#L80) ·
   walks up from the executable before honoring `FS_UAE_BASE_DIR`.
   Use disposable settings, an offscreen Qt session, mocked external
   calls, and loopback for the real lobby fixtures.
-  [Portable lookup](../fsboot/__init__.py#L232) · [Test isolation plan](test-isolation-plan.md)
+  [Portable lookup](../fsboot/__init__.py#L232) · [Test isolation](../conftest.py)
 - For each follow-up, run the relevant existing format, lint, type,
   Python, Qt, and Go checks with the project's pinned dependencies. Repeat
   the static checks with `ruff check --select UP006,UP023,UP035`.

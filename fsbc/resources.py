@@ -11,7 +11,6 @@ class Resources(object):
     def __init__(self, package, subdir=""):
         self.package = package
         self.subdir = subdir
-        self.resource_sha1s = {}
 
     def resource_name(self, resource):
         if self.subdir:

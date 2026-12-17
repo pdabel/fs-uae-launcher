@@ -110,6 +110,9 @@ class FileScanner(object):
             self.set_status(
                 gettext("Scanning files"), gettext("Committing data...")
             )
+            # The purge outside the scanned roots runs after the per-root
+            # commits, so record its deletion stamp in this transaction.
+            file_database.update_last_event_stamps()
             logger.debug("FileScanner.scan - committing data")
             file_database.commit()
 
