@@ -341,10 +341,16 @@ class Database(BaseDatabase):
             "database_locker FROM metadata"
         )
         row = cursor.fetchone()
+        # The locker setting is text ("0" or "1"), but the INTEGER column
+        # stores it as a number. Return it as text again, so callers can
+        # compare it with the setting; never set (NULL) stays None.
+        database_locker = row[2]
+        if database_locker is not None:
+            database_locker = str(database_locker)
         result = {
             "last_file_insert": row[0],
             "last_file_delete": row[1],
-            "database_locker": row[2],
+            "database_locker": database_locker,
         }
         return result
 
