@@ -55,6 +55,21 @@ class ScanDialog(fsui.Window):
         self.timer.activated.connect(self.on_timer)
         self.closed.connect(self.timer.stop)
 
+        # Qt deletes this window along with its parent without a
+        # closeEvent, so closed would never fire: the timer would keep
+        # running and a scan in progress would get no stop request, keeping
+        # the process alive after quitting. Close with the parent instead,
+        # and stop following it once this window has closed on its own.
+        self._parent_window = parent
+        parent.closed.connect(self._close_with_parent)
+        self.closed.connect(self._stop_following_parent)
+
+    def _close_with_parent(self):
+        self.close()
+
+    def _stop_following_parent(self):
+        self._parent_window.closed.disconnect(self._close_with_parent)
+
     def on_close(self):
         Scanner.stop_flag = True
 
