@@ -168,17 +168,16 @@ class GameScanner(object):
                 continue
 
             if update_stamp == existing_variant[0]:
-                # entry was already updated and has not changed
-                if existing_variant[1] and not helper.deleted_files:
-                    # have this entry already and no files have been deleted
-                    # since the last time
-
+                # Entry was already updated and has not changed. Only a
+                # variant with all its files (have == 4) can lose them, and
+                # only one without them (missing or downloadable) can gain
+                # them, so skip it when the opposite file event is all
+                # that happened since the last scan.
+                have_all_files = existing_variant[1] == 4
+                if have_all_files and not helper.deleted_files:
                     helper.variant_seen(variant_uuid)
                     continue
-                if not existing_variant[1] and not helper.added_files:
-                    # do not have this entry, but no files have been added
-                    # since the last time
-
+                if not have_all_files and not helper.added_files:
                     helper.variant_seen(variant_uuid)
                     continue
             else:

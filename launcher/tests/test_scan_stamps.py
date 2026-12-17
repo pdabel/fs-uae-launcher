@@ -254,3 +254,43 @@ def test_file_removed_during_scan_rechecks_next_time(
 
     assert indexes.sha1_checks == 1
     assert indexes.variant_rows() == [(variant_row_id, HAVE_NOTHING)]
+
+
+@pytest.mark.parametrize(
+    "download_key, have_downloadable",
+    [("download_file", 2), ("download_page", 1)],
+)
+def test_added_file_rechecks_downloadable_variant(
+    indexes, download_key, have_downloadable
+):
+    # A downloadable variant has none of its files, so an insert-only scan
+    # (for example Scan Downloads after downloading it) must recheck it.
+    cursor = indexes.games.cursor()
+    document = indexes.games.get_game_values(VARIANT_ID)
+    document[download_key] = "https://example.invalid/Disk.adf"
+    cursor.execute(
+        "UPDATE game SET data = ? WHERE id = ?",
+        (
+            sqlite3.Binary(
+                zlib.compress(json.dumps(document).encode("UTF-8"))
+            ),
+            VARIANT_ID,
+        ),
+    )
+    indexes.games.commit()
+    root = indexes.tmp_path / "Root"
+    root.mkdir()
+    indexes.scan_files(root)
+    indexes.scan_availability()
+    [(variant_row_id, have)] = indexes.variant_rows()
+    assert have == have_downloadable
+
+    indexes.clock.now = 202
+    (root / "Disk.adf").write_bytes(DISK_DATA)
+    indexes.scan_files(root)
+    assert indexes.stored_file_stamps() == (202, None)
+
+    indexes.scan_availability()
+
+    assert indexes.sha1_checks == 1
+    assert indexes.variant_rows() == [(variant_row_id, HAVE_ALL_FILES)]
