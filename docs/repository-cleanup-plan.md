@@ -17,10 +17,10 @@ Each package lands as one commit, stacked on the previous package's branch so th
 | C5 | Remove the obsolete current-mode implementation | Implement | None | Done: `cleanup/c5-current-mode`; cross-checked by hand 2026-12-16 on a single display |
 | C6 | Remove the unused emulator lookup method | Implement | None | Done: `cleanup/c6-emulator-lookup`; cross-checked by hand 2026-12-16 |
 | C7 | Fix scanner deletion stamps and remove an unused query | Reproduce and fix | None | Done: `cleanup/c7-scanner-deletion-stamps`; cross-checked by hand 2026-12-16 |
-| C8 | Reduce repeated game-availability queries | Optional: measure; drop unless the gain justifies the added code | C7 | Not started |
-| C9 | Reduce repeated input accounting work in Go | Optional: measure; drop unless the gain justifies the added code | None | Not started |
+| C8 | Reduce repeated game-availability queries | Optional: measure; drop unless the gain justifies the added code | C7 | Dropped 2026-12-17, not measured: this cleanup is for fewer lines, and each would add code |
+| C9 | Reduce repeated input accounting work in Go | Optional: measure; drop unless the gain justifies the added code | None | Dropped 2026-12-17, not measured: this cleanup is for fewer lines, and each would add code |
 | C10 | Run the Python support tests once per CI job | Implement | None | Dropped: `cleanup/c10-python-support-once`; the gain is about 2 s a job |
-| C11 | Measure library search updates during typing | Optional: measure; drop unless the gain justifies the added code | None | Not started |
+| C11 | Measure library search updates during typing | Optional: measure; drop unless the gain justifies the added code | None | Dropped 2026-12-17, not measured: this cleanup is for fewer lines, and each would add code |
 | C12 | Remove unused launcher-index query methods | Implement | None | Done: `cleanup/c12-launcher-index-queries`; cross-check pending |
 | C13 | Remove completed plan documents | Implement | None; the deprecation audit and this plan wait for their own work | Done: `cleanup/c13-completed-plans`; review pending |
 
@@ -138,6 +138,8 @@ Two review findings were not taken up. Two deletion scans in the same second, wi
 
 ### C8 — Reduce repeated SHA-1 queries within a game scan
 
+**Dropped 2026-12-17, not measured.** This cleanup is about removing lines, not speed, and nothing here was reported as slow. C8, C9 and C11 each add code for a gain no one has needed. Reopen one only with a measured, user-visible slowdown.
+
 **Evidence.** `scan_game_database` checks each non-directory file entry until one is missing. The check can visit both the file and locker databases. Variants that share media can repeat the same database queries within a scan. Additionally, the file database uses a count for a membership query whose known launcher callers only consume truthiness. [Variant check loop](../launcher/gamescanner.py#L228), [file and locker lookup](../fsgs/FSGameSystemContext.py#L89), [indexed lookup](../fsgs/filedatabase.py#L134).
 
 1. Build a disposable catalogue with shared and distinct synthetic checksums, archive members, a first missing file, a built-in file and locker fallback. Count actual file and locker queries for a cold scan and an unchanged scan. Capture variant and parent availability as the comparison output.
@@ -149,6 +151,8 @@ Two review findings were not taken up. Two deletion scans in the same second, wi
 ## Server, CI and UI efficiency
 
 ### C9 — Reduce work in the Go input hot path
+
+**Dropped 2026-12-17, not measured.** This cleanup is about removing lines, not speed, and nothing here was reported as slow. C8, C9 and C11 each add code for a gain no one has needed. Reopen one only with a measured, user-visible slowdown.
 
 **Evidence.** `onInput` broadcasts to live players, then traverses live players again to count relays and build a list of recipient slots. The list is consumed only when `LogInput` is enabled, and the CLI defaults it on. `flush` can drop a player during a broadcast, so folding the count and the logging into the broadcast loop can change observed counters or recipient output. [Input path](../fsnp-server/internal/game/game.go#L515), [flush behaviour](../fsnp-server/internal/game/game.go#L465), [CLI default](../fsnp-server/cmd/fsnp-server/main.go#L54).
 
@@ -172,6 +176,8 @@ Two review findings were not taken up. Two deletion scans in the same second, wi
 **Acceptance.** Each enabled OS and Python job executes the same support tests once. Build jobs with tests disabled still leave testing to the dedicated jobs. No CLI tooling or dependency changes are needed.
 
 ### C11 — Measure search refreshes before changing the library
+
+**Dropped 2026-12-17, not measured.** This cleanup is about removing lines, not speed, and nothing here was reported as slow. C8, C9 and C11 each add code for a gain no one has needed. Reopen one only with a measured, user-visible slowdown.
 
 **Evidence.** The search field sends every edit through `LauncherSettings`. The browser listener immediately runs the library query, resets the model and sets selection. There is no pause between keystrokes. This is exercised by the same flow that handles list filters and configuration refreshes. [Search field wiring](../launcher/ui/ConfigurationsPanel.py#L120), [settings write](../launcher/ui/ConfigurationsPanel.py#L197), [listener and selection](../launcher/ui/ConfigurationsBrowser.py#L275), [query and model update](../launcher/ui/ConfigurationsBrowser.py#L384).
 

@@ -80,3 +80,4 @@ One line per removal.
 - `GameDriver.find_emulator_executable`, `set_vsync`, the write-only `__vsync` field, and the `fsboot` import only the lookup used: `PluginExecutableFinder` is the live lookup.
 - `Database.get_files`, `get_configuration_path`, `search_games`, `find_game` and `find_file`: no callers. The library searches through `find_games_new`, and file lookups go to `FileDatabase.find_file`.
 - Six completed plans (`structured-loggin-plan.md`, `fixme-implementation-plan.md`, `launcher-icon-cleanup-plan.md`, `test-isolation-plan.md`, `next-steps.md`, `launcher-startup-shutdown-fixes-plan.md`), and `todo-fixme-inventory.md`, merged into this log. Their open items moved to `python-dependency-modernization.md` and the cleanup plan's Next stage.
+- C8 (scan SHA-1 query cache), C9 (Go input relay) and C11 (search typing delay): dropped without measuring. The cleanup aimed at fewer lines, and each would have added code for speed nobody had asked for.
