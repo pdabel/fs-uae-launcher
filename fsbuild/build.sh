@@ -10,9 +10,14 @@ BUILDDIR=fsbuild/_build
 python3 fsbuild/fix-qt.py
 
 rm -Rf $BUILDDIR/pyinstaller
+# The modern and retro themes load their arrow and check icons from beside
+# fsui/qt (Path(__file__).parent / "res"), so bundle them there.
+# PyInstaller resolves relative data paths from --specpath, hence $PWD.
+THEME_ICONS="$PWD/fsui/qt/res:fsui/qt/res"
 if [ "$SYSTEM_OS" = "Windows" ]; then
 pyinstaller \
 	--specpath pyinstaller \
+	--add-data "$THEME_ICONS" \
 	--distpath $BUILDDIR/pyinstaller \
 	--log-level DEBUG \
 	--windowed \
@@ -21,6 +26,7 @@ BINDIR=fsbuild/_build/pyinstaller/$PACKAGE_NAME
 elif [ "$SYSTEM_OS" = "macOS" ]; then
 pyinstaller \
 	--specpath pyinstaller \
+	--add-data "$THEME_ICONS" \
 	--distpath $BUILDDIR/pyinstaller \
 	--log-level DEBUG \
 	--windowed \
@@ -30,6 +36,7 @@ BINDIR=fsbuild/_build/pyinstaller/$PACKAGE_NAME.app/Contents/MacOS
 else
 pyinstaller \
 	--specpath pyinstaller \
+	--add-data "$THEME_ICONS" \
 	--distpath $BUILDDIR/pyinstaller \
 	--log-level DEBUG \
 	$PACKAGE_NAME
