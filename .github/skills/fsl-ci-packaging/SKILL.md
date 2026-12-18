@@ -86,7 +86,7 @@ The test workflows are `workflow_call` only. The build workflows are `workflow_c
 | `fsnp-server/Makefile` `GO_VERSION` | Container fallback for local builds; same minor as the `toolchain` line | Hand |
 | Ubuntu CI runners (except `netplay-server.yml`) | Preinstalled Go with `GOTOOLCHAIN=auto`, which downloads the `go.mod` `toolchain` line when the preinstalled Go is older | Runner image |
 | Test and build workflows | Python 3.12 and 3.15 (matrix); `ruff` job 3.12 | Hand |
-| Local `venv/` | Whatever created it (currently 3.13) | Hand |
+| Local `venv/` | The interpreter used to create the environment | Hand |
 
 The module has no third-party Go dependencies, so the `gomod` Dependabot entry should stay quiet; a PR adding a `require` is a design change, not a bump.
 
@@ -98,7 +98,7 @@ The module has no third-party Go dependencies, so the `gomod` Dependabot entry s
 
 | Failure | First check |
 | --- | --- |
-| Python tests fail in CI only | CI uses Python 3.12 and 3.15 with `pipenv sync --dev`; locally you may be on 3.13 with a different venv. Check which matrix leg failed |
+| Python tests fail in CI only | CI uses Python 3.12 and 3.15 with `pipenv sync --dev`; check the interpreter and lockfile used by your local environment. Check which matrix leg failed |
 | Qt tests fail in CI only | CI runs them headless with `QT_QPA_PLATFORM=offscreen`; run locally the same way |
 | `Lint` fails | A Pyflakes or pycodestyle error (unused import or variable, undefined name, bare `except`), or `%`/`.format()` formatting where an f-string is expected, or a `print()` where a logger call belongs (`T20`); run `venv/bin/ruff check` locally. The tests don't start until it passes |
 | `Type check` fails | Run `venv/bin/mypy` locally. Usually an unannotated empty list or dict at module or class level, or a PySide6 enum by its old short name (`Qt.AlignLeft` -> `Qt.AlignmentFlag.AlignLeft`). A package without type information goes in the `ignore_missing_imports` override, not a blanket setting |
