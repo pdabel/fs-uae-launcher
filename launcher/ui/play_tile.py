@@ -6,6 +6,9 @@ large Play button. The dashboard's editor toggle, below the tile, is
 remembered in launcher settings through this module.
 """
 
+import html
+from functools import partial
+
 from fsgs.network import openretro_url_prefix
 from fstd.desktop import open_url_in_browser
 from fsui.qt import (
@@ -15,6 +18,7 @@ from fsui.qt import (
     QPixmap,
     QPushButton,
     QSize,
+    QTimer,
     QToolButton,
     QVBoxLayout,
     Qt,
@@ -22,6 +26,7 @@ from fsui.qt import (
 )
 from launcher.game_paths import GamePaths
 from launcher.i18n import gettext
+from launcher.launcher_config import LauncherConfig
 from launcher.launcher_settings import LauncherSettings
 from launcher.ui.Constants import Constants
 from launcher.ui.ImageLoader import ImageLoader
@@ -43,6 +48,23 @@ COVER_THUMBNAIL_SIZE = (
 TEXT_WIDTH = 420
 SPACING = 16
 COVER = "cover"
+# Config keys that decide which artwork a game shows. The same saved name can
+# carry different covers, so a change to any of them reloads the artwork.
+ARTWORK_KEYS = frozenset(
+    [
+        "amiga_model",
+        "x_game_uuid",
+        "front_sha1",
+        "cover_image",
+        "covers_dir",
+        "titles_dir",
+        "screenshots_dir",
+        *(f"screen{number}_sha1" for number in range(1, SCREENSHOT_COUNT)),
+        *(f"screen{number}_image" for number in range(1, SCREENSHOT_COUNT)),
+        "title_sha1",
+        "title_image",
+    ]
+)
 
 
 class ElidedLabel(QLabel):
@@ -50,7 +72,8 @@ class ElidedLabel(QLabel):
 
     It asks for the width of its full text, up to TEXT_WIDTH, but can be
     squeezed to nothing, so a long name never widens the window. The full
-    text is kept as the tooltip.
+    text is kept as the tooltip, escaped because Qt shows a tooltip that
+    looks like markup as rich text and the text comes from a database.
     """
 
     def __init__(self, object_name):
@@ -64,7 +87,7 @@ class ElidedLabel(QLabel):
 
     def set_full_text(self, text):
         self._full_text = text
-        self.setToolTip(text)
+        self.setToolTip(f"<span>{html.escape(text)}</span>" if text else "")
         self._elide()
         self.updateGeometry()
 
@@ -111,6 +134,7 @@ class PlayTile(QFrame):
         self._publisher = ""
         self._developer = ""
         self._variant_uuid = ""
+        self._load_pending = False
         self.setObjectName("playTile")
         layout = QHBoxLayout(self)
         layout.setContentsMargins(SPACING, 14, SPACING, 14)
@@ -179,8 +203,9 @@ class PlayTile(QFrame):
         # show runs no loader thread.
         self.image_loader = None
         slots = [COVER, *range(SCREENSHOT_COUNT)]
-        self._image_paths = {slot: "" for slot in slots}
         # The loader keeps only weak references, so hold each request here.
+        # The request held for a slot is also the only one whose reply is
+        # still wanted.
         self._requests = {slot: None for slot in slots}
         self._loaded = [False] * SCREENSHOT_COUNT
 
@@ -195,6 +220,7 @@ class PlayTile(QFrame):
         layout.addWidget(self.play_button)
         self.restyle_icons()
         LauncherSettings.add_listener(self)
+        LauncherConfig.add_listener(self)
         self.on_setting("config_name", LauncherSettings.get("config_name"))
         self._update_subtitle()
         ConfigBehavior(
@@ -211,6 +237,8 @@ class PlayTile(QFrame):
 
     def shutdown(self):
         LauncherSettings.remove_listener(self)
+        LauncherConfig.remove_listener(self)
+        self._load_pending = False
         if self.image_loader is not None:
             self.image_loader.stop()
 
@@ -287,6 +315,22 @@ class PlayTile(QFrame):
         self.game_page_button.setVisible(bool(value))
         self.edit_game_button.setVisible(bool(value))
 
+    def on_config(self, key, value):
+        # A config load sets many keys in a row, and the config name may be
+        # set before or after them, or not change at all. Reload once, after
+        # the load has finished.
+        if key in ARTWORK_KEYS:
+            self._schedule_load()
+
+    def _schedule_load(self):
+        if not self._load_pending:
+            self._load_pending = True
+            QTimer.singleShot(0, self._load_if_pending)
+
+    def _load_if_pending(self):
+        if self._load_pending:
+            self.load_game()
+
     def on_setting(self, key, value):
         if key == "config_name":
             self._name = value.strip()
@@ -295,15 +339,26 @@ class PlayTile(QFrame):
             self._update_subtitle()
             if key == "parent_uuid":
                 self.load_game()
+            else:
+                # config_path is set before the file's values are applied,
+                # and two files can share a name and a $CONFIG/cover.png, so
+                # reload once the load has finished.
+                self._schedule_load()
 
     def load_game(self):
         """Show the selected game's name, variant and artwork."""
+        self._load_pending = False
         game_paths = GamePaths.current()
-        if self._name:
-            name = game_paths.get_name()
+        if self._name and LauncherSettings.get("parent_uuid"):
+            # A database game is named "Game (Variant, ...)".
+            name = game_paths.get_name() or self._name
             # "Amiga, ADF, GameBase" reads as "ADF · GameBase".
             variant = game_paths.get_variant().removeprefix("Amiga, ")
             variant = variant.replace(", ", " · ")
+        elif self._name:
+            # A saved configuration's name is the user's own: show all of it.
+            name = self._name
+            variant = ""
         else:
             name = gettext("Amiga 500 (default setup)")
             variant = ""
@@ -315,23 +370,25 @@ class PlayTile(QFrame):
         self.variant.setVisible(bool(variant))
         self._request_image(
             COVER,
-            game_paths.get_cover_path(),
+            game_paths.get_cover_path,
             size=COVER_THUMBNAIL_SIZE,
             is_cover=True,
         )
         for index in range(SCREENSHOT_COUNT):
             self._request_image(
                 index,
-                game_paths.get_screenshot_path(index),
+                partial(game_paths.get_screenshot_path, index),
                 size=THUMBNAIL_SIZE,
             )
         self._update_screenshots()
 
-    def _request_image(self, slot, path, **kwargs):
-        """Load one image on the loader thread, unless already showing."""
-        if path == self._image_paths[slot]:
-            return
-        self._image_paths[slot] = path
+    def _request_image(self, slot, find_path, **kwargs):
+        """Find and load one image on the loader thread.
+
+        Looking for the file can touch a slow drive, so find_path is passed
+        to the loader to call there, not called here on the Qt thread. It
+        reads config values only, which the Qt thread replaces whole.
+        """
         self._requests[slot] = None
         if slot == COVER:
             self.cover.clear()
@@ -339,18 +396,16 @@ class PlayTile(QFrame):
         else:
             self._loaded[slot] = False
             self.thumbnails[slot].clear()
-        if not path:
-            return
         if self.image_loader is None:
             self.image_loader = ImageLoader()
         self._requests[slot] = self.image_loader.load_image(
-            path, on_load=self._on_image_loaded, slot=slot, **kwargs
+            find_path, on_load=self._on_image_loaded, slot=slot, **kwargs
         )
 
     def _on_image_loaded(self, request):
         slot = request.args["slot"]
         # Ignore a late reply for a game that is no longer selected.
-        if request.path != self._image_paths[slot]:
+        if request is not self._requests[slot]:
             return
         image = request.image
         if image is None or image.qimage.isNull():

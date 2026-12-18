@@ -3267,7 +3267,9 @@ class TestDashboard(WidgetTestCase):
             owner.layout.add(dashboard, fill=True, expand=True)
             owner.show()
             tile = dashboard.play_tile
-            self.assertEqual(tile.title.toolTip(), "Lotus Turbo Challenge 2")
+            self.assertEqual(
+                tile.title.toolTip(), "<span>Lotus Turbo Challenge 2</span>"
+            )
             self.assertIn("online database", tile.subtitle.full_text())
             # A long title is shortened to fit the label, never reaching
             # the Play button.
@@ -3308,7 +3310,8 @@ class TestDashboard(WidgetTestCase):
                 tile.subtitle.full_text(), "Preparing: Downloading game (25%)"
             )
             self.assertEqual(
-                tile.subtitle.toolTip(), tile.subtitle.full_text()
+                tile.subtitle.toolTip(),
+                f"<span>{tile.subtitle.full_text()}</span>",
             )
             set_setting("config_path", "/configs/current.fs-uae")
             self.assertEqual(
@@ -3434,14 +3437,22 @@ class TestDashboard(WidgetTestCase):
                     name="", variant="", cover="", screenshots=[]
                 ),
             }
-            settings = {"config_name": "Dinosaurs (Amiga, ADF, GameBase)"}
+            settings = {
+                "config_name": "Dinosaurs (Amiga, ADF, GameBase)",
+                "parent_uuid": "game-uuid",
+            }
+
+            lookup_threads = []
 
             def current_game_paths():
                 game = games[settings["config_name"]]
                 return SimpleNamespace(
                     get_name=lambda: game.name,
                     get_variant=lambda: game.variant,
-                    get_cover_path=lambda: game.cover,
+                    get_cover_path=lambda: (
+                        lookup_threads.append(threading.current_thread())
+                        or game.cover
+                    ),
                     get_screenshot_path=lambda number: (
                         game.screenshots[number]
                         if number < len(game.screenshots)
@@ -3569,6 +3580,11 @@ class TestDashboard(WidgetTestCase):
                                 image=fsui.Image(path),
                             )
                         )
+                    # The artwork lookups ran on the loader thread.
+                    self.assertTrue(lookup_threads)
+                    self.assertNotIn(
+                        threading.current_thread(), lookup_threads
+                    )
                     self.assertTrue(tile.screenshots.isHidden())
                     self.assertTrue(tile.cover.isHidden())
 
@@ -3581,12 +3597,69 @@ class TestDashboard(WidgetTestCase):
                         lambda: len(shown(tile)) == 3
                         and not tile.cover.isHidden()
                     )
+
+                    # A saved configuration shows its whole name, even
+                    # one that starts with a bracket.
+                    games["(Test) Disk One"] = SimpleNamespace(
+                        name="",
+                        variant="Test",
+                        cover="",
+                        screenshots=[],
+                    )
+                    settings["parent_uuid"] = ""
+                    select("(Test) Disk One")
+                    self.assertEqual(tile.title.full_text(), "(Test) Disk One")
+                    self.assertTrue(tile.variant.isHidden())
+                    self.assertEqual(
+                        tile.play_button.accessibleName(),
+                        "Play (Test) Disk One",
+                    )
+
+                    # A config load that keeps the name but changes the
+                    # artwork reloads it once the load has finished.
+                    games["Same name"] = SimpleNamespace(
+                        name="Same name",
+                        variant="",
+                        cover=cover,
+                        screenshots=[],
+                    )
+                    select("Same name")
+                    wait_for(lambda: not tile.cover.isHidden())
+                    games["Same name"] = SimpleNamespace(
+                        name="Same name",
+                        variant="",
+                        cover="",
+                        screenshots=paths[:1],
+                    )
+                    tile.on_config("front_sha1", "abc")
+                    tile.on_config("title_sha1", "def")
+                    self.assertTrue(tile._load_pending)
+                    wait_for(lambda: len(shown(tile)) == 1)
+                    self.assertTrue(tile.cover.isHidden())
+                    self.assertFalse(tile._load_pending)
+                    # Loading another saved file under the same name.
+                    tile.on_setting("config_path", "/other/Same name.fs-uae")
+                    self.assertTrue(tile._load_pending)
+                    wait_for(lambda: not tile._load_pending)
+                    # Other keys do not reload anything.
+                    tile.on_config("amiga_cpu", "68020")
+                    self.assertFalse(tile._load_pending)
+
+                    # Markup in a name is shown as text, never rendered.
+                    tile.title.set_full_text("<b>Bold</b> & co")
+                    self.assertNotIn("<b>", tile.title.toolTip())
+                    self.assertIn("&lt;b&gt;", tile.title.toolTip())
+                    self.assertEqual(
+                        tile.title.full_text(), "<b>Bold</b> & co"
+                    )
                 finally:
                     tile.shutdown()
                     tile.close()
             # Shutting the tile down stops its loader thread.
             for thread in threading.enumerate():
                 if thread.name == "ImageLoaderThread":
+                    # Daemon, so a stuck lookup cannot hold the process open.
+                    self.assertTrue(thread.daemon)
                     thread.join(5)
                     self.assertFalse(thread.is_alive())
 
