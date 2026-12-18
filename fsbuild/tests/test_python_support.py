@@ -256,3 +256,30 @@ def test_supported_packaging_uses_pyside6():
         == ["QT_API", "pyside6"]
     ]
     assert len(defaults) == 1
+
+
+def test_frozen_builds_bundle_theme_icons():
+    """PyInstaller bundles the theme icons where the themes look for them.
+
+    The modern and retro themes load their arrow and check icons from
+    fsui/qt/res beside the module. PyInstaller collects only Python modules
+    on its own, so every PyInstaller call in build.sh must add that folder
+    as data, at the same path inside the bundle.
+    """
+    import re
+
+    root = Path(__file__).resolve().parents[2]
+    themes = "".join(
+        (root / "fsui/qt" / name).read_text()
+        for name in ("modern_theme.py", "retro_theme.py")
+    )
+    icons = set(re.findall(r"@icons@/([\w-]+\.svg)", themes))
+    assert icons
+    for name in icons:
+        assert (root / "fsui/qt/res" / name).is_file(), name
+
+    build = (root / "fsbuild/build.sh").read_text()
+    assert 'THEME_ICONS="$PWD/fsui/qt/res:fsui/qt/res"' in build
+    calls = build.count("\npyinstaller \\\n")
+    assert calls == 3
+    assert build.count('\t--add-data "$THEME_ICONS" \\\n') == calls
