@@ -115,7 +115,7 @@ sequenceDiagram
     A->>A: run_config_or_game(argv)
     A->>W: LauncherWindow.open()
     W->>D: Dashboard(self)
-    Note over D: navigation + topbar + content stack<br/>(workspace / embedded NetplayPage)
+    Note over D: navigation rail + content stack<br/>(workspace / embedded NetplayPage)
     M->>Q: app.run()  (Qt event loop)
     Q-->>M: quit
     M->>M: save settings, restart_if_requested()
@@ -136,14 +136,13 @@ flowchart LR
     LW["LauncherWindow<br/>(launcher/ui/launcherwindow.py)"]
     LW --> DB["Dashboard<br/>(launcher/ui/dashboard.py)"]
     DB --> NAV["Navigation rail<br/>navigation_icons.py"]
-    DB --> TOP["Top bar<br/>config name, badges"]
     DB --> STACK["QStackedWidget"]
     STACK --> WS["Workspace"]
     STACK --> NP["NetplayPage<br/>(launcher/netplay/netplay_page.py)"]
     WS --> LIB["ConfigurationsPanel<br/>(library / search)"]
     WS --> ED["Editor book<br/>MainPanel, Floppies, CD-ROM,<br/>Hard drives, ROM & RAM,<br/>Input, Expansions,<br/>Display settings, Additional"]
-    WS --> MEDIA["Bottom bar<br/>GameInfoPanel, ScreenshotsPanel"]
-    WS --> PLAY["PlayTile<br/>single Play action"]
+    WS --> PLAY["PlayTile<br/>cover, game details, screenshots,<br/>single Play action"]
+    WS --> VIEW["Library and editor toggles<br/>between the tile and the panels"]
     NP --> PANEL["LobbyBrowserPanel<br/>servers, games, the game you're in,<br/>activity"]
     LW --> SET["SettingsDialog<br/>(launcher/settings/*)"]
 ```

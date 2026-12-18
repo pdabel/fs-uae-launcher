@@ -27,8 +27,6 @@ from launcher.panels.mainpanel import MainPanel
 from launcher.panels.romrampanel import RomRamPanel
 from launcher.ui.aboutdialog import AboutDialog
 from launcher.ui.book import Book
-from launcher.ui.bottombar.GameInfoPanel import GameInfoPanel
-from launcher.ui.bottombar.ScreenshotsPanel import ScreenshotsPanel
 from launcher.ui.config.configscrollarea import ConfigScrollArea
 from launcher.ui.ConfigurationsPanel import ConfigurationsPanel
 from launcher.ui.kickstartimportdialog import KickstartImportDialog
@@ -96,12 +94,6 @@ class LauncherWindow(fsui.Window):
             Skin.set_background_color(book)
             self.books.append(book)
             self.add_column_content(column)
-
-        if launcher.ui.get_screen_size()[1] >= 720:
-            self.screenshots_panel = ScreenshotsPanel(self)
-            self.game_info_panel = GameInfoPanel(self)
-        else:
-            self.screenshots_panel = None
 
         self.status_bar = StatusBar(self)
 

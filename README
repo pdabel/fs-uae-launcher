@@ -320,11 +320,13 @@ a resizable configuration editor, and persistent launch controls. All eight
 configuration pages remain available. Settings, net play, tools, account
 actions, and configuration warnings retain their existing behavior.
 
-The library can be hidden with its toolbar toggle. Quick settings open in a
-separate resizable pane, temporarily replacing the library below 1400 pixels
-of window width. Screenshots and cover information use the selected
-game's existing artwork; the media strip hides below 820 pixels of window
-height so editing remains usable. The supported minimum window size is
+The two buttons between the Play tile and the panels below it show or hide
+the library and the configuration editor. Quick settings open in a separate resizable pane,
+temporarily replacing the library below 1400 pixels of window width. The
+Play tile at the top holds everything about the selected game: its box
+cover, then its name, year, companies and variant with links to its
+OpenRetro page, then as many of its screenshots as fit, with the Play button
+on the right. The supported minimum window size is
 1000 x 720. Long editor pages scroll rather than forcing a larger window.
 
 Select Modern Dark in the Launcher settings and restart to replace a
