@@ -12,34 +12,34 @@ It runs in one of two modes:
 ## Running a lobby
 
 ```sh
-docker run -d --name fs-uae-netplay -p 25101:25101 ghcr.io/pdabel/fs-uae-netplay:<version>
+docker run -d --name fs-uae-netplay -p 25101:25101 ghcr.io/pdabel/fs-uae-netplay:latest
 ```
 
 Tags: `latest` is the newest release, `<version>` a specific one (`3.2.0`, without the `v`), and `edge` the current `main`, which is never `latest`. Each runs on `linux/amd64`, `linux/arm64` and `linux/arm/v7`, so a Raspberry Pi can host a lobby.
 
 That's the only port: the HTTP API and every game share **25101**. The server looks at the first four bytes of each connection. HTTP goes to the API, `PING` gets `PONG` (the launcher's connection test), and an FSNP handshake goes to the game its password names. So behind a router you forward one TCP port, not a range.
 
-Players add `lobby.example.org` (or `host:port`, if it isn't on 25101) to their lobby servers in the launcher's Settings → Net Play. Their Net Play tab then lists every game waiting on it. **Host game** creates one there, **Join** takes a slot, and the game starts by itself once every player is ready. Set `LOBBY_NAME` to give the lobby a name in their lists, and `PRESENCE=1` to show them who else is browsing it.
+Players add `lobby.example.org` (or `host:port`, if it isn't on 25101) to their lobby servers in the launcher's Settings → Net Play. Their Net Play tab then shows its listed games. **Host game** creates one there, **Join** takes a slot, and the game starts by itself once every player is ready. Set `LOBBY_NAME` to give the lobby a name in their lists, and `PRESENCE=1` to show them who else is browsing it.
 
 ### Passwords
 
 **Every lobby game has a password, and no two live games share one**, because the password is how a connection finds its game:
 
-- If none is given, the lobby generates one (8 characters), as it does for every game a launcher hosts. The players never type it: it reaches their launchers in the game's config.
+- If none is given, the lobby generates one (8 characters), as it does for every game a launcher hosts. The players never type it: it reaches their launchers in the game's configuration.
 - If a given password collides with a live game's, `/game/create` refuses it with `409`. Pick another.
 
 Once a game ends, its password is free again.
 
 ### Settings
 
-Each flag can also be set through its environment variable, which is how you configure the image (`-e NAME=value`).
+Flags with an environment variable listed below can be set with `-e NAME=value` in the container.
 
 | Flag | Env | Default | |
 |---|---|---|---|
 | `--lobby` | `LOBBY` | `false` (`true` in the image) | lobby mode |
 | `--host` | `HOST` | `0.0.0.0` | address to listen on |
 | `--port` | `PORT` | `25101` | the one port, for the API and all games |
-| `--max-games` | `MAX_GAMES` | `64` | live games at once. Beyond that, `/game/create` returns `503` |
+| `--max-games` | `MAX_GAMES` | `64` | live games at once. Further create requests return `503` |
 | `--game-launch-timeout` | `GAME_LAUNCH_TIMEOUT` | `900` | seconds a running game may wait for all its players before it's removed. A `/game/create` game runs from creation; a `POST /game` game from its start |
 | `--idle-timeout` | `IDLE_TIMEOUT` | `600` | seconds a `POST /game` game may sit untouched (no join, config, ready or poll) before it starts |
 | `--public-addresses` | `PUBLIC_ADDRESSES` | — | comma-separated addresses to give players. Unset, they get the host name the game's creator reached the lobby by |
@@ -65,7 +65,7 @@ GET /healthz
   200  ok
 ```
 
-`/game/create` games run at once and have no session; the launcher no longer uses them. The session API is what it uses: the lobby holds each game's config and who has applied it (phase three of [the design](../docs/netplay-go-server-design.md#future-the-session-owns-the-config)). JSON in and out; calls marked *host* or *slot* need `Authorization: Bearer <token>` from the create or join reply. A `POST /game` game's password is reserved at once but reaches no emulator until `start`.
+`/game/create` games run at once and have no session; the launcher no longer uses them. The session API is what it uses: the lobby holds each game's config and who has applied it (see [session configuration](../docs/netplay-go-server-design.md#session-configuration)). JSON in and out; calls marked *host* or *slot* need `Authorization: Bearer <token>` from the create or join reply. A `POST /game` game's password is reserved at once but reaches no emulator until `start`.
 
 The host launcher publishes the initial config before announcing the game to other players. Later config edits continue to replace the server document through `PUT /game/{id}/config`.
 
@@ -90,7 +90,7 @@ errors {"error": "…"}: 400 invalid, 403 wrong token, 404 no game or slot,
 
 A game created with `"auto_start": true` starts by itself on the ready report that makes every slot claimed and ready for the current config. That includes the host's own slot, so a joiner can't start a config the host didn't set. Without the field the host calls `start`, as before.
 
-`POST /lobby` is what the launcher's Net Play browser polls. It lists the games created with `"listed": true`, from creation until they end: each one's `id`, `title`, `host` (slot 0's tag), `state`, `players`, `joined` and `created`. It carries no passwords, tokens, configs or addresses; joining still goes through `POST /game/{id}/players`. A game is unlisted when `listed` is absent, so older launchers' games stay private. The lobby's `id` is random per run, so a launcher that reaches one lobby at two addresses can tell. With `--presence`, a caller that sends a `member` (a random id per launcher run) and a `name` counts as online while it has a poll open or had one answered in the last 35 s, and `online` lists those names. Without it, `presence` is `false`, `online` is absent and `member` and `name` are ignored. At most 256 members are tracked; past that, `503`. See [the lobby browser design](../docs/netplay-rooms-design.md).
+`POST /lobby` is what the launcher's Net Play browser polls. It lists the games created with `"listed": true`, from creation until they end: each one's `id`, `title`, `host` (slot 0's tag), `state`, `players`, `joined` and `created`. It carries no passwords, tokens, configs or addresses; joining still goes through `POST /game/{id}/players`. A game is unlisted when `listed` is absent, so older launchers' games stay private. The lobby's `id` is random per run, so a launcher that reaches one lobby at two addresses can tell. With `--presence`, a caller that sends a `member` (a random id per launcher run) and a `name` counts as online while it has a poll open or had one answered in the last 35 s, and `online` lists those names. Without it, `presence` is `false`, `online` is absent and `member` and `name` are ignored. At most 256 members are tracked; past that, `503`. See [the lobby browser guide](../docs/netplay-rooms-design.md).
 
 ## With Docker Compose
 
@@ -105,7 +105,7 @@ Forward TCP **25101** to the machine. The lobby is built from this checkout. To 
 ## A single fixed game
 
 ```sh
-docker run -d -p 25101:25101 -e LOBBY=false -e PLAYERS=2 -e PASSWORD=secret ghcr.io/pdabel/fs-uae-netplay:<version>
+docker run -d -p 25101:25101 -e LOBBY=false -e PLAYERS=2 -e PASSWORD=secret ghcr.io/pdabel/fs-uae-netplay:latest
 ```
 
 This is the image's old behaviour. One game waits on 25101, and the container exits when it ends. The launcher doesn't create games this way any more. Single-game settings are `--players`/`PLAYERS`, `--password`/`PASSWORD` and `--launch-timeout`/`LAUNCH_TIMEOUT` (seconds, `0` = wait forever).
@@ -128,7 +128,8 @@ To build directly with Go instead, install it first if needed:
   from [the Go downloads page](https://go.dev/dl/). On macOS, choose the package
   matching your Mac (Apple Silicon/ARM64 or Intel/x86-64).
 
-Then run the `go build` command below.
+Run `go build -o fsnp-server ./cmd/fsnp-server` from this directory.
+See [go.mod](go.mod) for the requested toolchain.
 
 ### Launcher startup errors
 

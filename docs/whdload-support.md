@@ -1,19 +1,8 @@
 # WHDLoad support
 
-[WHDLoad](https://whdload.de/) is a sofware solution used to (primarily)
-allow floppy-based games to be installed to an Amiga hard drive and run
-from Workbench. Custom WHDLoad "slaves" are written for each game, which
-patches the game to work on modern HD-based Amigas.
-
-Since WHDLoad is a pure Amiga-side program, it will, like any other Amiga
-software, run just fine in the emulated Amiga environment provided by FS-UAE.
-See the official WHLoad documentation for information about how to use WHDLoad
-in the classical sense.
-
-This document describes how FS-UAE Launcher supports using WHDLoad to
-make it easy and convient to launch individual WHDLoad-based games. These
-convenience features are provided by **FS-UAE Launcher** (and Arcade), not
-FS-UAE itself.
+[WHDLoad](https://whdload.de/) installs Amiga games to a hard drive and
+uses game-specific loaders called slaves. FS-UAE Launcher can prepare a
+temporary bootable drive for a WHDLoad game and start its slave.
 
 ## WHDLoad game archives
 
@@ -22,7 +11,7 @@ WHDLoad-installed game.
 
 Please note that the archives available from [whdload.de](https://whdload.de/)
 are _installers_, not game archives. In order to create a game archive you
-run to run the WHDLoad installer for a game, and then create a `.zip` or
+run the WHDLoad installer for a game, and then create a `.zip` or
 `.lha` archive containing the destination directory where you installed the
 game.
 
@@ -42,7 +31,7 @@ to have the game files on your computer, and indexed by the file scanner
 in the Launcher.
 
 **Note:** The individual game files needed for a particular WHDLoad game
-install do not have to be contained one and the same archive. Also, the name
+install can be stored in separate archives. Also, the name
 of the archive(s) containing the files do not matter. The Launcher will find
 each individual required file based on checksums, and create a temporary
 HD suitable for running the game. Any custom configuration needed for the
@@ -54,7 +43,7 @@ You can run fs-uae-launcher with the path to a WHDLoad game archive.
 The Launcher will then try to automatically create a config suited to run
 the game, and start it.
 
-2.9.4dev+: If you are using the online game database, FS-UAE Launcher will
+If you are using the online game database, FS-UAE Launcher will
 try to match the archive with a variant from the game database, and use the
 configuration from the database. If you want to prevent this, you can add the
 `--no-auto-detect-game` parameter.
@@ -64,66 +53,25 @@ the `--no-gui` parameter.
 
 ## Automatic hard drive creation
 
-The Launcher will when you launch a WHDLoad game automatically assemble a 
-bootable hard drive, install the `WHDLoad` executable itself along with
-support files, the game files, and a Startup-Sequence auto-booting into the
-game. But it also needs some files which you must provide:
-
-- SetPatch
-- Kickstarts
+At launch, the launcher assembles a bootable drive with WHDLoad, the game,
+support files and a Startup-Sequence. It searches the file index for the
+Workbench disk and Kickstart ROMs described below.
 
 ## SetPatch
 
-In order to make all WHDLoad games work reliably, the `SetPatch` program must
-be installed onto this hard drive. The Launcher will try to find a specific
-version of SetPatch (SHA-1: `4d4aae988310b07726329e436b2250c0f769ddff`) to
-make sure that all users of the online game database has the exact same
-experience, and also to make these games compatible with net play.
-
-It will try to lookup this file in the Launcher file database directly, or if
-not found, it will try to find it in one of the following ADF files:
-
-SHA-1: `08c4afde7a67e6aaee1f07af96e95e9bed897947`, known as:
-- Workbench v3.0 rev 39.29 (1992)(Commodore)(A1200-A4000)(M10)
-  (Disk 2 of 6)(Workbench)[m4].adf
-
-SHA-1: `0e7f30223af254df0e2b91ea409f35c56d6164a6`, known as:
-- Workbench v3.0 rev 39.29 (1992)(Commodore)(A1200-A4000)(M10)
-  (Disk 2 of 6)(Workbench)[m3].adf
-
-SHA-1: `4f4770caae5950eca4a2720e0424df052ced6a32`, known as:
-- Workbench v3.0 rev 39.29 (1992)(Commodore)(A1200-A4000)(M10)
-  (Disk 2 of 6)(Workbench)[m5].adf
-
-SHA-1: `53086c3e44ec2d34e60ab65af71fb11941f4e0af`, known as:
-- Workbench v3.0 rev 39.29 (1992)(Commodore)(A1200-A4000)(M10)
-  (Disk 2 of 6)(Workbench)[m].adf
-
-SHA-1: `65ab988e597b456ac40320f88a502fc016d590aa`, known as:
-- Workbench v3.0 rev 39.29 (1992)(Commodore)(A1200-A4000)(M10)
-  (Disk 2 of 6)(Workbench)[a].adf
-
-SHA-1: `9496daa66e6b2f4ddde4fa2580bb3983a25e3cd2`, known as:
-- Workbench v3.0 rev 39.29 (1992)(Commodore)(A1200-A4000)(M10)
-  (Disk 2 of 6)(Workbench)[m bamcopy].adf
-
-SHA-1: `cf2f24cf5f5065479476a38ec8f1016b1f746884`, known as:
-- Workbench v3.0 rev 39.29 (1992)(Commodore)(A1200-A4000)(M10)
-  (Disk 2 of 6)(Workbench)[m2].adf
-
-SHA-1: `e663c92a9c88fa38d02bbb299bea8ce70c56b417`, known as:
-- Workbench v3.0 rev 39.29 (1992)(Commodore)(A1200-A4000)(M10)
-  (Disk 2 of 6)(Workbench)[!].adf
-
-If you do not have any of these disks, a compatible disk can be found in
-Amiga Forever (at least the Plus edition).
+The launcher looks for an indexed Workbench ADF and extracts SetPatch
+39.6 (`4d4aae988310b07726329e436b2250c0f769ddff`) from it. For example,
+the recognized Workbench 3.0 ADF with SHA-1
+`08c4afde7a67e6aaee1f07af96e95e9bed897947` is one of the entries in
+[`workbench_disks_with_setpatch_39_6`](../fsgs/amiga/launchhandler.py#L1278).
+Index the Workbench disks in **Update File Database** so the launcher can
+find them.
 
 ## Kickstarts
 
-Many WHDLoad games needs kickstart ROM images installed on the hard drive.
-The WHDLoad support in FS-UAE Launcher does not know which kickstart a
-specific game requires, so it installs all of them. The following kickstart
-ROM images must be present in your file database:
+Some WHDLoad games need Kickstart ROM images on the emulated hard drive.
+The launcher looks for each of the following images by checksum and copies
+the ones it finds:
 
 SHA-1: `11f9e62cf299f72184835b7b2a70a16333fc0d88`, known as:
 - `Kickstart v1.2 r33.180 (1986-10)(Commodore)(A500-A1000-A2000)[!].rom`
@@ -145,20 +93,20 @@ SHA-1: `5fe04842d04a489720f0f4bb0e46948199406f49`, known as:
 - `kick40068.A4000`
 - `amiga-os-310-a4000.rom` (Amiga Forever)
 
-If you do not have these kickstart ROM files, then you get these as part of
-Amiga Forever (at least the Plus edition). See
-https://www.amigaforever.com/kb/15-120 for more information about relevant kickstart files included in the Amiga Forever package.
+See [Amiga Forever's ROM reference](https://www.amigaforever.com/kb/15-120)
+for the ROMs available in that package.
 
 ## Saving games
 
-- WHDLoad quit key
-- State dir name
-- Unsafe save states
+Use the game's own save feature and exit cleanly so modified files can be
+saved in the game's state directory. Emulator save states are disabled by
+default for temporary hard drives because their paths are embedded in the
+save state. See the
+[FS-UAE WHDLoad guide](https://fs-uae.net/whdload-support) for details.
 
 ## Related options
 
-- [whdload_quit_key](options/whdload-quit-key.md)
-- [whdload_preload](options/whdload-preload.md)
-- [whdload_splash_delay](options/whdload-splash-delay.md)
-- [x_whdload_args](options/x_whdload-args.md)
-- [x_whdload_version](options/x_whdload-version.md)
+See the [FS-UAE option index](https://fs-uae.net/docs/options/) and this
+launcher's [option definitions](../launcher/option.py) for
+`whdload_quit_key`, `whdload_preload`, `whdload_splash_delay`,
+`x_whdload_args` and `x_whdload_version`.

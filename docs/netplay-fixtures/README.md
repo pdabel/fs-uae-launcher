@@ -64,6 +64,7 @@ exactly one copy of every file it produces, `manifest.json` included.
 
 This is one healthy session on loopback — it has no error paths, no dropped
 connections, no oversized `TEXT` messages, and (being loopback) never splits a
-4-byte word across a TCP segment. Fixtures for those cases still need to be
-constructed by hand or from `game.py`'s functions directly, as described in
-the design doc's "Protocol package with golden tests" section.
+4-byte word across a TCP segment. Use synthetic fixtures or another capture
+to exercise those cases. The Python server used in this capture has since
+been removed. See
+[Protocol package with golden tests](../netplay-go-server-design.md#protocol-package-with-golden-tests).

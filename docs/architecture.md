@@ -6,7 +6,6 @@ render on GitHub and in VS Code's Markdown preview.
 
 | | |
 |---|---|
-| **Date** | 2026-11-21 |
 | **Scope** | The Python launcher (`fs-uae-launcher`). The Go netplay server has its own notes in [fsnp-server/README.md](../fsnp-server/README.md) and [netplay-go-server-design.md](netplay-go-server-design.md). |
 | **Out of scope** | `venv-*/` |
 
@@ -147,16 +146,18 @@ flowchart LR
     LW --> SET["SettingsDialog<br/>(launcher/settings/*)"]
 ```
 
-The top toolbar's **Edit configuration** toggle shows or hides the editor and
-remembers its state. Selecting a configuration page in the navigation rail also
+The **Edit configuration** toggle below the Play tile shows or hides the
+editor and remembers its state. Selecting a configuration page in the navigation rail also
 reveals the editor. **Display settings** lives in that same editor book and
 combines scaling, aspect ratio, bezel, zoom, configurable extra options,
 fullscreen mode, screen information, game monitor selection, and V-Sync.
 Per-game display overrides use stable game/config identities; the Settings
 dialog retains global defaults. Fullscreen remains a global default control.
-Display settings appears immediately above Advanced in the navigation rail. The panel
-replaces the quick-settings sidebar and the bottom fullscreen/launch bar; the
-Play tile is the workspace's sole launch action.
+**Display settings** appears immediately above **Advanced** in the navigation rail.
+The Play tile is the workspace's launch action. It loads artwork via
+[ImageLoader](../launcher/ui/ImageLoader.py) and
+[GamePaths](../launcher/game_paths.py), with lookup and decoding on the
+loader thread and widget updates on the Qt thread.
 During launch, its subtitle displays preparation/download progress and emulator
 status from `__progress`. When the launch ends, the game's source hint returns.
 
@@ -185,11 +186,12 @@ The shared `SpinCtrl` keeps its editor inside the style's content bounds,
 including on live theme changes. This preserves numeric-field padding alongside
 dropdowns even on Qt 6.12, whose spinbox layout can discard the left inset.
 
-The Settings page offers a *Restart Launcher* button; `LauncherApp.request_restart()`
-saves settings and re-executes the process so a new theme applies cleanly.
-**Interface Font Size** provides a synchronized slider and numeric up/down
-control in points. Both preview changes immediately; dragging the slider commits
-on release. **Use Default Size** restores the selected theme's font size.
+Theme and font changes in Settings apply live. `apply_launcher_theme()`
+updates the application palette and stylesheet and notifies `theme_applied`
+listeners. **Interface Font Size** provides a slider and numeric control in
+points. Dragging the slider applies the change on release. **Use Default
+Size** restores the theme's default. **Restart Launcher** is available
+when a full restart is needed.
 
 ## Icons
 
@@ -250,9 +252,10 @@ Custom portable directory mappings can also change the subfolders shown above.
 | Qt widgets, panels and themes | `QT_QPA_PLATFORM=offscreen python -m pytest fsui/test` | Linux and macOS, offscreen |
 | Lint (before the tests) | `ruff check` | Ubuntu |
 | Format (before the tests) | `black --check .` | Ubuntu |
+| Type check | `mypy` | Ubuntu |
 | Go server | `make -C fsnp-server check` | Ubuntu with Go |
 
-CI runs the Python support, Python, and Qt suites in separate reusable
+CI runs the Python support, Python and Qt checks as steps in the reusable
 [Linux test](../.github/workflows/linux-test.yml) and
 [macOS test](../.github/workflows/macos-test.yml) workflows. Both use a
 Python 3.12/3.15 matrix. The top-level
@@ -269,7 +272,8 @@ Release and manual builds run tests by default. A newer push to a pull
 request cancels its CI run; runs on `main` and `release-*` are never
 cancelled once started.
 
-Ruff runs as its own job in `ci.yml`. The Go server checks run in
+Ruff, Black and mypy run as jobs in `ci.yml`. Ruff and Black gate the
+Python and Qt test workflows. The Go server checks run in
 [netplay-server.yml](../.github/workflows/netplay-server.yml).
 
 The Qt suite tests widgets, settings panels, theme components, and dashboard

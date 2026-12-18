@@ -35,7 +35,9 @@ Raised by the FIXME review but not accepted as cleanup. Each needs a concrete fa
 - **Hardware defaults and validation:** questions about emulator values and devices with no failing case.
 - **WHDLoad semicolons:** the game database uses `;` as a command separator, and no entry has a `;` inside a WHDLoad `CONFIG` value.
 - **Snapshots and game-change metadata:** feature proposals with no agreed UI or storage design.
-- **Scan-completion thread boundary:** an architectural follow-up; establish the current behaviour before changing it.
+- **Scan-completion thread boundary:** verify how scan completion reaches the UI before changing it.
+- **Generic download timeouts:** review the streaming calls in [fsgs/download.py](../fsgs/download.py), independently of the artwork loader.
+- **Plural translation wrapper:** verify the argument order of [launcher/i18n.py's `ngettext`](../launcher/i18n.py#L139) before using it.
 
 ## Log
 
@@ -79,8 +81,13 @@ One line per removal.
 - `RefreshRateTool.get_current_mode`, `_get_current_mode_x`, its constructor's write-only fields, the Win32 and Quartz imports, `XRANDR_TEST_DATA`, and `Quartz`, `win32api` and `win32con` in the mypy override: nothing reached them; `screens_xrandr` is the live lookup.
 - `GameDriver.find_emulator_executable`, `set_vsync`, the write-only `__vsync` field, and the `fsboot` import only the lookup used: `PluginExecutableFinder` is the live lookup.
 - `Database.get_files`, `get_configuration_path`, `search_games`, `find_game` and `find_file`: no callers. The library searches through `find_games_new`, and file lookups go to `FileDatabase.find_file`.
-- Six completed plans (`structured-loggin-plan.md`, `fixme-implementation-plan.md`, `launcher-icon-cleanup-plan.md`, `test-isolation-plan.md`, `next-steps.md`, `launcher-startup-shutdown-fixes-plan.md`), and `todo-fixme-inventory.md`, merged into this log. Their open items moved to `python-dependency-modernization.md` and the cleanup plan's Next stage.
+- Six completed plans (`structured-loggin-plan.md`, `fixme-implementation-plan.md`, `launcher-icon-cleanup-plan.md`, `test-isolation-plan.md`, `next-steps.md`, `launcher-startup-shutdown-fixes-plan.md`), and `todo-fixme-inventory.md`, merged into this log. Open follow-ups from those plans were consolidated in the dependency queue and this log.
 - C8 (scan SHA-1 query cache), C9 (Go input relay) and C11 (search typing delay): dropped without measuring. The cleanup aimed at fewer lines, and each would have added code for speed nobody had asked for.
 - `SignalBehavior` and `SignalContext.add_behavior` in `fsgs/SignalContext.py`: no callers. The settings and config behaviours are the live ones.
 - The dashboard's bottom strip: `launcher/ui/bottombar` (`ScreenshotsPanel`, `GameInfoPanel`, `BottomPanel`, `WebButton`, `EditButton`), `Skin.get_bottom_margin` and `get_window_padding_bottom`, and the `screenshot`, `screenshot_overlay`, `cover`, `cover_overlay`, `16x16/world` and `16x16/pencil` images. The Play tile now shows the game details, cover, screenshots and OpenRetro links.
 - The dashboard's top bar (`_topbar`, `page_title`, the repeated configuration name, the fixed "LOCAL WORKSPACE" badge and its styles) and the dashboard's settings listener, which only fed that name. The library and editor toggles moved to a row between the Play tile and the panels.
+
+### Follow-ups and close-out
+
+- The locker comparison now normalizes the stored value and uses one setting snapshot per scan (#251). The frozen build includes the retro theme assets (#252). Scan cancellation and parent-window shutdown were fixed in #250.
+- Removed the completed repository cleanup plan (#249) and the closed deprecation audit ([issue #190](https://github.com/pdabel/fs-uae-launcher/issues/190)). Platform and packaging follow-ups remain in the [modernization queue](python-dependency-modernization.md).
