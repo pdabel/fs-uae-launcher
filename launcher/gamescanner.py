@@ -482,12 +482,18 @@ class ScanHelper(object):
             self.file_stamps["last_file_delete"]
             != cached_file_stamps["last_file_delete"]
         )
+        # Read the locker setting once and save this same value in finish().
+        # If it changes during the scan, the next scan then still sees a
+        # change and rechecks the variants this scan may have got wrong.
+        self.file_stamps["database_locker"] = LauncherSettings.get(
+            Option.DATABASE_LOCKER
+        )
         if (
-            LauncherSettings.get(Option.DATABASE_LOCKER)
+            self.file_stamps["database_locker"]
             != cached_file_stamps["database_locker"]
         ):
             # Assume that files could be deleted or removed...
-            if LauncherSettings.get(Option.DATABASE_LOCKER) == "0":
+            if self.file_stamps["database_locker"] == "0":
                 self.deleted_files = True
             else:
                 self.added_files = True
@@ -539,11 +545,8 @@ class ScanHelper(object):
                 "NULL AND (have IS NULL OR have != (SELECT coalesce(max("
                 "have), 0) FROM game_variant WHERE game_uuid = game.uuid))"
             )
-        # Save the stamps read when the scan started, so file changes made
-        # during this scan still trigger a recheck next time.
-        self.file_stamps["database_locker"] = LauncherSettings.get(
-            Option.DATABASE_LOCKER
-        )
+        # Save the stamps and locker setting read when the scan started, so
+        # changes made during this scan still trigger a recheck next time.
         self.database.update_last_file_event_stamps(self.file_stamps)
 
 
