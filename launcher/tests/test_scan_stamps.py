@@ -323,3 +323,71 @@ def test_added_file_rechecks_downloadable_variant(
 
     assert indexes.sha1_checks == 1
     assert indexes.variant_rows() == [(variant_row_id, HAVE_ALL_FILES)]
+
+
+@pytest.mark.parametrize("locker", ["0", "1"])
+def test_unchanged_locker_setting_skips_available_variant(
+    indexes, available_variant, monkeypatch, locker
+):
+    # SQLite stores the setting's "0" and "1" in an INTEGER column as 0 and
+    # 1. Read back, they must still compare equal to the setting, or every
+    # scan treats the locker setting as changed and rechecks every variant.
+    _, variant_row_id = available_variant
+    monkeypatch.setattr(
+        gamescanner.LauncherSettings, "get", lambda key: locker
+    )
+    indexes.scan_availability()
+
+    helper = ScanHelper(indexes.launcher)
+    assert not helper.added_files
+    assert not helper.deleted_files
+    indexes.scan_availability()
+    assert indexes.sha1_checks == 0
+    assert indexes.variant_rows() == [(variant_row_id, HAVE_ALL_FILES)]
+
+
+def test_locker_setting_changed_during_scan_rechecks_next_time(
+    indexes, available_variant, monkeypatch
+):
+    # The scan saves the locker setting it read when it started. If the
+    # user turns the locker off while it runs, the next scan must still see
+    # the change and recheck, as it does for files removed during a scan.
+    settings = {"database_locker": "1"}
+    monkeypatch.setattr(gamescanner.LauncherSettings, "get", settings.get)
+    indexes.scan_availability()
+
+    helper = ScanHelper(indexes.launcher)
+    settings["database_locker"] = "0"
+    indexes.scanner.scan_game_database(helper, "Amiga", indexes.games)
+    helper.finish()
+    indexes.launcher.commit()
+
+    indexes.scan_availability()
+    assert indexes.sha1_checks == 1
+
+
+@pytest.mark.parametrize(
+    "before, after, added, deleted",
+    [
+        # Clearing the setting turns the locker off, as "0" does, so
+        # locker-only variants must be rechecked as removed.
+        ("1", "", False, True),
+        ("1", "0", False, True),
+        ("", "1", True, False),
+        ("0", "1", True, False),
+        # Off either way: nothing changed.
+        ("", "0", False, False),
+        ("0", "", False, False),
+    ],
+)
+def test_locker_change_follows_enabled_state(
+    indexes, available_variant, monkeypatch, before, after, added, deleted
+):
+    settings = {"database_locker": before}
+    monkeypatch.setattr(gamescanner.LauncherSettings, "get", settings.get)
+    indexes.scan_availability()
+
+    settings["database_locker"] = after
+    helper = ScanHelper(indexes.launcher)
+
+    assert (helper.added_files, helper.deleted_files) == (added, deleted)
