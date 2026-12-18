@@ -90,6 +90,17 @@ class FileScanner(object):
 
             self.scan_dir(file_database, dir_)
 
+            if self.stop_check():
+                # Cancelled part way through this folder. Its unvisited
+                # files are still in database_file_ids, and an archive may
+                # be recorded before all its members are, so purging and
+                # committing now would lose files: the next scan would skip
+                # the archive, as its size and mtime match. Undo this
+                # folder's changes; folders already committed stay.
+                logger.debug("FileScanner.scan - cancelled, rolling back")
+                file_database.rollback()
+                return
+
             logger.debug(f"Remaining files: {self.database_file_ids}")
             self.purge_file_ids(self.database_file_ids)
 
