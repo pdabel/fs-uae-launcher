@@ -11,6 +11,7 @@ clock, so every stamp is distinct.
 import hashlib
 import json
 import sqlite3
+import zipfile
 import zlib
 from types import SimpleNamespace
 from uuid import UUID
@@ -233,6 +234,34 @@ def test_cancelled_purge_keeps_entries_and_stamps(indexes, available_variant):
 
     assert indexes.sha1_checks == 0
     assert indexes.variant_rows() == [(variant_row_id, HAVE_ALL_FILES)]
+
+
+def test_scan_cancelled_inside_archive_indexes_it_next_time(indexes):
+    # Cancelled after the archive's own entry but before its members, the
+    # folder must not be committed. Otherwise the next scan finds the
+    # archive with a matching size and mtime, skips it, and its members
+    # stay missing.
+    root = indexes.tmp_path / "Root"
+    root.mkdir()
+    members = {f"Disk{i}.adf": f"synthetic disk {i}".encode() for i in (1, 2)}
+    with zipfile.ZipFile(root / "Game.zip", "w") as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    member_sha1s = [
+        hashlib.sha1(data).hexdigest() for data in members.values()
+    ]
+
+    scanner = FileScanner([str(root)], purge_other_dirs=True)
+    # scan_count is 1 once the archive itself is recorded, and reaches 2
+    # as the first member starts, so the scan stops inside the archive.
+    scanner._stop_check = lambda: scanner.scan_count >= 2
+    scanner.scan()
+    assert indexes.files.find_file(path=str(root / "Game.zip"))["path"] is None
+
+    indexes.scan_files(root)
+
+    for sha1 in member_sha1s:
+        assert indexes.files.check_sha1(sha1)
 
 
 def test_file_removed_during_scan_rechecks_next_time(
