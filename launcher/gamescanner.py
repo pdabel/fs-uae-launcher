@@ -488,15 +488,15 @@ class ScanHelper(object):
         self.file_stamps["database_locker"] = LauncherSettings.get(
             Option.DATABASE_LOCKER
         )
-        if (
-            self.file_stamps["database_locker"]
-            != cached_file_stamps["database_locker"]
-        ):
-            # Assume that files could be deleted or removed...
-            if self.file_stamps["database_locker"] == "0":
-                self.deleted_files = True
-            else:
+        # Compare whether the locker is on, as is_locker_enabled() decides
+        # it, not the raw values: clearing the setting ("") turns the locker
+        # off just as "0" does, and must recheck for removed files.
+        locker_enabled = self.file_stamps["database_locker"] == "1"
+        if locker_enabled != (cached_file_stamps["database_locker"] == "1"):
+            if locker_enabled:
                 self.added_files = True
+            else:
+                self.deleted_files = True
 
     def game_seen(self, seen_game_uuid):
         # after the loop has run its course, games to be removed

@@ -364,3 +364,30 @@ def test_locker_setting_changed_during_scan_rechecks_next_time(
 
     indexes.scan_availability()
     assert indexes.sha1_checks == 1
+
+
+@pytest.mark.parametrize(
+    "before, after, added, deleted",
+    [
+        # Clearing the setting turns the locker off, as "0" does, so
+        # locker-only variants must be rechecked as removed.
+        ("1", "", False, True),
+        ("1", "0", False, True),
+        ("", "1", True, False),
+        ("0", "1", True, False),
+        # Off either way: nothing changed.
+        ("", "0", False, False),
+        ("0", "", False, False),
+    ],
+)
+def test_locker_change_follows_enabled_state(
+    indexes, available_variant, monkeypatch, before, after, added, deleted
+):
+    settings = {"database_locker": before}
+    monkeypatch.setattr(gamescanner.LauncherSettings, "get", settings.get)
+    indexes.scan_availability()
+
+    settings["database_locker"] = after
+    helper = ScanHelper(indexes.launcher)
+
+    assert (helper.added_files, helper.deleted_files) == (added, deleted)
