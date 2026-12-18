@@ -344,3 +344,23 @@ def test_unchanged_locker_setting_skips_available_variant(
     indexes.scan_availability()
     assert indexes.sha1_checks == 0
     assert indexes.variant_rows() == [(variant_row_id, HAVE_ALL_FILES)]
+
+
+def test_locker_setting_changed_during_scan_rechecks_next_time(
+    indexes, available_variant, monkeypatch
+):
+    # The scan saves the locker setting it read when it started. If the
+    # user turns the locker off while it runs, the next scan must still see
+    # the change and recheck, as it does for files removed during a scan.
+    settings = {"database_locker": "1"}
+    monkeypatch.setattr(gamescanner.LauncherSettings, "get", settings.get)
+    indexes.scan_availability()
+
+    helper = ScanHelper(indexes.launcher)
+    settings["database_locker"] = "0"
+    indexes.scanner.scan_game_database(helper, "Amiga", indexes.games)
+    helper.finish()
+    indexes.launcher.commit()
+
+    indexes.scan_availability()
+    assert indexes.sha1_checks == 1
