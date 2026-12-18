@@ -10,7 +10,6 @@ from fsui.qt import (
     QLabel,
     QPushButton,
     QScrollArea,
-    QSizePolicy,
     QSplitter,
     QStyle,
     QToolButton,
@@ -20,7 +19,6 @@ from fsui.qt import (
     QStackedWidget,
 )
 from launcher.i18n import gettext
-from launcher.launcher_settings import LauncherSettings
 from launcher.ui.navigation_icons import navigation_icon
 from launcher.ui.play_tile import PlayTile
 
@@ -31,20 +29,14 @@ MODERN_STYLESHEET = """
             QLabel#brand { font-size: 23px; font-weight: 700; color: @brand@; }
             QLabel#brandCaption, QLabel#eyebrow { color: @caption@;
                 font-size: 11px; }
-            QLabel#pageTitle { color: @brand@; font-size: 25px;
-                font-weight: 600; }
             QLabel#sectionTitle { color: @text@; font-size: 15px;
                 font-weight: 600; }
-            QLabel#badge { background: @success_bg@; color: @success@;
-                padding: 5px 9px; border-radius: @radius_small@; font-size: 11px; }
-            QLabel#configurationName { color: @nav_text@; font-size: 13px; }
             QPushButton[nav="true"] { background: transparent;
                 color: @nav_text@; border: 0; border-radius: @radius_small@;
                 text-align: left; padding: 11px 14px; }
             QPushButton[nav="true"]:hover { background: @nav_hover@; color: @brand@; }
             QPushButton[nav="true"]:checked { background: @pressed@;
                 color: @accent_soft@; border-left: 3px solid @accent@; }
-            QFrame#topbar { border-bottom: 1px solid @nav_border@; }
             QFrame#library { background: @surface@; }
             QFrame#editor { background: @surface@; }
             QFrame#playTile { background: @raised@;
@@ -52,6 +44,10 @@ MODERN_STYLESHEET = """
             QLabel#playTitle { color: @brand@; font-size: 21px;
                 font-weight: 700; }
             QLabel#playSubtitle { color: @muted@; font-size: 12px; }
+            QLabel#playDetails { color: @muted@; font-size: 13px; }
+            QToolButton#playLink { background: transparent; border: 0;
+                border-radius: @radius_small@; padding: 2px; }
+            QToolButton#playLink:hover { background: @hover@; }
             QPushButton#playButton { background: @accent@; color: @accent_text@;
                 border: 1px solid @accent_hover@; border-radius: @radius@;
                 font-size: 17px; font-weight: 700; padding: 10px 28px; }
@@ -80,18 +76,16 @@ PALETTE_STYLESHEET = """
                 QFrame#navigation { border-right: 2px solid palette(shadow); }
                 QLabel#brand { font-size: 23px; font-weight: 700; }
                 QLabel#brandCaption, QLabel#eyebrow { font-size: 11px; }
-                QLabel#pageTitle { font-size: 25px; font-weight: 600; }
                 QLabel#sectionTitle { font-size: 15px; font-weight: 600; }
-                QLabel#badge { padding: 5px 9px; font-size: 11px; }
-                QLabel#configurationName { font-size: 13px; }
                 QPushButton[nav="true"] { text-align: left; padding: 7px 8px; }
                 QPushButton[nav="true"]:checked {
                     background: palette(highlight); color: palette(highlighted-text); }
-                QFrame#topbar { border-bottom: 2px solid palette(shadow); }
                 QFrame#playTile { background: palette(base);
                     border: 2px solid palette(shadow); }
                 QLabel#playTitle { font-size: 21px; font-weight: 700; }
                 QLabel#playSubtitle { font-size: 12px; }
+                QLabel#playDetails { font-size: 13px; }
+                QToolButton#playLink { padding: 2px; }
                 QPushButton#playButton { font-size: 17px; font-weight: 700;
                     padding: 10px 28px; }
                 QWidget#emptyState { background: transparent; }
@@ -131,10 +125,9 @@ class Dashboard(fsui.Panel):
         root.addWidget(self.navigation)
         body = QWidget()
         body_layout = QVBoxLayout(body)
-        body_layout.setContentsMargins(24, 0, 24, 0)
+        body_layout.setContentsMargins(24, 24, 24, 0)
         body_layout.setSpacing(16)
         root.addWidget(body, 1)
-        body_layout.addWidget(self._topbar())
 
         self.content_stack = QStackedWidget()
         self.workspace = QWidget()
@@ -146,6 +139,24 @@ class Dashboard(fsui.Panel):
 
         self.play_tile = PlayTile(owner)
         workspace_layout.addWidget(self.play_tile)
+
+        toggles = QHBoxLayout()
+        toggles.setSpacing(8)
+        toggles.addStretch(1)
+        self.library_toggle = self._tool(
+            QStyle.StandardPixmap.SP_FileDialogContentsView,
+            gettext("Show library"),
+        )
+        self.library_toggle.setCheckable(True)
+        self.library_toggle.setChecked(True)
+        toggles.addWidget(self.library_toggle)
+        self.edit_toggle = self._tool(
+            QStyle.StandardPixmap.SP_FileDialogDetailedView,
+            gettext("Edit configuration"),
+        )
+        self.edit_toggle.setCheckable(True)
+        toggles.addWidget(self.edit_toggle)
+        workspace_layout.addLayout(toggles)
 
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.splitter.setChildrenCollapsible(False)
@@ -164,33 +175,19 @@ class Dashboard(fsui.Panel):
         self.splitter.setStretchFactor(1, 3)
         self.splitter.setSizes([450, 850])
         workspace_layout.addWidget(self.splitter, 1)
+        # Connected once the panels they show and hide exist.
+        self.library_toggle.toggled.connect(self._toggle_library)
+        self.edit_toggle.toggled.connect(self._toggle_editor)
         self.edit_toggle.setChecked(PlayTile.editor_visible_setting())
         self.editor.setVisible(self.edit_toggle.isChecked())
 
-        self.media = QWidget()
-        media_layout = QHBoxLayout(self.media)
-        media_layout.setContentsMargins(0, 0, 0, 0)
-        media_layout.setSpacing(16)
-        if owner.screenshots_panel is not None:
-            screenshots = owner.screenshots_panel.widget()
-            screenshots.setMinimumWidth(230)
-            media_layout.addWidget(screenshots, 1)
-            screenshots.show()
-            information = owner.game_info_panel.widget()
-            information.setMinimumWidth(420)
-            media_layout.addWidget(information, 2)
-            information.show()
-        self.media.setFixedHeight(220)
-        workspace_layout.addWidget(self.media)
         status = owner.status_bar.widget()
         status.setFixedHeight(30)
         body_layout.addWidget(status)
         status.show()
         body_layout.setSpacing(12)
-        LauncherSettings.add_listener(self)
         theme_applied.connect(self.restyle)
         owner.closed.connect(self._remove_listener)
-        self.on_setting("config_name", LauncherSettings.get("config_name"))
         self._show_page(0)
 
     def restyle(self):
@@ -314,49 +311,6 @@ class Dashboard(fsui.Panel):
             self._extra_icons.append((button, icon))
         return frame
 
-    def _topbar(self):
-        frame = QFrame()
-        frame.setObjectName("topbar")
-        frame.setMinimumHeight(96)
-        layout = QHBoxLayout(frame)
-        layout.setContentsMargins(0, 16, 0, 16)
-        titles = QVBoxLayout()
-        titles.setSpacing(3)
-        eyebrow = QLabel(gettext("WORKSPACE  /  AMIGA"))
-        eyebrow.setObjectName("eyebrow")
-        titles.addWidget(eyebrow)
-        self.page_title = QLabel(gettext("Overview"))
-        self.page_title.setObjectName("pageTitle")
-        titles.addWidget(self.page_title)
-        layout.addLayout(titles)
-        layout.addStretch(1)
-        self.configuration_name = QLabel()
-        self.configuration_name.setObjectName("configurationName")
-        self.configuration_name.setMaximumWidth(260)
-        layout.addWidget(self.configuration_name)
-        layout.addSpacing(12)
-        badge = QLabel(gettext("LOCAL WORKSPACE"))
-        badge.setObjectName("badge")
-        badge.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        layout.addWidget(badge)
-        layout.addSpacing(12)
-        self.library_toggle = self._tool(
-            QStyle.StandardPixmap.SP_FileDialogContentsView,
-            gettext("Show library"),
-        )
-        self.library_toggle.setCheckable(True)
-        self.library_toggle.setChecked(True)
-        self.library_toggle.toggled.connect(self._toggle_library)
-        layout.addWidget(self.library_toggle)
-        self.edit_toggle = self._tool(
-            QStyle.StandardPixmap.SP_FileDialogDetailedView,
-            gettext("Edit configuration"),
-        )
-        self.edit_toggle.setCheckable(True)
-        self.edit_toggle.toggled.connect(self._toggle_editor)
-        layout.addWidget(self.edit_toggle)
-        return frame
-
     def _tool(self, icon, tooltip):
         button = QToolButton()
         button.setIcon(self._icon(icon))
@@ -398,7 +352,6 @@ class Dashboard(fsui.Panel):
             # Choosing a configuration page implies wanting the editor.
             self.edit_toggle.setChecked(True)
         self.owner.books[2].set_page(index)
-        self.page_title.setText(gettext(self.PAGES[index][0]))
         self.nav_buttons[index].setChecked(True)
         width = self.owner.books[2].get_min_width()
         height = self.owner.books[2].get_min_height()
@@ -412,7 +365,6 @@ class Dashboard(fsui.Panel):
             self.content_stack.addWidget(self.netplay_page.widget())
         self.content_stack.setCurrentWidget(self.netplay_page.widget())
         self.netplay_button.setChecked(True)
-        self.page_title.setText(gettext("Net play"))
         self.library_toggle.setEnabled(False)
         self.edit_toggle.setEnabled(False)
         self.netplay_page.on_show()
@@ -428,22 +380,8 @@ class Dashboard(fsui.Panel):
     def _toggle_library(self, checked):
         self.library.setVisible(checked)
 
-    def on_resize(self):
-        super().on_resize()
-        if hasattr(self, "media"):
-            self.media.setVisible(self.widget().height() >= 820)
-
-    def on_setting(self, key, value):
-        if key == "config_name":
-            metrics = self.configuration_name.fontMetrics()
-            self.configuration_name.setText(
-                metrics.elidedText(value, Qt.TextElideMode.ElideRight, 250)
-            )
-            self.configuration_name.setToolTip(value)
-
     def _remove_listener(self):
         if self.netplay_page is not None:
             self.netplay_page.shutdown()
         self.play_tile.shutdown()
         theme_applied.disconnect(self.restyle)
-        LauncherSettings.remove_listener(self)

@@ -11,6 +11,11 @@ from fsgs.network import openretro_url_prefix
 
 logger = logging.getLogger(__name__)
 
+# Connect and read timeouts in seconds. The read timeout applies to each
+# chunk, not the whole download. Without them an unresponsive server would
+# block the image loader's single worker, and every image queued behind it.
+DOWNLOAD_TIMEOUT = (5, 30)
+
 
 @lru_cache()
 def get_cache_zip_for_sha1(sha1):
@@ -39,16 +44,25 @@ def get_file_for_sha1_cached(sha1, size_arg, cache_ext):
     url = f"{openretro_url_prefix()}/image/{sha1}{size_arg}"
     logger.debug(f"Image {url}")
 
-    r = requests.get(url, stream=True)
+    r = requests.get(url, stream=True, timeout=DOWNLOAD_TIMEOUT)
     try:
         r.raise_for_status()
         cache_file_partial = f"{cache_file}.{str(uuid4())[:8]}.partial"
         if not os.path.exists(os.path.dirname(cache_file_partial)):
             os.makedirs(os.path.dirname(cache_file_partial))
-        with open(cache_file_partial, "wb") as f:
-            for chunk in r.iter_content(chunk_size=65536):
-                f.write(chunk)
+        try:
+            with open(cache_file_partial, "wb") as f:
+                for chunk in r.iter_content(chunk_size=65536):
+                    f.write(chunk)
+            os.rename(cache_file_partial, cache_file)
+        except BaseException:
+            # A timeout or error part way through must not leave the
+            # partial file behind: each retry names a new one.
+            try:
+                os.remove(cache_file_partial)
+            except OSError:
+                pass
+            raise
     finally:
         r.close()
-    os.rename(cache_file_partial, cache_file)
     return cache_file

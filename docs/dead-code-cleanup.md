@@ -24,7 +24,7 @@ vulture reports hundreds of unused methods and attributes at 60% confidence. Nea
 - `launcher/ui/config/InputGroup.py`: its `if False:` keeps a `gettext` string in the translation catalogue on purpose.
 - `launcher/res/__init__.py`'s `gettext` import, used by the settings pages and workspace apps.
 - The `Skin` colour and gradient branches, live when `ui_background_color` is set.
-- `Book`, `BottomPanel` (a base class), `Constants.SCREEN_SIZE` and `COVER_SIZE`, and `Dashboard`'s call to `create_menu()`.
+- `Book`, `Constants.SCREEN_SIZE` and `COVER_SIZE`, and `Dashboard`'s call to `create_menu()`.
 - `16x16/settings.png`, used by `additionalconfigpanel.py`, and the credits text in the About dialog.
 - `Database.encode_path` and `decode_path`, used by the configuration scanner and the library browser.
 
@@ -82,3 +82,5 @@ One line per removal.
 - Six completed plans (`structured-loggin-plan.md`, `fixme-implementation-plan.md`, `launcher-icon-cleanup-plan.md`, `test-isolation-plan.md`, `next-steps.md`, `launcher-startup-shutdown-fixes-plan.md`), and `todo-fixme-inventory.md`, merged into this log. Their open items moved to `python-dependency-modernization.md` and the cleanup plan's Next stage.
 - C8 (scan SHA-1 query cache), C9 (Go input relay) and C11 (search typing delay): dropped without measuring. The cleanup aimed at fewer lines, and each would have added code for speed nobody had asked for.
 - `SignalBehavior` and `SignalContext.add_behavior` in `fsgs/SignalContext.py`: no callers. The settings and config behaviours are the live ones.
+- The dashboard's bottom strip: `launcher/ui/bottombar` (`ScreenshotsPanel`, `GameInfoPanel`, `BottomPanel`, `WebButton`, `EditButton`), `Skin.get_bottom_margin` and `get_window_padding_bottom`, and the `screenshot`, `screenshot_overlay`, `cover`, `cover_overlay`, `16x16/world` and `16x16/pencil` images. The Play tile now shows the game details, cover, screenshots and OpenRetro links.
+- The dashboard's top bar (`_topbar`, `page_title`, the repeated configuration name, the fixed "LOCAL WORKSPACE" badge and its styles) and the dashboard's settings listener, which only fed that name. The library and editor toggles moved to a row between the Play tile and the panels.

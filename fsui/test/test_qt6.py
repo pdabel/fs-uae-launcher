@@ -1235,67 +1235,6 @@ class TestQt6(WidgetTestCase):
             self.application.setFont(font)
             fsui.theme, fsui.theme_variant, fsui.theme_skin = state
 
-    def test_modern_skin_colours_reach_media_strip(self):
-        from types import SimpleNamespace
-        from fsui.qt import QWidget, modern_theme
-        from launcher.ui.bottombar.BottomPanel import BottomPanel
-        from launcher.ui.bottombar.GameInfoPanel import GameInfoPanel
-        from launcher.ui.bottombar.ScreenshotsPanel import ScreenshotsPanel
-
-        palette = self.application.palette()
-        stylesheet = self.application.styleSheet()
-        font = self.application.font()
-        widget = QWidget()
-        try:
-            for name in modern_theme.SKINS:
-                with self.subTest(skin=name):
-                    modern_theme.apply_modern_theme(self.application, name)
-                    skin = modern_theme.palette()
-                    dc = Mock()
-                    # Just what the modern painters read, without the
-                    # settings listeners and image loaders the panels start.
-                    panel = SimpleNamespace(
-                        size=lambda: (400, 160),
-                        widget=lambda: widget,
-                        create_dc=lambda: dc,
-                        images=[],
-                        default_image=None,
-                        image=None,
-                        x_offset=0,
-                        title="Title",
-                        year="1990",
-                        companies="Company",
-                        sub_title="Variant",
-                    )
-                    panel.draw_background = (
-                        lambda dc: BottomPanel.draw_background(panel, dc)
-                    )
-                    with patch.object(fsui, "theme_variant", "modern"):
-                        ScreenshotsPanel.on_paint(panel)
-                        GameInfoPanel.draw_modern_info(panel, dc)
-                    self.assertEqual(
-                        dc.draw_rectangle.call_args.args[4].name(),
-                        skin.surface,
-                    )
-                    self.assertEqual(
-                        [
-                            c.args[0].name()
-                            for c in dc.set_text_color.call_args_list
-                        ],
-                        [
-                            skin.text,
-                            skin.muted,
-                            skin.muted,
-                            skin.text,
-                            skin.muted,
-                        ],
-                    )
-        finally:
-            modern_theme.apply_modern_theme(self.application, "modern")
-            self.application.setPalette(palette)
-            self.application.setStyleSheet(stylesheet)
-            self.application.setFont(font)
-
     def test_retro_theme_selection(self):
         from fsui.qt import QPalette
         from fsui.qt.qt import initialize_qt_style
@@ -3302,7 +3241,6 @@ class TestDashboard(WidgetTestCase):
             owner.books[1].set_page(0)
             for _ in Dashboard.PAGES:
                 owner.books[2].add_page(fsui.Panel(owner.books[2]))
-            owner.screenshots_panel = None
             owner.status_bar = fsui.Panel(owner)
             owner.on_settings_button = Mock()
             return owner
@@ -3329,20 +3267,23 @@ class TestDashboard(WidgetTestCase):
             owner.layout.add(dashboard, fill=True, expand=True)
             owner.show()
             tile = dashboard.play_tile
-            self.assertEqual(tile.title.toolTip(), "Lotus Turbo Challenge 2")
-            self.assertIn("online database", tile.subtitle.text())
-            # The title leaves room for the Play button's minimum width.
-            settings["config_name"] = "A very long game title " * 12
-            tile._name = settings["config_name"]
-            tile._update_title()
-            reserved = max(
-                tile.play_button.minimumWidth(),
-                tile.play_button.sizeHint().width(),
+            self.assertEqual(
+                tile.title.toolTip(), "<span>Lotus Turbo Challenge 2</span>"
             )
+            self.assertIn("online database", tile.subtitle.full_text())
+            # A long title is shortened to fit the label, never reaching
+            # the Play button.
+            set_setting("config_name", "A very long game title " * 12)
+            self.application.processEvents()
             self.assertGreaterEqual(tile.play_button.minimumWidth(), 132)
+            self.assertTrue(tile.title.text().endswith("\u2026"))
             self.assertLessEqual(
                 tile.title.fontMetrics().horizontalAdvance(tile.title.text()),
-                max(160, tile.width() - reserved - 48),
+                tile.title.width(),
+            )
+            self.assertLessEqual(
+                tile.title.geometry().right(),
+                tile.play_button.geometry().left(),
             )
             set_setting("config_name", "Lotus Turbo Challenge 2")
             self.assertEqual(tile.play_button.text(), "Play")
@@ -3366,24 +3307,27 @@ class TestDashboard(WidgetTestCase):
             self.assertEqual(tile.play_button.text(), "Running")
             tile.on___progress_config("Preparing: Downloading game (25%)")
             self.assertEqual(
-                tile.subtitle.text(), "Preparing: Downloading game (25%)"
+                tile.subtitle.full_text(), "Preparing: Downloading game (25%)"
             )
-            self.assertEqual(tile.subtitle.toolTip(), tile.subtitle.text())
+            self.assertEqual(
+                tile.subtitle.toolTip(),
+                f"<span>{tile.subtitle.full_text()}</span>",
+            )
             set_setting("config_path", "/configs/current.fs-uae")
             self.assertEqual(
-                tile.subtitle.text(), "Preparing: Downloading game (25%)"
+                tile.subtitle.full_text(), "Preparing: Downloading game (25%)"
             )
             tile.on___progress_config("Running: Emulator")
-            self.assertEqual(tile.subtitle.text(), "Running: Emulator")
+            self.assertEqual(tile.subtitle.full_text(), "Running: Emulator")
             tile.on___running_config("0")
             self.assertTrue(tile.play_button.isEnabled())
-            self.assertIn("online database", tile.subtitle.text())
+            self.assertIn("online database", tile.subtitle.full_text())
             tile.on___progress_config("Late progress from completed launch")
-            self.assertIn("online database", tile.subtitle.text())
+            self.assertIn("online database", tile.subtitle.full_text())
             tile.on___running_config("1")
-            self.assertNotIn("Late progress", tile.subtitle.text())
+            self.assertNotIn("Late progress", tile.subtitle.full_text())
             tile.on___progress_config("")
-            self.assertIn("online database", tile.subtitle.text())
+            self.assertIn("online database", tile.subtitle.full_text())
             tile.on___running_config("0")
             set_setting("config_path", "")
 
@@ -3403,7 +3347,7 @@ class TestDashboard(WidgetTestCase):
             display_index = len(Dashboard.PAGES) - 2
             dashboard.edit_toggle.click()
             dashboard.nav_buttons[display_index].click()
-            self.assertEqual(dashboard.page_title.text(), "Display settings")
+            self.assertTrue(dashboard.nav_buttons[display_index].isChecked())
             self.assertTrue(dashboard.edit_toggle.isChecked())
             self.assertFalse(dashboard.editor.isHidden())
             self.assertFalse(dashboard.library.isHidden())
@@ -3415,18 +3359,18 @@ class TestDashboard(WidgetTestCase):
             set_setting("parent_uuid", "")
             set_setting("config_name", "")
             self.assertIn("Amiga 500", tile.title.toolTip())
-            self.assertIn("library", tile.subtitle.text())
+            self.assertIn("library", tile.subtitle.full_text())
             # Switching to a saved local configuration updates the hint
             # even though parent_uuid does not change.
             set_setting("config_path", "/configs/mine.fs-uae")
-            self.assertIn("saved configuration", tile.subtitle.text())
+            self.assertIn("saved configuration", tile.subtitle.full_text())
             set_setting("config_path", "")
-            self.assertIn("library", tile.subtitle.text())
+            self.assertIn("library", tile.subtitle.full_text())
             set_setting("config_path", "/configs/mine.fs-uae")
             set_setting("parent_uuid", "abc")
-            self.assertIn("online database", tile.subtitle.text())
+            self.assertIn("online database", tile.subtitle.full_text())
             set_setting("parent_uuid", "")
-            self.assertIn("saved configuration", tile.subtitle.text())
+            self.assertIn("saved configuration", tile.subtitle.full_text())
             set_setting("config_path", "")
             owner.closed.emit()
             self.assertNotIn(tile, listeners)
@@ -3437,6 +3381,287 @@ class TestDashboard(WidgetTestCase):
             self.assertTrue(dashboard.edit_toggle.isChecked())
             self.assertFalse(dashboard.editor.isHidden())
             owner.closed.emit()
+
+    def test_play_tile_game_details_and_artwork(self):
+        import tempfile
+        import threading
+        import time
+        from types import SimpleNamespace
+        from fsui.qt import QImage
+        from launcher.ui import play_tile
+        from launcher.ui.play_tile import (
+            COVER_THUMBNAIL_SIZE,
+            THUMBNAIL_SIZE,
+            PlayTile,
+        )
+
+        def shown(tile):
+            return [t for t in tile.thumbnails if not t.isHidden()]
+
+        def wait_for(condition):
+            # Images arrive from the loader thread through call_after.
+            deadline = time.monotonic() + 5
+            while not condition() and time.monotonic() < deadline:
+                self.application.processEvents()
+                time.sleep(0.01)
+            self.assertTrue(condition())
+
+        def save_image(path, size):
+            image = QImage(*size, QImage.Format.Format_RGB32)
+            image.fill(0x203040)
+            self.assertTrue(image.save(path))
+            return path
+
+        with tempfile.TemporaryDirectory() as temporary:
+            # A synthetic box cover, title screen and two screenshots.
+            cover = save_image(
+                os.path.join(temporary, "cover.png"), (212, 268)
+            )
+            paths = [
+                save_image(
+                    os.path.join(temporary, f"s{index}.png"), (320, 256)
+                )
+                for index in range(3)
+            ]
+            games = {
+                "Dinosaurs (Amiga, ADF, GameBase)": SimpleNamespace(
+                    name="Dinosaurs",
+                    variant="Amiga, ADF, GameBase",
+                    cover=cover,
+                    screenshots=paths,
+                ),
+                "Plain": SimpleNamespace(
+                    name="Plain", variant="", cover="", screenshots=[]
+                ),
+                "": SimpleNamespace(
+                    name="", variant="", cover="", screenshots=[]
+                ),
+            }
+            settings = {
+                "config_name": "Dinosaurs (Amiga, ADF, GameBase)",
+                "parent_uuid": "game-uuid",
+            }
+
+            lookup_threads = []
+
+            def current_game_paths():
+                game = games[settings["config_name"]]
+                return SimpleNamespace(
+                    get_name=lambda: game.name,
+                    get_variant=lambda: game.variant,
+                    get_cover_path=lambda: (
+                        lookup_threads.append(threading.current_thread())
+                        or game.cover
+                    ),
+                    get_screenshot_path=lambda number: (
+                        game.screenshots[number]
+                        if number < len(game.screenshots)
+                        else ""
+                    ),
+                )
+
+            def select(name):
+                settings["config_name"] = name
+                tile.on_setting("config_name", name)
+
+            with patch.object(play_tile, "ConfigBehavior"), patch.object(
+                play_tile.LauncherSettings,
+                "get",
+                side_effect=lambda key: settings.get(key, ""),
+            ), patch.object(
+                play_tile.LauncherSettings, "add_listener"
+            ), patch.object(
+                play_tile.LauncherSettings, "remove_listener"
+            ), patch.object(
+                play_tile.GamePaths, "current", side_effect=current_game_paths
+            ), patch.object(
+                play_tile,
+                "openretro_url_prefix",
+                return_value="https://openretro.test",
+            ), patch.object(
+                play_tile, "open_url_in_browser"
+            ) as open_url:
+                tile = PlayTile(owner=None)
+                try:
+                    tile.resize(1400, 140)
+                    tile.show()
+                    wait_for(
+                        lambda: len(shown(tile)) == 3
+                        and not tile.cover.isHidden()
+                    )
+                    pixmap = shown(tile)[0].pixmap()
+                    self.assertEqual(
+                        (pixmap.width(), pixmap.height()), THUMBNAIL_SIZE
+                    )
+                    pixmap = tile.cover.pixmap()
+                    self.assertEqual(
+                        (pixmap.width(), pixmap.height()),
+                        COVER_THUMBNAIL_SIZE,
+                    )
+                    # The cover on the left, then the details, the
+                    # screenshots and the Play button.
+                    self.assertEqual(tile.title.full_text(), "Dinosaurs")
+                    self.assertEqual(
+                        tile.variant.full_text(), "ADF \u00b7 GameBase"
+                    )
+                    tile.on_year_config("1993")
+                    tile.on_publisher_config("10 Out Of 10")
+                    tile.on_developer_config("Studio / 10 Out Of 10")
+                    self.assertEqual(
+                        tile.details.full_text(),
+                        "1993 / 10 Out Of 10 \u00b7 Studio",
+                    )
+                    self.application.processEvents()
+                    lefts = [
+                        widget.geometry().left()
+                        for widget in (
+                            tile.cover,
+                            tile.title,
+                            tile.screenshots,
+                            tile.play_button,
+                        )
+                    ]
+                    self.assertEqual(lefts, sorted(lefts))
+
+                    # The OpenRetro links appear only for a database variant.
+                    self.assertTrue(tile.game_page_button.isHidden())
+                    tile.on_variant_uuid_config("abc")
+                    self.assertFalse(tile.game_page_button.isHidden())
+                    self.assertFalse(tile.edit_game_button.isHidden())
+                    tile.game_page_button.click()
+                    tile.edit_game_button.click()
+                    self.assertEqual(
+                        [c.args[0] for c in open_url.call_args_list],
+                        [
+                            "https://openretro.test/game/abc",
+                            "https://openretro.test/game/abc/edit#abc",
+                        ],
+                    )
+                    tile.on_variant_uuid_config("")
+                    self.assertTrue(tile.edit_game_button.isHidden())
+
+                    # A narrower tile shows fewer screenshots, never
+                    # squeezed and never under the Play button, and a
+                    # narrow one none.
+                    counts = []
+                    for width in (1400, 1000, 800, 700):
+                        tile.resize(width, 140)
+                        self.application.processEvents()
+                        counts.append(len(shown(tile)))
+                        for thumbnail in shown(tile):
+                            self.assertEqual(
+                                thumbnail.width(), THUMBNAIL_SIZE[0]
+                            )
+                        self.assertLessEqual(
+                            tile.screenshots.geometry().right(),
+                            tile.play_button.geometry().left(),
+                        )
+                    self.assertEqual(counts, sorted(counts, reverse=True))
+                    self.assertLess(counts[-1], 3)
+                    tile.resize(450, 140)
+                    self.application.processEvents()
+                    self.assertEqual(shown(tile), [])
+                    self.assertTrue(tile.screenshots.isHidden())
+                    tile.resize(1400, 140)
+                    self.application.processEvents()
+                    self.assertEqual(len(shown(tile)), 3)
+
+                    # A game without artwork hides the cover and the row,
+                    # and a late reply for the previous game is ignored.
+                    select("Plain")
+                    self.assertTrue(tile.screenshots.isHidden())
+                    self.assertTrue(tile.cover.isHidden())
+                    self.assertTrue(tile.variant.isHidden())
+                    for slot, path in (("cover", cover), (0, paths[0])):
+                        tile._on_image_loaded(
+                            SimpleNamespace(
+                                args={"slot": slot},
+                                path=path,
+                                image=fsui.Image(path),
+                            )
+                        )
+                    # The artwork lookups ran on the loader thread.
+                    self.assertTrue(lookup_threads)
+                    self.assertNotIn(
+                        threading.current_thread(), lookup_threads
+                    )
+                    self.assertTrue(tile.screenshots.isHidden())
+                    self.assertTrue(tile.cover.isHidden())
+
+                    # No selection shows the default setup.
+                    select("")
+                    self.assertIn("Amiga 500", tile.title.full_text())
+
+                    select("Dinosaurs (Amiga, ADF, GameBase)")
+                    wait_for(
+                        lambda: len(shown(tile)) == 3
+                        and not tile.cover.isHidden()
+                    )
+
+                    # A saved configuration shows its whole name, even
+                    # one that starts with a bracket.
+                    games["(Test) Disk One"] = SimpleNamespace(
+                        name="",
+                        variant="Test",
+                        cover="",
+                        screenshots=[],
+                    )
+                    settings["parent_uuid"] = ""
+                    select("(Test) Disk One")
+                    self.assertEqual(tile.title.full_text(), "(Test) Disk One")
+                    self.assertTrue(tile.variant.isHidden())
+                    self.assertEqual(
+                        tile.play_button.accessibleName(),
+                        "Play (Test) Disk One",
+                    )
+
+                    # A config load that keeps the name but changes the
+                    # artwork reloads it once the load has finished.
+                    games["Same name"] = SimpleNamespace(
+                        name="Same name",
+                        variant="",
+                        cover=cover,
+                        screenshots=[],
+                    )
+                    select("Same name")
+                    wait_for(lambda: not tile.cover.isHidden())
+                    games["Same name"] = SimpleNamespace(
+                        name="Same name",
+                        variant="",
+                        cover="",
+                        screenshots=paths[:1],
+                    )
+                    tile.on_config("front_sha1", "abc")
+                    tile.on_config("title_sha1", "def")
+                    self.assertTrue(tile._load_pending)
+                    wait_for(lambda: len(shown(tile)) == 1)
+                    self.assertTrue(tile.cover.isHidden())
+                    self.assertFalse(tile._load_pending)
+                    # Loading another saved file under the same name.
+                    tile.on_setting("config_path", "/other/Same name.fs-uae")
+                    self.assertTrue(tile._load_pending)
+                    wait_for(lambda: not tile._load_pending)
+                    # Other keys do not reload anything.
+                    tile.on_config("amiga_cpu", "68020")
+                    self.assertFalse(tile._load_pending)
+
+                    # Markup in a name is shown as text, never rendered.
+                    tile.title.set_full_text("<b>Bold</b> & co")
+                    self.assertNotIn("<b>", tile.title.toolTip())
+                    self.assertIn("&lt;b&gt;", tile.title.toolTip())
+                    self.assertEqual(
+                        tile.title.full_text(), "<b>Bold</b> & co"
+                    )
+                finally:
+                    tile.shutdown()
+                    tile.close()
+            # Shutting the tile down stops its loader thread.
+            for thread in threading.enumerate():
+                if thread.name == "ImageLoaderThread":
+                    # Daemon, so a stuck lookup cannot hold the process open.
+                    self.assertTrue(thread.daemon)
+                    thread.join(5)
+                    self.assertFalse(thread.is_alive())
 
     def test_plain_language_model_labels(self):
         from fsui.qt import Qt
@@ -3814,7 +4039,6 @@ class TestDashboard(WidgetTestCase):
                 owner.books[1].set_page(0)
                 for _ in Dashboard.PAGES:
                     owner.books[2].add_page(fsui.Panel(owner.books[2]))
-                owner.screenshots_panel = None
                 owner.status_bar = fsui.Panel(owner)
                 owner.on_settings_button = Mock()
                 dashboard = Dashboard(owner)
@@ -4401,14 +4625,13 @@ class TestDashboard(WidgetTestCase):
             panel.layout = fsui.VerticalLayout()
             panel.layout.add_spacer(400, 200)
             owner.books[2].add_page(panel)
-        owner.screenshots_panel = fsui.Panel(owner)
-        owner.game_info_panel = fsui.Panel(owner)
         owner.status_bar = fsui.Panel(owner)
         owner.on_net_play = Mock()
         owner.on_settings_button = Mock()
 
         with patch("launcher.ui.play_tile.ConfigBehavior"):
-            with patch("launcher.ui.dashboard.LauncherSettings") as settings:
+            # The dashboard reads settings only through the Play tile.
+            with patch("launcher.ui.play_tile.LauncherSettings") as settings:
                 settings.get.return_value = "Test configuration"
                 dashboard = Dashboard(owner)
                 owner.layout = fsui.VerticalLayout()
@@ -4426,7 +4649,6 @@ class TestDashboard(WidgetTestCase):
                         self.assertTrue(button.isChecked())
                     self.assertLessEqual(dashboard.widget().width(), size[0])
                     self.assertLessEqual(dashboard.widget().height(), size[1])
-                    self.assertEqual(dashboard.media.isHidden(), size[1] < 820)
                     self.assertFalse(dashboard.library.isHidden())
                 dashboard.library_toggle.click()
                 self.assertTrue(dashboard.library.isHidden())

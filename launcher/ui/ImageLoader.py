@@ -17,7 +17,11 @@ class ImageLoader(object):
         self.requests_lock = threading.Lock()
         self.requests_condition = threading.Condition(self.requests_lock)
         threading.Thread(
-            target=self.image_loader_thread, name="ImageLoaderThread"
+            target=self.image_loader_thread,
+            name="ImageLoaderThread",
+            # A lookup stuck on a slow drive must not keep the process alive
+            # after the window closes.
+            daemon=True,
         ).start()
         LauncherSignal.add_listener("quit", self)
 
@@ -90,7 +94,11 @@ class ImageLoader(object):
         return get_file_for_sha1_cached(sha1, size_arg, cache_ext)
 
     def _fill_request(self, request):
-        if request.path is None:
+        if callable(request.path):
+            # The caller's lookup of the file, run here so that a slow drive
+            # cannot stall the Qt thread.
+            request.path = request.path()
+        if not request.path:
             return
         cover = request.args.get("is_cover", False)
         if request.path.startswith("sha1:"):

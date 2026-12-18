@@ -78,11 +78,3 @@ class Skin(object):
         color = cls.get_background_color()
         if color is not None:
             widget.set_background_color(cls.get_background_color())
-
-    @classmethod
-    def get_window_padding_bottom(cls):
-        return 10 + cls.EXTRA_GROUP_MARGIN
-
-    @classmethod
-    def get_bottom_margin(cls):
-        return 10 + cls.get_window_padding_bottom()
