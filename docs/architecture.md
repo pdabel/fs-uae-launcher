@@ -195,6 +195,10 @@ cannot. The mask is a sum of bits 1 (full frame), 2 (cropped frame) and
 FS-UAE then writes no file but still reports "Saved screenshot". A saved
 value it cannot show (for example 8) stays until a checkbox is changed.
 
+[advanced-option-inventory.md](advanced-option-inventory.md) records where
+each documented FS-UAE option is edited, and which ones the Advanced picker
+may offer.
+
 The Play tile is the workspace's launch action. It loads artwork via
 [ImageLoader](../launcher/ui/ImageLoader.py) and
 [GamePaths](../launcher/game_paths.py), with lookup and decoding on the
