@@ -34,6 +34,7 @@ CONFIG_KEY_BLACKLIST = [
     "last_rom_dir",
     "last_scan",
     "last_settings_page",
+    Option.LAUNCHER_SHOW_EDITOR,
     Option.LAUNCHER_THEME,
     Option.MONITOR,
     "lemon_url",

@@ -10,6 +10,7 @@ from fsui.qt import (
     QLabel,
     QPushButton,
     QScrollArea,
+    QSignalBlocker,
     QSplitter,
     QStyle,
     QToolButton,
@@ -19,6 +20,8 @@ from fsui.qt import (
     QStackedWidget,
 )
 from launcher.i18n import gettext
+from launcher.launcher_settings import LauncherSettings
+from launcher.option import Option
 from launcher.ui.navigation_icons import navigation_icon
 from launcher.ui.play_tile import PlayTile
 
@@ -178,8 +181,11 @@ class Dashboard(fsui.Panel):
         # Connected once the panels they show and hide exist.
         self.library_toggle.toggled.connect(self._toggle_library)
         self.edit_toggle.toggled.connect(self._toggle_editor)
-        self.edit_toggle.setChecked(PlayTile.editor_visible_setting())
-        self.editor.setVisible(self.edit_toggle.isChecked())
+        LauncherSettings.add_listener(self)
+        self.on_setting(
+            Option.LAUNCHER_SHOW_EDITOR,
+            LauncherSettings.get(Option.LAUNCHER_SHOW_EDITOR),
+        )
 
         status = owner.status_bar.widget()
         status.setFixedHeight(30)
@@ -213,8 +219,18 @@ class Dashboard(fsui.Panel):
             self.play_tile.restyle_icons()
 
     def _toggle_editor(self, checked):
+        LauncherSettings.set(
+            Option.LAUNCHER_SHOW_EDITOR, "1" if checked else "0"
+        )
+
+    def on_setting(self, key, value):
+        if key != Option.LAUNCHER_SHOW_EDITOR:
+            return
+        checked = value == "1"
+        # Settings can change from the dialog or from navigation in this window.
+        with QSignalBlocker(self.edit_toggle):
+            self.edit_toggle.setChecked(checked)
         self.editor.setVisible(checked)
-        PlayTile.remember_editor_visible(checked)
 
     def on_theme_changed(self):
         """Re-measure the scrolled panels after a font change."""
@@ -381,6 +397,7 @@ class Dashboard(fsui.Panel):
         self.library.setVisible(checked)
 
     def _remove_listener(self):
+        LauncherSettings.remove_listener(self)
         if self.netplay_page is not None:
             self.netplay_page.shutdown()
         self.play_tile.shutdown()

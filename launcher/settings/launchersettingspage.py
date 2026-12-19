@@ -22,6 +22,15 @@ class LauncherSettingsPage(SettingsPage):
         super().__init__(parent)
         self.add_header(f"{fsgs.product} Launcher")
 
+        self.show_editor_checkbox = fsui.CheckBox(
+            self,
+            gettext("Show configuration editor"),
+            check=LauncherSettings.get(Option.LAUNCHER_SHOW_EDITOR) == "1",
+        )
+        self.show_editor_checkbox.changed.connect(self.on_show_editor_changed)
+        self.layout.add(self.show_editor_checkbox, margin_bottom=10)
+        self.options_on_page.add(Option.LAUNCHER_SHOW_EDITOR)
+
         theme_group = self.add_option(Option.LAUNCHER_THEME)
         self.theme_choice = theme_group.widget
         self.preview_label = fsui.MultiLineLabel(
@@ -118,8 +127,17 @@ class LauncherSettingsPage(SettingsPage):
         LauncherSettings.remove_listener(self)
 
     def on_setting(self, key, value):
-        if key in (Option.LAUNCHER_THEME, Option.LAUNCHER_FONT_SIZE):
+        if key == Option.LAUNCHER_SHOW_EDITOR:
+            with self.show_editor_checkbox.changed.inhibit:
+                self.show_editor_checkbox.check(value == "1")
+        elif key in (Option.LAUNCHER_THEME, Option.LAUNCHER_FONT_SIZE):
             self.preview_theme(theme_changed=key == Option.LAUNCHER_THEME)
+
+    def on_show_editor_changed(self):
+        LauncherSettings.set(
+            Option.LAUNCHER_SHOW_EDITOR,
+            "1" if self.show_editor_checkbox.is_checked() else "0",
+        )
 
     def preview_theme(self, theme_changed=True):
         """Apply the saved theme and font to the running application.

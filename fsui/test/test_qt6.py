@@ -3218,10 +3218,13 @@ class TestDashboard(WidgetTestCase):
         self.assertEqual(calls, ["tool"])
 
     def test_play_tile_and_editor_toggle(self):
+        import fsgs
+        from fsui.qt import QPushButton
         from launcher.launcher_settings import LauncherSettings
+        from launcher.option import Option
+        from launcher.settings.settings_dialog import SettingsDialog
         from launcher.ui.book import Book
         from launcher.ui.dashboard import Dashboard
-        from launcher.ui.play_tile import EDITOR_SETTING
 
         settings = {
             "config_name": "Lotus Turbo Challenge 2",
@@ -3230,11 +3233,13 @@ class TestDashboard(WidgetTestCase):
         listeners = []
 
         def set_setting(key, value):
+            if settings.get(key, "") == value:
+                return
             settings[key] = value
             for listener in list(listeners):
                 listener.on_setting(key, value)
 
-        def make_owner():
+        def open_dashboard():
             owner = fsui.Window(None, title="Play tile")
             owner.gsc = object()
             owner.books = [None, Book(owner), Book(owner)]
@@ -3244,7 +3249,16 @@ class TestDashboard(WidgetTestCase):
                 owner.books[2].add_page(fsui.Panel(owner.books[2]))
             owner.status_bar = fsui.Panel(owner)
             owner.on_settings_button = Mock()
-            return owner
+            dashboard = Dashboard(owner)
+            owner.layout = fsui.VerticalLayout()
+            owner.layout.add(dashboard, fill=True, expand=True)
+            owner.show()
+            return owner, dashboard
+
+        def close_window(window):
+            window.close()
+            window.real_window().deleteLater()
+            self.application.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
         with patch.object(
             LauncherSettings,
@@ -3252,7 +3266,7 @@ class TestDashboard(WidgetTestCase):
             side_effect=lambda key: settings.get(key, ""),
         ), patch.object(
             LauncherSettings, "set", side_effect=set_setting
-        ), patch.object(
+        ) as write_setting, patch.object(
             LauncherSettings, "add_listener", side_effect=listeners.append
         ), patch.object(
             LauncherSettings, "remove_listener", side_effect=listeners.remove
@@ -3261,12 +3275,12 @@ class TestDashboard(WidgetTestCase):
         ), patch(
             "launcher.ui.behaviors.configbehavior.LauncherConfig.get",
             return_value="",
+        ), patch(
+            "launcher.ui.play_tile.ImageLoader"
+        ), patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
         ):
-            owner = make_owner()
-            dashboard = Dashboard(owner)
-            owner.layout = fsui.VerticalLayout()
-            owner.layout.add(dashboard, fill=True, expand=True)
-            owner.show()
+            owner, dashboard = open_dashboard()
             tile = dashboard.play_tile
             self.assertEqual(
                 tile.title.toolTip(), "<span>Lotus Turbo Challenge 2</span>"
@@ -3334,10 +3348,10 @@ class TestDashboard(WidgetTestCase):
 
             dashboard.edit_toggle.click()
             self.assertFalse(dashboard.editor.isHidden())
-            self.assertEqual(settings[EDITOR_SETTING], "1")
+            self.assertEqual(settings[Option.LAUNCHER_SHOW_EDITOR], "1")
             dashboard.edit_toggle.click()
             self.assertTrue(dashboard.editor.isHidden())
-            self.assertEqual(settings[EDITOR_SETTING], "0")
+            self.assertEqual(settings[Option.LAUNCHER_SHOW_EDITOR], "0")
 
             # Picking a configuration page from the rail reveals the editor.
             dashboard.nav_buttons[3].click()
@@ -3373,15 +3387,82 @@ class TestDashboard(WidgetTestCase):
             set_setting("parent_uuid", "")
             self.assertIn("saved configuration", tile.subtitle.full_text())
             set_setting("config_path", "")
-            owner.closed.emit()
+            close_window(owner)
             self.assertNotIn(tile, listeners)
+            self.assertNotIn(dashboard, listeners)
 
             # The remembered state is restored for the next window.
-            owner = make_owner()
-            dashboard = Dashboard(owner)
+            write_setting.reset_mock()
+            owner, dashboard = open_dashboard()
             self.assertTrue(dashboard.edit_toggle.isChecked())
             self.assertFalse(dashboard.editor.isHidden())
-            owner.closed.emit()
+            write_setting.assert_not_called()
+
+            settings_window = SettingsDialog(owner)
+            try:
+                settings_window.set_page_by_title(f"{fsgs.product} Launcher")
+                settings_window.show()
+                checkbox = settings_window.page.show_editor_checkbox
+                self.assertTrue(checkbox.is_checked())
+
+                write_setting.reset_mock()
+                checkbox.click()
+                self.assertFalse(dashboard.edit_toggle.isChecked())
+                self.assertTrue(dashboard.editor.isHidden())
+                write_setting.assert_called_once_with(
+                    Option.LAUNCHER_SHOW_EDITOR, "0"
+                )
+
+                write_setting.reset_mock()
+                dashboard.nav_buttons[3].click()
+                self.assertTrue(checkbox.is_checked())
+                self.assertTrue(dashboard.edit_toggle.isChecked())
+                self.assertFalse(dashboard.editor.isHidden())
+                write_setting.assert_called_once_with(
+                    Option.LAUNCHER_SHOW_EDITOR, "1"
+                )
+
+                write_setting.reset_mock()
+                dashboard.edit_toggle.click()
+                self.assertFalse(checkbox.is_checked())
+                write_setting.assert_called_once_with(
+                    Option.LAUNCHER_SHOW_EDITOR, "0"
+                )
+
+                checkbox.click()
+                self.assertFalse(dashboard.editor.isHidden())
+                write_setting.reset_mock()
+                reset_button = next(
+                    button
+                    for button in settings_window.real_window().findChildren(
+                        QPushButton
+                    )
+                    if button.text().strip() == "Reset to Defaults"
+                )
+                reset_button.click()
+                self.assertFalse(checkbox.is_checked())
+                self.assertFalse(dashboard.edit_toggle.isChecked())
+                self.assertTrue(dashboard.editor.isHidden())
+                self.assertEqual(settings[Option.LAUNCHER_SHOW_EDITOR], "")
+                self.assertEqual(
+                    [
+                        write
+                        for write in write_setting.call_args_list
+                        if write.args[0] == Option.LAUNCHER_SHOW_EDITOR
+                    ],
+                    [call(Option.LAUNCHER_SHOW_EDITOR, "")],
+                )
+            finally:
+                close_window(settings_window)
+
+            reopened_settings = SettingsDialog(owner)
+            try:
+                self.assertFalse(
+                    reopened_settings.page.show_editor_checkbox.is_checked()
+                )
+            finally:
+                close_window(reopened_settings)
+                close_window(owner)
 
     def test_play_tile_game_details_and_artwork(self):
         import tempfile
@@ -4398,6 +4479,7 @@ class TestDashboard(WidgetTestCase):
         profile = {
             "game_mode": "1",
             "launcher_font_size": "13",
+            "launcher_show_editor": "1",
             "GAME-MODE": "0",
             "Launcher-Font-Size": "17",
             "database_server": "https://old-openretro.example",
@@ -4461,6 +4543,7 @@ class TestDashboard(WidgetTestCase):
                     initial_text.replace("original=value", "edited=value")
                     + "game_mode = 0\nGAME-MODE = 1\n"
                     + "launcher_font_size = 11\nLauncher-Font-Size = 11\n"
+                    + "LAUNCHER-SHOW-EDITOR = 0\n"
                     + "__config_refresh = 1\n"
                     + "  # commented_key = ignored\n; ignored_key = ignored\n"
                     + "new_option = added\n"
@@ -4489,6 +4572,7 @@ class TestDashboard(WidgetTestCase):
                 self.assertIn("Managed assignments were skipped", feedback)
                 self.assertIn("Change GameMode in Settings", feedback)
                 self.assertIn("Change Interface Font Size", feedback)
+                self.assertIn("Use Show configuration editor", feedback)
                 self.assertIn("Names beginning with two underscores", feedback)
 
                 advanced.text_area.set_text(
@@ -4807,14 +4891,33 @@ class TestDashboard(WidgetTestCase):
         owner.on_net_play = Mock()
         owner.on_settings_button = Mock()
 
-        with patch("launcher.ui.play_tile.ConfigBehavior"):
-            # The dashboard reads settings only through the Play tile.
-            with patch("launcher.ui.play_tile.LauncherSettings") as settings:
-                settings.get.return_value = "Test configuration"
+        values = {"config_name": "Test configuration"}
+        settings_listeners = []
+
+        def set_setting(key, value):
+            values[key] = value
+            for listener in list(settings_listeners):
+                listener.on_setting(key, value)
+
+        settings = Mock()
+        settings.get.side_effect = lambda key: values.get(key, "")
+        settings.set.side_effect = set_setting
+        settings.add_listener.side_effect = settings_listeners.append
+        settings.remove_listener.side_effect = settings_listeners.remove
+
+        with patch("launcher.ui.play_tile.ConfigBehavior"), patch(
+            "launcher.ui.play_tile.ImageLoader"
+        ):
+            # Both widgets use the same settings and notifications for this window.
+            with patch(
+                "launcher.ui.play_tile.LauncherSettings", settings
+            ), patch("launcher.ui.dashboard.LauncherSettings", settings):
                 dashboard = Dashboard(owner)
                 owner.layout = fsui.VerticalLayout()
                 owner.layout.add(dashboard, fill=True, expand=True)
                 owner.show()
+                self.assertFalse(dashboard.edit_toggle.isChecked())
+                settings.set.assert_not_called()
                 for size in ((1920, 1080), (1280, 800), (1000, 720)):
                     owner.set_size(size)
                     self.application.processEvents()

@@ -265,6 +265,7 @@ class Option(object):
     LAUNCHER_FONT_SIZE = "launcher_font_size"
     LAUNCHER_LOG_CONFIG = "launcher_log_config"
     LAUNCHER_SETUP_WIZARD_FEATURE = "launcher_setup_wizard_feature"
+    LAUNCHER_SHOW_EDITOR = "launcher_show_editor"
     LAUNCHER_THEME = "launcher_theme"
     LINE_DOUBLING = "line_doubling"
     LOAD_STATE = "load_state"

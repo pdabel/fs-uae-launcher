@@ -2,8 +2,7 @@
 
 It holds everything about the selected game: its box cover, its name and
 details with links to its OpenRetro page, a row of screenshots and a single
-large Play button. The dashboard's editor toggle, below the tile, is
-remembered in launcher settings through this module.
+large Play button.
 """
 
 import html
@@ -31,8 +30,6 @@ from launcher.launcher_settings import LauncherSettings
 from launcher.ui.Constants import Constants
 from launcher.ui.ImageLoader import ImageLoader
 from launcher.ui.behaviors.configbehavior import ConfigBehavior
-
-EDITOR_SETTING = "launcher_show_editor"
 
 # The title screen and up to five in-game screenshots, at half the size the
 # old bottom strip drew them, so the row fits in the tile.
@@ -241,14 +238,6 @@ class PlayTile(QFrame):
         self._load_pending = False
         if self.image_loader is not None:
             self.image_loader.stop()
-
-    @staticmethod
-    def editor_visible_setting():
-        return LauncherSettings.get(EDITOR_SETTING) == "1"
-
-    @staticmethod
-    def remember_editor_visible(visible):
-        LauncherSettings.set(EDITOR_SETTING, "1" if visible else "0")
 
     def _link_button(self, tooltip, handler):
         button = QToolButton()
@@ -516,4 +505,4 @@ class PlayTile(QFrame):
         self.edit_game_button.setIcon(self._icon("fa5s.pencil-alt"))
 
 
-__all__ = ["PlayTile", "EDITOR_SETTING"]
+__all__ = ["PlayTile"]

@@ -12,6 +12,9 @@ _DEDICATED_CONTROLS = {
     Option.LAUNCHER_FONT_SIZE: N_(
         "Change Interface Font Size in Settings → FS-UAE Launcher."
     ),
+    Option.LAUNCHER_SHOW_EDITOR: N_(
+        "Use Show configuration editor in Settings → FS-UAE Launcher."
+    ),
 }
 
 

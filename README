@@ -36,9 +36,11 @@ It shows as many screenshots as fit. The subtitle shows where the game came
 from or reports launch progress while Play is disabled.
 
 The controls below the tile show or hide the library and the configuration
-editor. The launcher remembers whether the editor was open. Selecting an
-editor page in the navigation rail also opens it. The minimum workspace
-size is 1000 × 720 pixels, with scrolling for longer editor pages.
+editor. **Settings → FS-UAE Launcher → Show configuration editor** controls
+the same editor and remembers your choice across launches. Selecting an editor
+page in the navigation rail also opens it. **Reset to Defaults** on the
+FS-UAE Launcher settings page restores the hidden default. The minimum
+workspace size is 1000 × 720 pixels, with scrolling for longer editor pages.
 
 For WHDLoad game archives and their ROM and SetPatch requirements, see
 [WHDLoad support](docs/whdload-support.md).

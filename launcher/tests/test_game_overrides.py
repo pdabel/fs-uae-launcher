@@ -5,11 +5,13 @@ from unittest.mock import Mock
 import pytest
 
 from fsgs.amiga.amigacontext import AmigaContext
+from fsgs.amiga.configwriter import ConfigWriter
 from fsgs.Config import Config
 from launcher.game_overrides import GameOverrideStore
 from launcher.launcherapp import LauncherApp
 from launcher.launcher_config import LOCAL_DISPLAY_OPTIONS, LauncherConfig
 from launcher.launcher_settings import LauncherSettings
+from launcher.option import Option
 
 
 @pytest.fixture
@@ -318,6 +320,7 @@ def test_prepare_config_applies_sparse_overrides_after_global_settings(
             "monitor": "global-display",
             "video_sync": "1",
             "scale": "global-scale",
+            Option.LAUNCHER_SHOW_EDITOR: "1",
         }.items(),
     )
     monkeypatch.setattr(
@@ -335,6 +338,12 @@ def test_prepare_config_applies_sparse_overrides_after_global_settings(
     assert prepared["monitor"] == "saved-display"
     assert prepared["video_sync"] == "1"
     assert prepared["scale"] == "global-scale"
+    generated_config = ConfigWriter(prepared).create_fsuae_config()
+    assert "video_sync = 1" in generated_config
+    assert not any(
+        line.startswith(f"{Option.LAUNCHER_SHOW_EDITOR} =")
+        for line in generated_config
+    )
 
 
 def test_cli_values_override_saved_game_values(monkeypatch):

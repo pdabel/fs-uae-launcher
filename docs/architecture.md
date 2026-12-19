@@ -146,10 +146,13 @@ flowchart LR
     LW --> SET["SettingsDialog<br/>(launcher/settings/*)"]
 ```
 
-The **Edit configuration** toggle below the Play tile shows or hides the
-editor and remembers its state. Selecting a configuration page in the navigation rail also
-reveals the editor. **Display settings** lives in that same editor book and
-combines scaling, aspect ratio, bezel, zoom, configurable extra options,
+The **Edit configuration** toggle below the Play tile and **Show configuration
+editor** on the FS-UAE Launcher settings page share the `launcher_show_editor`
+preference. Selecting a configuration page in the navigation rail also reveals
+the editor. Both controls reflect settings changes immediately, and a page
+reset hides the editor. The preference is stored in `Settings.ini` and the
+emulator config writer filters it out. **Display settings** lives in that same
+editor book and combines scaling, aspect ratio, bezel, zoom, configurable extra options,
 fullscreen mode, screen information, game monitor selection, and V-Sync.
 Per-game display overrides use stable game/config identities; the Settings
 dialog retains global defaults. Fullscreen remains a global default control.
