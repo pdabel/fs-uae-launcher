@@ -9,13 +9,13 @@ from launcher.settings.settings_page import SettingsPage
 
 class VideoSettingsPage(SettingsPage):
     def __init__(self, parent):
-        super().__init__(parent)
+        super().__init__(parent, scrollable=True)
         gettext("Video Settings")
         title = gettext("Video")
         self.add_header(title)
-        self.layout.add(
+        self.content_layout.add(
             fsui.MultiLineLabel(
-                self,
+                self.content_parent,
                 gettext(
                     "These are global defaults. Quick Settings can override "
                     "them for individual games."
@@ -27,12 +27,14 @@ class VideoSettingsPage(SettingsPage):
         )
 
         self.optional_controls_button = fsui.Button(
-            self, gettext("Optional display controls…")
+            self.content_parent, gettext("Optional display controls…")
         )
         self.optional_controls_button.activated.connect(
             self.on_optional_controls
         )
-        self.layout.add(self.optional_controls_button, margin_bottom=10)
+        self.content_layout.add(
+            self.optional_controls_button, margin_bottom=10
+        )
         self.options_on_page.add(Option.QUICK_SETTINGS_OPTIONS)
 
         self.add_option("fullscreen")
@@ -44,10 +46,12 @@ class VideoSettingsPage(SettingsPage):
 
         self.add_option("scanlines")
         self.add_option("rtg_scanlines")
+        self.add_option(Option.SCANLINES_DARK)
+        self.add_option(Option.SCANLINES_LIGHT)
 
         self.add_section(gettext("Video Synchronization"))
         label = fsui.MultiLineLabel(
-            self,
+            self.content_parent,
             gettext(
                 "Enabling the following option will synchronize the emulation "
                 "to the display when the emulation refresh rate matches the "
@@ -55,7 +59,7 @@ class VideoSettingsPage(SettingsPage):
             ),
             640,
         )
-        self.layout.add(label, fill=True, margin_top=0)
+        self.content_layout.add(label, fill=True, margin_top=0)
         self.video_sync_group = self.add_option(
             "video_sync", gettext("Default video synchronization")
         )

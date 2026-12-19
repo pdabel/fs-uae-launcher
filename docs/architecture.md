@@ -170,6 +170,14 @@ the scrollable content height. Saving or resetting the list updates the
 panel immediately. Per-game overrides stay in the game override store.
 The emulator config writer filters the list key out.
 
+The Video page scrolls to keep its controls reachable in compact dialogs.
+It edits `scanlines_dark` and `scanlines_light` as bounded whole percentages
+using the shared integer control. A checked **Default** box clears the
+setting. An explicit `0` reaches the emulator, and existing fractional
+values stay in the profile until the corresponding field is edited or reset.
+The normal launch configuration overlay applies a game's value after the
+global value. [FS-UAE 3.1.66 video options](https://github.com/FrodeSolheim/fs-uae/blob/v3.1.66/libfsemu/src/emu/video_options.c#L282-L292).
+
 The Play tile is the workspace's launch action. It loads artwork via
 [ImageLoader](../launcher/ui/ImageLoader.py) and
 [GamePaths](../launcher/game_paths.py), with lookup and decoding on the

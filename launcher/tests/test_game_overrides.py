@@ -391,6 +391,46 @@ def test_keyboard_settings_reach_generated_config(
     )
 
 
+@pytest.mark.parametrize(
+    ("game_config_values", "expected_percentages"),
+    [
+        ({}, ["scanlines_dark = 0", "scanlines_light = 25"]),
+        (
+            {Option.SCANLINES_DARK: "100", Option.SCANLINES_LIGHT: "0"},
+            ["scanlines_dark = 100", "scanlines_light = 0"],
+        ),
+        ({Option.SCANLINES_DARK: "", Option.SCANLINES_LIGHT: ""}, []),
+    ],
+)
+def test_scanline_percentages_reach_generated_config(
+    monkeypatch, game_config_values, expected_percentages
+):
+    monkeypatch.setattr(
+        LauncherSettings,
+        "items",
+        lambda: {
+            Option.SCANLINES_DARK: "0",
+            Option.SCANLINES_LIGHT: "25",
+        }.items(),
+    )
+    monkeypatch.setattr(
+        LauncherConfig, "get_game_overrides", lambda: game_config_values
+    )
+    monkeypatch.setattr(
+        "launcher.devicemanager.DeviceManager.get_devices_for_ports",
+        lambda config: [SimpleNamespace(id="none") for _ in range(4)],
+    )
+
+    prepared = LauncherApp.prepare_config(game_config_values)
+    generated_config = ConfigWriter(prepared).create_fsuae_config()
+    assert [
+        line
+        for line in generated_config
+        if line.partition(" = ")[0]
+        in {Option.SCANLINES_DARK, Option.SCANLINES_LIGHT}
+    ] == expected_percentages
+
+
 def test_cli_values_override_saved_game_values(monkeypatch):
     monkeypatch.setattr(
         LauncherSettings,

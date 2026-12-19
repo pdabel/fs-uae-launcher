@@ -24,6 +24,12 @@ _DEDICATED_CONTROLS = {
     Option.QUICK_SETTINGS_OPTIONS: N_(
         "Use Optional display controls in Settings → Video."
     ),
+    Option.SCANLINES_DARK: N_(
+        "Change Scanline darkness in Settings → Video → Scaling & Filters."
+    ),
+    Option.SCANLINES_LIGHT: N_(
+        "Change Other-line lightness in Settings → Video → Scaling & Filters."
+    ),
 }
 
 

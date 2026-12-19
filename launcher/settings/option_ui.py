@@ -1,3 +1,5 @@
+from html import escape
+
 import fsui
 from fsbc.application import app
 from launcher.i18n import gettext
@@ -340,27 +342,38 @@ class OptionUI(object):
                     "default"
                 ] = font.pointSize()
 
-            current_int = int(option["default"])
-            if current:
+            default_value = int(option["default"])
+            suffix = option.get("suffix", "")
+
+            def display_value(value):
                 try:
-                    current_int = int(current)
-                except ValueError:
-                    pass
-            current_int = max(option["min"], min(option["max"], current_int))
+                    # Percentages saved before the whole-number field may be
+                    # fractional. Round the display and keep the saved value.
+                    number = round(float(value)) if suffix else int(value)
+                except (OverflowError, ValueError):
+                    number = default_value
+                return max(option["min"], min(option["max"], number))
+
             check_box = fsui.CheckBox(
                 group,
                 gettext("Default" if not per_game else "Game Default"),
             )
             spin_ctrl = fsui.SpinCtrl(
-                group, option["min"], option["max"], current_int
+                group, option["min"], option["max"], display_value(current)
             )
+            if suffix:
+                spin_ctrl.widget().setSuffix(suffix)
+                spin_ctrl.widget().setAccessibleName(
+                    description or option["description"]
+                )
             if current == "":
                 check_box.check()
                 spin_ctrl.disable()
 
             def on_checkbox():
                 if check_box.is_checked():
-                    spin_ctrl.set_value(int(option["default"]))
+                    with spin_ctrl.changed.inhibit:
+                        spin_ctrl.set_value(default_value)
                     spin_ctrl.disable()
                     clear_value()
                 else:
@@ -374,6 +387,24 @@ class OptionUI(object):
                 set_value(str(val))
 
             spin_ctrl.on_changed = on_spin
+            if not per_game:
+
+                def on_integer_setting(key, value):
+                    with check_box.changed.inhibit, spin_ctrl.changed.inhibit:
+                        check_box.check(value == "")
+                        spin_ctrl.set_value(display_value(value))
+                        spin_ctrl.set_enabled(value != "")
+                    if suffix:
+                        tooltip = ""
+                        if value and value != str(spin_ctrl.get_value()):
+                            message = gettext(
+                                "Saved value is {value}. Editing uses whole percentages."
+                            ).format(value=value)
+                            tooltip = f"<span>{escape(message)}</span>"
+                        spin_ctrl.set_tooltip(tooltip)
+
+                spin_ctrl.on_settings = on_integer_setting
+                SettingsBehavior(spin_ctrl, [name])
             if not expand:
                 group.layout.add_spacer(0, expand=True)
             group.layout.add(check_box)

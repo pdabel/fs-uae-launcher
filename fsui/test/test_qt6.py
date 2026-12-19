@@ -3366,6 +3366,107 @@ class TestDashboard(WidgetTestCase):
                     None, QEvent.Type.DeferredDelete
                 )
 
+    def test_scanline_percentages_keep_values_and_reset(self):
+        from fsbc.settings import Settings
+        from fsui.qt import QPushButton, Qt
+        from launcher.option import Option
+        from launcher.settings.settings_dialog import SettingsDialog
+        from qtpy.QtTest import QTest
+
+        settings = Settings()
+        settings._loaded = True
+        settings._atexit_registered = True
+        settings.values.update(
+            {
+                "last_settings_page": "Video",
+                Option.SCANLINES: "1",
+                Option.SCANLINES_DARK: "0",
+                Option.SCANLINES_LIGHT: "12.75",
+            }
+        )
+        with patch.object(Settings, "_instance", settings), patch.object(
+            settings, "set", wraps=settings.set
+        ) as write_setting, patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+        ):
+            window = SettingsDialog(None)
+            try:
+                window.set_size((940, 560))
+                window.show()
+                self.application.processEvents()
+                page = window.page
+                groups = {
+                    group.label.text(): group for group in page.option_groups
+                }
+                dark_group = groups["Scanline darkness:"]
+                light_group = groups["Other-line lightness:"]
+                darkness = dark_group.value_control.widget()
+                lightness = light_group.value_control.widget()
+                for control in (darkness, lightness):
+                    self.assertEqual(
+                        (control.minimum(), control.maximum()), (0, 100)
+                    )
+                    self.assertEqual(control.suffix(), "%")
+                    self.assertTrue(control.isEnabled())
+                    self.assertLess(
+                        control.geometry().right(),
+                        control.parentWidget().width(),
+                    )
+                self.assertFalse(dark_group.default_checkbox.is_checked())
+                self.assertEqual(darkness.value(), 0)
+                self.assertEqual(lightness.value(), 13)
+                self.assertIn("12.75", lightness.toolTip())
+                write_setting.assert_not_called()
+
+                scanlines = groups["Render scan lines:"].value_control
+                scanlines.set_index(scanlines.findText("Off"))
+                scanlines.set_index(scanlines.findText("On"))
+                self.assertEqual(settings[Option.SCANLINES_DARK], "0")
+                self.assertEqual(settings[Option.SCANLINES_LIGHT], "12.75")
+
+                page.scroll_area.ensureWidgetVisible(darkness)
+                darkness.setFocus(Qt.FocusReason.TabFocusReason)
+                QTest.keyClick(darkness, Qt.Key.Key_Up)
+                self.assertEqual(settings[Option.SCANLINES_DARK], "1")
+                QTest.keyClick(darkness, Qt.Key.Key_Down)
+                self.assertEqual(settings[Option.SCANLINES_DARK], "0")
+                QTest.keyClick(darkness, Qt.Key.Key_Down)
+                self.assertEqual(darkness.value(), 0)
+                self.assertEqual(settings[Option.SCANLINES_LIGHT], "12.75")
+
+                lightness.setValue(100)
+                QTest.keyClick(lightness, Qt.Key.Key_Up)
+                self.assertEqual(lightness.value(), 100)
+                self.assertEqual(settings[Option.SCANLINES_LIGHT], "100")
+                write_setting.reset_mock()
+                light_group.default_checkbox.click()
+                write_setting.assert_called_once_with(
+                    Option.SCANLINES_LIGHT, ""
+                )
+                self.assertEqual(lightness.value(), 5)
+                self.assertFalse(lightness.isEnabled())
+
+                reset_button = next(
+                    button
+                    for button in window.real_window().findChildren(
+                        QPushButton
+                    )
+                    if button.text().strip() == "Reset to Defaults"
+                )
+                reset_button.click()
+                self.assertEqual(settings[Option.SCANLINES_DARK], "")
+                self.assertTrue(dark_group.default_checkbox.is_checked())
+                self.assertEqual(darkness.value(), 10)
+                self.assertFalse(darkness.isEnabled())
+                self.assertEqual(settings[Option.SCANLINES_LIGHT], "")
+                self.assertTrue(light_group.default_checkbox.is_checked())
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
+
     def test_display_settings_registered_in_configuration_book(self):
         from launcher.panels.displaysettingspanel import DisplaySettingsPanel
         from launcher.panels.additionalconfigpanel import AdditionalConfigPanel
@@ -4705,6 +4806,8 @@ class TestDashboard(WidgetTestCase):
             "last_settings_page": "Advanced",
             "keyboard_key_ralt": "action_key_alt_left",
             "modifier_key": "key_lsuper",
+            "scanlines_dark": "0",
+            "scanlines_light": "5",
         }
         settings = Settings()
         settings._atexit_registered = True
@@ -4763,6 +4866,7 @@ class TestDashboard(WidgetTestCase):
                     + "Keyboard-Key-Ralt = action_key_alt_right\n"
                     + "modifier_key = key_lalt\n"
                     + "QUICK-SETTINGS-OPTIONS = window_border\n"
+                    + "SCANLINES-DARK = 50\nscanlines_light = 50\n"
                     + "__config_refresh = 1\n"
                     + "  # commented_key = ignored\n; ignored_key = ignored\n"
                     + "new_option = added\n"
@@ -4795,6 +4899,8 @@ class TestDashboard(WidgetTestCase):
                 self.assertIn("Change Right Alt in Settings", feedback)
                 self.assertIn("Change Shortcut modifier in Settings", feedback)
                 self.assertIn("Use Optional display controls", feedback)
+                self.assertIn("Change Scanline darkness", feedback)
+                self.assertIn("Change Other-line lightness", feedback)
                 self.assertIn("Names beginning with two underscores", feedback)
 
                 advanced.text_area.set_text(

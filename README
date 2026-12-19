@@ -72,6 +72,15 @@ place the launcher window itself, use **Settings → FS-UAE Launcher →
 Window Placement**. The emulator and desktop compositor ultimately control
 window placement.
 
+## Scanline intensity
+
+Open **Settings → Video → Scaling & Filters** to set **Scanline darkness**
+and **Other-line lightness** from 0% to 100%. Check **Default** to use FS-UAE’s
+10% darkness or 5% lightness. Setting a field to 0% explicitly removes that
+part of the effect. The values stay saved when you turn scanlines off.
+Per-game settings can override the global values. [FS-UAE scanline darkness](https://fs-uae.net/docs/3/options/scanlines_dark/),
+[other-line lightness](https://fs-uae.net/docs/3/options/scanlines_light/).
+
 ## Deleting Saved Configurations
 
 Local saved configurations have a trash icon at the right of their library row.
