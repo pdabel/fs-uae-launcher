@@ -72,6 +72,19 @@ place the launcher window itself, use **Settings → FS-UAE Launcher →
 Window Placement**. The emulator and desktop compositor ultimately control
 window placement.
 
+## Advanced options
+
+**Settings → Advanced** lists global FS-UAE options that have no control on
+another Settings page: Start in warp mode, Effect and Relax host CPU usage.
+Choose **Default** to let FS-UAE decide, or pick a value. A saved value the
+control cannot show, for example an unknown effect, is kept and flagged
+until you pick another value. Reset to Defaults clears these options.
+
+Options typed into the old Advanced text box are listed under **Custom
+options**, read-only, each with a **Remove** button. They are still passed to
+FS-UAE until removed. Settings that have their own control elsewhere are not
+listed; change them on their own page.
+
 ## Scanline intensity
 
 Open **Settings → Video → Scaling & Filters** to set **Scanline darkness**

@@ -195,6 +195,20 @@ cannot. The mask is a sum of bits 1 (full frame), 2 (cropped frame) and
 FS-UAE then writes no file but still reports "Saved screenshot". A saved
 value it cannot show (for example 8) stays until a checkbox is changed.
 
+The Advanced page scrolls. It shows every option in `PICKER_OPTIONS`
+([advanced_options.py](../launcher/settings/advanced_options.py):
+`warp_mode`, `effect`, `cpu_idle`) through `SettingsPage.add_option`, so the
+controls align and reset like any other page. Saved keys that only the old
+text box could edit are listed read-only under Custom options, each with a
+Remove button; there is no free-text entry any more. Keys hidden by
+`default_settings`, the dedicated controls in `_DEDICATED_CONTROLS`, the
+picker options and the keys in `_PAGE_CONTROLS` (other pages' controls) are
+not listed. A saved alternate spelling of one of those keys is listed with a
+pointer to its owner. A Qt test checks `_PAGE_CONTROLS` against the real
+pages. A setting that gains its own Settings control should leave
+`PICKER_OPTIONS` and join `_PAGE_CONTROLS`. Add more options from the
+inventory in batches.
+
 [advanced-option-inventory.md](advanced-option-inventory.md) records where
 each documented FS-UAE option is edited, and which ones the Advanced picker
 may offer.

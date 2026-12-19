@@ -28,8 +28,8 @@ Findings that hold for every key:
   copies all launcher settings, a per-game override is applied on top, and
   `ConfigWriter` writes every key that is not on `CONFIG_KEY_BLACKLIST`. An
   empty value is not written.
-- `LauncherSettings.default_settings` hides a key from the Advanced text
-  editor and from Display Quick Settings. None of the starter keys below is in
+- `LauncherSettings.default_settings` hides a key from the Advanced page's
+  Custom options list and from Display Quick Settings. None of the starter keys below is in
   it.
 - `Settings.ini` is written when the launcher exits, not on each change.
 
@@ -40,8 +40,8 @@ Findings that hold for every key:
 | **Page** | A global control on a Settings page (named) |
 | **Game** | Edited per game in the configuration panels (`launcher/panels/`) |
 | **Quick** | Offered through Optional display controls (step 4) |
-| **Picker** | Candidate for the Advanced picker (step 8) |
-| **Text** | Stays in the Custom options editor until it has metadata and a reason to move |
+| **Picker** | Candidate for the Advanced page (step 8), which shows only options with no other Settings control |
+| **Text** | No control yet. A saved value is listed read-only under Custom options on the Advanced page until it has metadata and a reason to move |
 | **Skip** | Not offered: launcher-internal, deprecated or unsupported |
 
 ## 1. Keys with a dedicated owner
@@ -76,7 +76,7 @@ proposal.
 | --- | --- | --- | --- | --- |
 | `warp_mode` | Start in warp mode | boolean, 0 | **Picker** (starter) | **doc**: boolean, default 0, "Start FS-UAE in warp mode" |
 | `effect` | Effect | choice `0`, `2x`, `hq2x`, `scale2x`, `crt`; default `2x` | **Picker** (starter) | **doc**: same five values, default `2x`. Metadata matches |
-| `cpu_idle` | Relax host CPU usage when using fastest-possible CPU | integer 0–10; metadata default is empty | **Picker** (starter), after a metadata fix | **doc**: 0–10; "for exact or approximate CPU speeds, cpu_idle is not used"; the fastest-possible default is 2. The empty default fails `has_value_control`, so the control cannot render yet. Proposed follow-up: set the default to `2` and keep the limit in the label |
+| `cpu_idle` | Relax host CPU usage when using fastest-possible CPU | integer 0–10, default 2 | **Picker** (starter) | **doc**: 0–10; "for exact or approximate CPU speeds, cpu_idle is not used"; the fastest-possible default is 2. Step 8 changed the metadata default from empty to `2` so the control renders |
 | `crop` | Crop | choice `0`, `1`, `border`; default `1` | Picker (later batch) | **doc**: `0` full frame, `1` crop, `border` small border |
 | `border` | Border | choice `1`, `0`, `large`; default `1` | Picker (later batch) | **doc**: small, none, large |
 | `cheats` | Cheats | boolean, 0 | Picker (later batch) | **doc**: boolean, default 0 |
@@ -127,7 +127,7 @@ the docs.
 | --- | --- | --- | --- |
 | `warp_mode` | boolean | Exercises the boolean control | In metadata; not blacklisted, not in `default_settings`, not overridden in `LaunchHandler` |
 | `effect` | choice | Exercises the choice control | Same. `GameDriver.effect()` reads the key only for the generic driver; the Amiga path passes the config value through |
-| `cpu_idle` | bounded integer | Exercises the integer control | Same, once the default is fixed (section 2) |
+| `cpu_idle` | bounded integer | Exercises the integer control | Same. Its metadata default was set to `2` in step 8 |
 
 No documented global option has the `string` type in the metadata. The string
 control stays untested in the picker until one is typed. Candidate: give
@@ -161,7 +161,7 @@ emulators, plus launcher internals. None is a candidate for this picker.
 | --- | --- | --- |
 | Does 3.1.66 honour `effect`, `crop`, `border`, `cheats` and `cpu_idle` as the pages say? | Only **doc** pages. Not found in `video_options.c` or `render.c` | Read the option parser in `libfsemu` and `src/fs-uae` before the second batch. Warp mode is also unchecked against source |
 | What does an explicit `0` do for `scanlines_dark` and `scanlines_light`? | Clamped 0–100 in `video_options.c`; the C initialiser defaults were not read | Treat 10 and 5 as documented defaults |
-| Should `cpu_idle` default to `2`? | **doc**: 2 only applies to fastest-possible mode | Set the default in metadata and word the label to say so |
+| Should `cpu_idle` default to `2`? | **doc**: 2 only applies to fastest-possible mode | Done in step 8; the label already names that mode |
 | Which `window_hidden` and `window_minimized` warnings are needed? | **doc** text only | Decide in step 8 UI work |
 | `g_sync` and `keyboard_key_ralt` have metadata but are not in the option index | Documented on the G-Sync and keyboard mapping pages instead | Leave with their current owners |
 | `fade_in_duration` needs a type | **doc**: integer ms, default 500, fullscreen only | Add integer bounds in metadata before it can join a later batch |

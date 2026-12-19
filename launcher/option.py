@@ -326,7 +326,9 @@ options = {
         ],
     },
     Option.CPU_IDLE: {
-        "default": "",
+        # FS-UAE documents 2 as the fastest-possible default. The option is
+        # not used for exact or approximate CPU speeds.
+        "default": "2",
         "description": (
             "Relax host CPU usage when using fastest-possible CPU"
         ),
@@ -457,6 +459,7 @@ options = {
             ("scale2x", "Scale2X"),
             ("crt", N_("CRT Emulation")),
         ],
+        "preserve_custom": True,
     },
     Option.EMULATOR_PID_FILE: {
         "default": "",
@@ -1673,6 +1676,7 @@ options = {
         "default": "0",
         "description": ("Start in warp mode"),
         "type": "Boolean",
+        "preserve_custom": True,
     },
     Option.WHDLOAD_BOOT_DIR: {
         "default": "",

@@ -453,6 +453,50 @@ def test_screenshot_settings_reach_generated_config(monkeypatch):
     assert "screenshots_output_mask = 5" in generated_config
 
 
+@pytest.mark.parametrize(
+    ("game_config_values", "expected"),
+    [
+        ({}, ["cpu_idle = 0", "effect = crt", "warp_mode = 1"]),
+        (
+            {Option.EFFECT: "hq2x", Option.CPU_IDLE: "7"},
+            ["cpu_idle = 7", "effect = hq2x", "warp_mode = 1"],
+        ),
+        (
+            {Option.WARP_MODE: "", Option.EFFECT: ""},
+            ["cpu_idle = 0"],
+        ),
+    ],
+)
+def test_advanced_picker_options_reach_generated_config(
+    monkeypatch, game_config_values, expected
+):
+    # An explicit 0 for cpu_idle is a real value; an empty game value drops
+    # the global one.
+    monkeypatch.setattr(
+        LauncherSettings,
+        "items",
+        lambda: {
+            Option.WARP_MODE: "1",
+            Option.EFFECT: "crt",
+            Option.CPU_IDLE: "0",
+        }.items(),
+    )
+    monkeypatch.setattr(
+        LauncherConfig, "get_game_overrides", lambda: game_config_values
+    )
+    monkeypatch.setattr(
+        "launcher.devicemanager.DeviceManager.get_devices_for_ports",
+        lambda config: [SimpleNamespace(id="none") for _ in range(4)],
+    )
+
+    prepared = LauncherApp.prepare_config(game_config_values)
+    generated_config = ConfigWriter(prepared).create_fsuae_config()
+    picked = {Option.WARP_MODE, Option.EFFECT, Option.CPU_IDLE}
+    assert [
+        line for line in generated_config if line.partition(" = ")[0] in picked
+    ] == expected
+
+
 def test_cli_values_override_saved_game_values(monkeypatch):
     monkeypatch.setattr(
         LauncherSettings,

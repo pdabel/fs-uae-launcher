@@ -9,7 +9,6 @@ from fsui.qt import (
     QFont,
     QFontMetrics,
     QImage,
-    QMessageBox,
     QPainter,
     QTimer,
 )
@@ -3568,6 +3567,257 @@ class TestDashboard(WidgetTestCase):
                     None, QEvent.Type.DeferredDelete
                 )
 
+    def test_advanced_page_options_and_custom_list(self):
+        from fsbc.application import Application
+        from fsbc.settings import Settings
+        from fsui.qt import QPushButton
+        from launcher.launcher_settings import LauncherSettings
+        from launcher.option import Option
+        from launcher.settings.advanced_options import PICKER_OPTIONS
+        from launcher.settings.advanced_settings_page import _is_protected
+        from launcher.settings.settings_dialog import SettingsDialog
+
+        profile = {
+            "last_settings_page": "Advanced",
+            "effect": "sepia",
+            "rtg_scanlines": "0",
+            "scanlines": "1",
+            "volume": "50",
+            "RTG-SCANLINES": "1",
+            "quick_settings": "1",
+            "custom_option": "<b>x</b>",
+        }
+        settings = Settings()
+        settings._atexit_registered = True
+        settings.set_provider(
+            Mock(
+                load=lambda settings, **options: settings.values.update(
+                    profile
+                )
+            )
+        )
+        application = Mock(settings=settings, qapplication=self.application)
+        with patch.object(Settings, "_instance", settings), patch.object(
+            Application, "_instance", application
+        ), patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+        ), patch(
+            "launcher.settings.fs_uae_settings_page.linux", True
+        ), patch(
+            "launcher.settings.cpu_performance_group.read_policies",
+            return_value=(),
+        ), patch.object(
+            settings, "set", wraps=settings.set
+        ) as write_setting:
+            window = SettingsDialog(None)
+            try:
+                window.set_size((940, 560))
+                window.show()
+                self.application.processEvents()
+                page = window.page
+                write_setting.assert_not_called()
+                self.assertFalse(hasattr(page, "text_area"))
+
+                # Every option is shown, with labels aligned like other pages.
+                groups = dict(zip(PICKER_OPTIONS, page.option_groups))
+                self.assertEqual(list(groups), list(PICKER_OPTIONS))
+                for group in groups.values():
+                    # fsui.Group is a layout, not a widget: check its label.
+                    self.assertTrue(group.label.isVisible())
+                # The first control after each label starts at the same x.
+                starts = set()
+                for group in groups.values():
+                    first = getattr(
+                        group, "default_checkbox", group.value_control
+                    )
+                    starts.add(first.mapToGlobal(first.rect().topLeft()).x())
+                self.assertEqual(len(starts), 1, starts)
+
+                # An unfamiliar saved value stays saved and is flagged.
+                effect = groups[Option.EFFECT].value_control
+                self.assertEqual(effect.currentText(), "Custom value")
+                self.assertIn(
+                    "sepia", page.notes[Option.EFFECT]._widget.text()
+                )
+                self.assertEqual(settings[Option.EFFECT], "sepia")
+                effect.set_index(effect.findText("CRT Emulation"))
+                self.assertEqual(settings[Option.EFFECT], "crt")
+                self.assertEqual(page.notes[Option.EFFECT]._widget.text(), "")
+
+                # A boolean saves On/Off and Default clears it.
+                warp = groups[Option.WARP_MODE].value_control
+                warp.set_index(warp.findText("On"))
+                self.assertEqual(settings[Option.WARP_MODE], "1")
+                warp.set_index(0)
+                self.assertEqual(settings[Option.WARP_MODE], "")
+
+                # The integer starts at Default; 0 is an explicit value.
+                idle = groups[Option.CPU_IDLE]
+                self.assertTrue(idle.default_checkbox.is_checked())
+                idle.default_checkbox.click()
+                spin = idle.value_control.widget()
+                self.assertEqual(
+                    (spin.minimum(), spin.maximum(), spin.value()), (0, 10, 2)
+                )
+                spin.setValue(0)
+                self.assertEqual(settings[Option.CPU_IDLE], "0")
+                spin.setValue(10)
+                self.assertEqual(settings[Option.CPU_IDLE], "10")
+                idle.default_checkbox.click()
+                self.assertEqual(settings[Option.CPU_IDLE], "")
+
+                # Hand-entered options are listed read-only; keys with their
+                # own control are not, but stay saved.
+                self.assertEqual(
+                    list(page.custom_rows),
+                    ["RTG-SCANLINES", "custom_option", "quick_settings"],
+                )
+                row = page.custom_rows["custom_option"]
+                self.assertEqual(
+                    row.label._widget.text().splitlines()[0],
+                    "custom_option = <b>x</b>",
+                )
+                self.assertIn(
+                    "in Settings → Video",
+                    page.custom_rows["RTG-SCANLINES"].label._widget.text(),
+                )
+                self.assertEqual(settings["rtg_scanlines"], "0")
+                self.assertEqual(settings["volume"], "50")
+
+                page.custom_rows[
+                    "RTG-SCANLINES"
+                ].remove_button.widget().click()
+                self.assertNotIn("RTG-SCANLINES", settings.values)
+                self.assertNotIn("RTG-SCANLINES", page.custom_rows)
+                self.assertEqual(settings["rtg_scanlines"], "0")
+
+                # Reset to Defaults clears the options, not the custom list.
+                settings[Option.WARP_MODE] = "1"
+                reset_button = next(
+                    button
+                    for button in window.real_window().findChildren(
+                        QPushButton
+                    )
+                    if button.text().strip() == "Reset to Defaults"
+                )
+                reset_button.click()
+                self.assertEqual(settings[Option.WARP_MODE], "")
+                self.assertEqual(settings[Option.EFFECT], "")
+                self.assertEqual(settings["quick_settings"], "1")
+                self.assertEqual(settings["custom_option"], "<b>x</b>")
+
+                # Every key a Settings page controls is either hidden by
+                # default_settings or protected, so it never shows up in the
+                # custom list.
+                missing = {}
+                for index, item in enumerate(window.page_titles):
+                    window.list_view.set_index(index)
+                    self.application.processEvents()
+                    for key in getattr(window.page, "options_on_page", ()):
+                        if (
+                            key not in LauncherSettings.default_settings
+                            and not _is_protected(key)
+                        ):
+                            missing.setdefault(item["label"], []).append(key)
+                self.assertEqual(missing, {})
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
+
+    def test_advanced_picker_rows_fit_in_every_theme(self):
+        from launcher.settings.advanced_options import PICKER_OPTIONS
+        from fsbc.application import Application
+        from fsbc.settings import Settings
+        from fsui.qt import modern_theme
+        from fsui.qt.qt import apply_launcher_theme
+        from launcher.settings.settings_dialog import SettingsDialog
+
+        settings = Settings()
+        settings._atexit_registered = True
+        settings.set_provider(
+            Mock(
+                load=lambda settings, **options: settings.values.update(
+                    {
+                        "last_settings_page": "Advanced",
+                        "warp_mode": "1",
+                        "effect": "crt",
+                        "cpu_idle": "3",
+                        "a_very_long_custom_option_name": "x" * 200,
+                    }
+                )
+            )
+        )
+        application = Mock(settings=settings, qapplication=self.application)
+        palette = self.application.palette()
+        stylesheet = self.application.styleSheet()
+        font = self.application.font()
+        state = fsui.theme, fsui.theme_variant, fsui.theme_skin
+        with patch.object(Settings, "_instance", settings), patch.object(
+            Application, "_instance", application
+        ), patch("launcher.settings.settings_dialog.LauncherSignal.broadcast"):
+            window = SettingsDialog(None)
+            try:
+                window.set_size((940, 560))
+                window.show()
+                for theme in [
+                    *("fusion-" + skin for skin in modern_theme.SKINS),
+                    "fusion-plain",
+                    "fusion-windows311",
+                    "fusion-workbench",
+                    "fusion-cyberpunk",
+                ]:
+                    with self.subTest(theme=theme):
+                        apply_launcher_theme(self.application, theme)
+                        self.application.processEvents()
+                        page = window.page
+                        page.on_theme_changed()
+                        for key, group in zip(
+                            PICKER_OPTIONS, page.option_groups
+                        ):
+                            page.scroll_area.ensureWidgetVisible(group.label)
+                            self.application.processEvents()
+                            control = group.value_control
+                            if hasattr(control, "widget"):
+                                control = control.widget()
+                            self.assertGreater(control.width(), 40, key)
+                            self.assertLess(
+                                control.geometry().right(),
+                                control.parentWidget().width(),
+                                key,
+                            )
+                            label = group.label
+                            self.assertGreaterEqual(
+                                label.width(),
+                                label.fontMetrics().horizontalAdvance(
+                                    label.text()
+                                ),
+                                key,
+                            )
+                            self.assertTrue(group.label.text().endswith(":"))
+                        for row in page.custom_rows.values():
+                            button = row.remove_button.widget()
+                            self.assertLessEqual(
+                                button.mapTo(
+                                    page.scroll_area.widget(),
+                                    button.rect().topRight(),
+                                ).x(),
+                                page.scroll_area.viewport().width(),
+                            )
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
+                modern_theme.apply_modern_theme(self.application, "modern")
+                self.application.setPalette(palette)
+                self.application.setStyleSheet(stylesheet)
+                self.application.setFont(font)
+                fsui.theme, fsui.theme_variant, fsui.theme_skin = state
+
     def test_display_settings_registered_in_configuration_book(self):
         from launcher.panels.displaysettingspanel import DisplaySettingsPanel
         from launcher.panels.additionalconfigpanel import AdditionalConfigPanel
@@ -4909,6 +5159,7 @@ class TestDashboard(WidgetTestCase):
             "modifier_key": "key_lsuper",
             "scanlines_dark": "0",
             "scanlines_light": "5",
+            "screenshots_output_mask": "3",
         }
         settings = Settings()
         settings._atexit_registered = True
@@ -4929,128 +5180,57 @@ class TestDashboard(WidgetTestCase):
             return_value=(),
         ) as read_policies, patch(
             "launcher.settings.settings_dialog.LauncherSignal.broadcast"
-        ), patch.object(
-            settings, "set", wraps=settings.set
-        ) as write_setting:
+        ):
             window = SettingsDialog(None)
             try:
                 window.show()
                 advanced = window.page
-                initial_text = advanced.text_area.get_text()
                 self.assertEqual(settings.values, profile)
-                active_lines = [
-                    line
-                    for line in initial_text.splitlines()
-                    if line and not line.startswith("#")
-                ]
-                self.assertCountEqual(
-                    active_lines,
+                # Only hand-entered keys and alternate spellings are listed.
+                self.assertEqual(
+                    list(advanced.custom_rows),
                     [
-                        "quick_settings = 1",
-                        "custom_option = original=value",
-                        "uae_chipmem_size = 4",
+                        "GAME-MODE",
+                        "Launcher-Font-Size",
+                        "custom_option",
+                        "quick_settings",
+                        "uae_chipmem_size",
                     ],
                 )
-                self.assertIn("GAME-MODE = game_mode", initial_text)
+                texts = {
+                    key: row.label._widget.text()
+                    for key, row in advanced.custom_rows.items()
+                }
                 self.assertIn(
-                    "Launcher-Font-Size = launcher_font_size", initial_text
+                    "Change GameMode in Settings", texts["GAME-MODE"]
                 )
-                self.assertIn("Change GameMode in Settings", initial_text)
-                self.assertIn("Change Interface Font Size", initial_text)
-                self.assertNotIn("database_server", initial_text)
+                self.assertIn(
+                    "Change Interface Font Size",
+                    texts["Launcher-Font-Size"],
+                )
+                self.assertIn("per game", texts["uae_chipmem_size"])
 
-                advanced.text_area.set_text(
-                    initial_text.replace("original=value", "edited=value")
-                    + "game_mode = 0\nGAME-MODE = 1\n"
-                    + "launcher_font_size = 11\nLauncher-Font-Size = 11\n"
-                    + "LAUNCHER-SHOW-EDITOR = 0\n"
-                    + "Keyboard-Key-Ralt = action_key_alt_right\n"
-                    + "modifier_key = key_lalt\n"
-                    + "QUICK-SETTINGS-OPTIONS = window_border\n"
-                    + "SCANLINES-DARK = 50\nscanlines_light = 50\n"
-                    + "__config_refresh = 1\n"
-                    + "  # commented_key = ignored\n; ignored_key = ignored\n"
-                    + "new_option = added\n"
-                    + "database_server = https://test-openretro.example\n"
-                )
+                advanced.custom_rows[
+                    "GAME-MODE"
+                ].remove_button.widget().click()
+                advanced.custom_rows[
+                    "Launcher-Font-Size"
+                ].remove_button.widget().click()
+                advanced.custom_rows[
+                    "custom_option"
+                ].remove_button.widget().click()
                 self.assertEqual(
                     settings.values,
-                    profile
-                    | {
-                        "custom_option": "edited=value",
-                        "new_option": "added",
-                        "database_server": "https://test-openretro.example",
+                    {
+                        key: value
+                        for key, value in profile.items()
+                        if key
+                        not in {
+                            "GAME-MODE",
+                            "Launcher-Font-Size",
+                            "custom_option",
+                        }
                     },
-                )
-                self.assertEqual(
-                    write_setting.call_args_list,
-                    [
-                        call("custom_option", "edited=value"),
-                        call("new_option", "added"),
-                        call(
-                            "database_server", "https://test-openretro.example"
-                        ),
-                    ],
-                )
-                feedback = advanced.ownership_feedback._widget.text()
-                self.assertIn("Managed assignments were skipped", feedback)
-                self.assertIn("Change GameMode in Settings", feedback)
-                self.assertIn("Change Interface Font Size", feedback)
-                self.assertIn("Use Show configuration editor", feedback)
-                self.assertIn("Change Right Alt in Settings", feedback)
-                self.assertIn("Change Shortcut modifier in Settings", feedback)
-                self.assertIn("Use Optional display controls", feedback)
-                self.assertIn("Change Scanline darkness", feedback)
-                self.assertIn("Change Other-line lightness", feedback)
-                self.assertIn("Names beginning with two underscores", feedback)
-
-                advanced.text_area.set_text(
-                    initial_text.replace(
-                        "custom_option = original=value\n", ""
-                    )
-                    + "new_option = added\n"
-                )
-                self.assertNotIn("custom_option", settings.values)
-                self.assertEqual(settings["new_option"], "added")
-                self.assertEqual(settings["quick_settings"], "1")
-                self.assertEqual(
-                    settings["quick_settings_options"], "scanlines"
-                )
-                self.assertEqual(
-                    advanced.ownership_feedback._widget.text(), ""
-                )
-                self.assertEqual(
-                    settings["database_server"],
-                    "https://test-openretro.example",
-                )
-                advanced.text_area.set_text(
-                    advanced.text_area.get_text() + "database_server =\n"
-                )
-                self.assertEqual(settings["database_server"], "")
-
-                with patch.object(
-                    QMessageBox,
-                    "question",
-                    return_value=QMessageBox.StandardButton.No,
-                ) as confirm:
-                    advanced.remove_aliases_button.widget().click()
-                    self.assertIn("GAME-MODE", confirm.call_args.args[2])
-                    self.assertIn(
-                        "Launcher-Font-Size", confirm.call_args.args[2]
-                    )
-                    self.assertEqual(settings["GAME-MODE"], "0")
-                    self.assertEqual(settings["Launcher-Font-Size"], "17")
-                    confirm.return_value = QMessageBox.StandardButton.Yes
-                    advanced.remove_aliases_button.widget().click()
-
-                self.assertNotIn("GAME-MODE", settings.values)
-                self.assertNotIn("Launcher-Font-Size", settings.values)
-                edited_text = advanced.text_area.get_text()
-                self.assertNotIn("Saved spelling", edited_text)
-                self.assertIn("new_option = added", edited_text)
-                self.assertIn("database_server =\n", edited_text)
-                self.assertTrue(
-                    advanced.remove_aliases_button.widget().isHidden()
                 )
 
                 window.set_page_by_title(f"{fsgs.product} Launcher")
