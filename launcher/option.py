@@ -754,6 +754,18 @@ options = {
             ("action_key_equals", "Amiga Key Equals"),
         ],
     },
+    Option.KEYBOARD_KEY_RALT: {
+        "default": "",
+        "default_label": N_("System default"),
+        "description": N_("Right Alt"),
+        "type": "Choice",
+        "values": [
+            ("action_key_alt_left", N_("Amiga Left Alt")),
+            ("action_key_alt_right", N_("Amiga Right Alt")),
+        ],
+        "preserve_custom": True,
+        "help_url": "https://fs-uae.net/docs/3/keyboard-mapping/",
+    },
     Option.KICKSTART_SETUP: {
         "default": "1",
         "description": (
@@ -891,6 +903,18 @@ options = {
         "default": "26",
         "description": ("First rendered line (PAL)"),
         "type": "",
+    },
+    Option.MODIFIER_KEY: {
+        "default": "",
+        "default_label": N_("System default"),
+        "description": N_("Shortcut modifier"),
+        "type": "Choice",
+        "values": [
+            ("key_lalt", N_("Left Alt")),
+            ("key_lsuper", N_("Left Super / Command")),
+        ],
+        "preserve_custom": True,
+        "help_url": "https://fs-uae.net/docs/3/options/modifier_key/",
     },
     Option.MONITOR: {
         "default": "primary",

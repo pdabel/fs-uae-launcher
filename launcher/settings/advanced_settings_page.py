@@ -15,6 +15,12 @@ _DEDICATED_CONTROLS = {
     Option.LAUNCHER_SHOW_EDITOR: N_(
         "Use Show configuration editor in Settings → FS-UAE Launcher."
     ),
+    Option.KEYBOARD_KEY_RALT: N_(
+        "Change Right Alt in Settings → Keyboard → Key Mapping."
+    ),
+    Option.MODIFIER_KEY: N_(
+        "Change Shortcut modifier in Settings → Keyboard."
+    ),
 }
 
 

@@ -64,6 +64,8 @@ class DisplaySettingsPanel(fsui.Panel):
                 not in {
                     Option.BEZEL,
                     Option.G_SYNC,
+                    Option.KEYBOARD_KEY_RALT,
+                    Option.MODIFIER_KEY,
                     Option.MONITOR,
                     Option.SCALE,
                     Option.STRETCH,

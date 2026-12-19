@@ -178,6 +178,14 @@ ownership independent of Display Quick Settings eligibility and configuration
 scope warnings. Launch preparation applies custom settings as global defaults
 before overlaying game values.
 
+The Keyboard page edits `keyboard_key_ralt` and `modifier_key` through
+[OptionUI](../launcher/settings/option_ui.py). The choice control shows a
+temporary **Custom value** row for a saved value outside its listed choices.
+It refreshes from setting notifications, so page reset clears both overrides
+in the widgets and on the next launch. **System default** stores an empty
+value. The config writer omits empty values and forwards explicit choices
+through the normal global and per-game precedence rules.
+
 ## Theme engine
 
 Theme selection is one `Settings` key, `launcher_theme`, declared in

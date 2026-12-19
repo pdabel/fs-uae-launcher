@@ -3034,7 +3034,10 @@ class TestDashboard(WidgetTestCase):
         from launcher.settings.option_ui import OptionUI
         from launcher.ui.config.configscrollarea import ConfigScrollArea
 
-        settings = {"fullscreen": "0", "quick_settings_options": "scanlines"}
+        settings = {
+            "fullscreen": "0",
+            "quick_settings_options": "scanlines,keyboard_key_ralt,modifier_key",
+        }
         listeners = []
 
         def set_setting(key, value):
@@ -4488,6 +4491,8 @@ class TestDashboard(WidgetTestCase):
             "custom_option": "original=value",
             "uae_chipmem_size": "4",
             "last_settings_page": "Advanced",
+            "keyboard_key_ralt": "action_key_alt_left",
+            "modifier_key": "key_lsuper",
         }
         settings = Settings()
         settings._atexit_registered = True
@@ -4544,6 +4549,8 @@ class TestDashboard(WidgetTestCase):
                     + "game_mode = 0\nGAME-MODE = 1\n"
                     + "launcher_font_size = 11\nLauncher-Font-Size = 11\n"
                     + "LAUNCHER-SHOW-EDITOR = 0\n"
+                    + "Keyboard-Key-Ralt = action_key_alt_right\n"
+                    + "modifier_key = key_lalt\n"
                     + "__config_refresh = 1\n"
                     + "  # commented_key = ignored\n; ignored_key = ignored\n"
                     + "new_option = added\n"
@@ -4573,6 +4580,8 @@ class TestDashboard(WidgetTestCase):
                 self.assertIn("Change GameMode in Settings", feedback)
                 self.assertIn("Change Interface Font Size", feedback)
                 self.assertIn("Use Show configuration editor", feedback)
+                self.assertIn("Change Right Alt in Settings", feedback)
+                self.assertIn("Change Shortcut modifier in Settings", feedback)
                 self.assertIn("Names beginning with two underscores", feedback)
 
                 advanced.text_area.set_text(
@@ -4637,6 +4646,149 @@ class TestDashboard(WidgetTestCase):
                     read_policies.assert_called_once_with()
                 else:
                     read_policies.assert_not_called()
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
+
+    def test_keyboard_settings_preserve_custom_values_and_reset(self):
+        from fsui.qt import modern_theme
+
+        palette = self.application.palette()
+        stylesheet = self.application.styleSheet()
+        font = self.application.font()
+        active_skin = modern_theme.palette().name
+        try:
+            with patch.object(fsui, "theme_variant", "modern"), patch.object(
+                fsui, "theme_skin", "terminal"
+            ):
+                modern_theme.apply_modern_theme(self.application, "terminal")
+                self._check_keyboard_settings_preserve_custom_values_and_reset()
+        finally:
+            modern_theme.apply_modern_theme(self.application, active_skin)
+            self.application.setPalette(palette)
+            self.application.setStyleSheet(stylesheet)
+            self.application.setFont(font)
+
+    def _check_keyboard_settings_preserve_custom_values_and_reset(self):
+        from fsbc.settings import Settings
+        from fsui.qt import QPushButton, QRect
+        from launcher.option import Option
+        from launcher.settings.settings_dialog import SettingsDialog
+
+        settings = Settings()
+        settings._loaded = True
+        settings._atexit_registered = True
+        settings.values.update(
+            {
+                "last_settings_page": "Keyboard",
+                Option.KEYBOARD_KEY_RALT: "action_key_alt_left",
+                Option.MODIFIER_KEY: "0",
+            }
+        )
+        with patch.object(Settings, "_instance", settings), patch.object(
+            settings, "set", wraps=settings.set
+        ) as write_setting, patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+        ):
+            window = SettingsDialog(None)
+            try:
+                window.show()
+                self.application.processEvents()
+                groups = {
+                    group.label.text(): group
+                    for group in window.page.option_groups
+                }
+                for key in (
+                    Option.KEYBOARD_INPUT_GRAB,
+                    Option.FULL_KEYBOARD,
+                    Option.SWAP_CTRL_KEYS,
+                    Option.RAW_INPUT,
+                ):
+                    self.assertIn(f"{Option.get(key)['description']}:", groups)
+                right_alt = groups["Right Alt:"].value_control
+                modifier = groups["Shortcut modifier:"].value_control
+                self.assertEqual(right_alt.currentText(), "Amiga Left Alt")
+                self.assertEqual(modifier.currentText(), "Custom value")
+                self.assertEqual(settings[Option.MODIFIER_KEY], "0")
+                write_setting.assert_not_called()
+
+                content = window.real_widget()
+                for label in ("Right Alt:", "Shortcut modifier:"):
+                    group = groups[label]
+                    self.assertGreater(group.value_control.width(), 60)
+                    for control in (
+                        group.value_control,
+                        group.help_button.widget(),
+                    ):
+                        top_left = control.mapTo(
+                            content, control.rect().topLeft()
+                        )
+                        self.assertTrue(control.isVisible())
+                        self.assertTrue(
+                            content.rect().contains(
+                                QRect(top_left, control.size())
+                            )
+                        )
+                self.assertEqual(
+                    groups["Right Alt:"].help_button.url,
+                    "https://fs-uae.net/docs/3/keyboard-mapping/",
+                )
+                self.assertEqual(
+                    groups["Shortcut modifier:"].help_button.url,
+                    "https://fs-uae.net/docs/3/options/modifier_key/",
+                )
+
+                right_alt.set_index(right_alt.findText("Amiga Right Alt"))
+                write_setting.assert_called_once_with(
+                    Option.KEYBOARD_KEY_RALT, "action_key_alt_right"
+                )
+                self.assertEqual(modifier.currentText(), "Custom value")
+                self.assertEqual(settings[Option.MODIFIER_KEY], "0")
+
+                modifier.set_index(modifier.findText("Left Alt"))
+                self.assertEqual(settings[Option.MODIFIER_KEY], "key_lalt")
+                self.assertEqual(modifier.findText("Custom value"), -1)
+                modifier.set_index(modifier.findText("Left Super / Command"))
+                self.assertEqual(settings[Option.MODIFIER_KEY], "key_lsuper")
+
+                settings[Option.KEYBOARD_KEY_RALT] = "action_key_ctrl"
+                self.assertEqual(right_alt.currentText(), "Custom value")
+                modifier.set_index(modifier.findText("System default"))
+                self.assertEqual(settings[Option.MODIFIER_KEY], "")
+                self.assertEqual(
+                    settings[Option.KEYBOARD_KEY_RALT], "action_key_ctrl"
+                )
+                modifier.set_index(modifier.findText("Left Alt"))
+
+                reset_button = next(
+                    button
+                    for button in window.real_window().findChildren(
+                        QPushButton
+                    )
+                    if button.text().strip() == "Reset to Defaults"
+                )
+                write_setting.reset_mock()
+                reset_button.click()
+                self.assertEqual(right_alt.currentText(), "System default")
+                self.assertEqual(right_alt.findText("Custom value"), -1)
+                self.assertEqual(modifier.currentText(), "System default")
+                self.assertCountEqual(
+                    [
+                        write
+                        for write in write_setting.call_args_list
+                        if write.args[0]
+                        in {Option.KEYBOARD_KEY_RALT, Option.MODIFIER_KEY}
+                    ],
+                    [
+                        call(Option.KEYBOARD_KEY_RALT, ""),
+                        call(Option.MODIFIER_KEY, ""),
+                    ],
+                )
+                self.assertEqual(settings[Option.KEYBOARD_KEY_RALT], "")
+                self.assertEqual(settings[Option.MODIFIER_KEY], "")
             finally:
                 window.close()
                 window.real_window().deleteLater()

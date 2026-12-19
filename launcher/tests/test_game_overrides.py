@@ -346,6 +346,49 @@ def test_prepare_config_applies_sparse_overrides_after_global_settings(
     )
 
 
+@pytest.mark.parametrize(
+    ("game_config_values", "expected_mapping"),
+    [
+        ({}, "action_key_alt_left"),
+        (
+            {Option.KEYBOARD_KEY_RALT: "action_key_alt_right"},
+            "action_key_alt_right",
+        ),
+        ({Option.KEYBOARD_KEY_RALT: ""}, ""),
+    ],
+)
+def test_keyboard_settings_reach_generated_config(
+    monkeypatch, game_config_values, expected_mapping
+):
+    monkeypatch.setattr(
+        LauncherSettings,
+        "items",
+        lambda: {
+            Option.KEYBOARD_KEY_RALT: "action_key_alt_left",
+            Option.MODIFIER_KEY: "key_lsuper",
+        }.items(),
+    )
+    monkeypatch.setattr(
+        LauncherConfig, "get_game_overrides", lambda: game_config_values
+    )
+    monkeypatch.setattr(
+        "launcher.devicemanager.DeviceManager.get_devices_for_ports",
+        lambda config: [SimpleNamespace(id="none") for _ in range(4)],
+    )
+
+    prepared = LauncherApp.prepare_config(game_config_values)
+    assert prepared[Option.KEYBOARD_KEY_RALT] == expected_mapping
+    generated_config = ConfigWriter(prepared).create_fsuae_config()
+    assert "modifier_key = key_lsuper" in generated_config
+    assert [
+        line
+        for line in generated_config
+        if line.startswith("keyboard_key_ralt =")
+    ] == (
+        [f"keyboard_key_ralt = {expected_mapping}"] if expected_mapping else []
+    )
+
+
 def test_cli_values_override_saved_game_values(monkeypatch):
     monkeypatch.setattr(
         LauncherSettings,

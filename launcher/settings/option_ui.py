@@ -6,6 +6,7 @@ from launcher.launcher_settings import LauncherSettings
 from launcher.option import Option
 from launcher.settings.override_warning import OverrideWarning
 from launcher.ui.HelpButton import HelpButton
+from launcher.ui.behaviors.settingsbehavior import SettingsBehavior
 
 
 class OptionUI(object):
@@ -252,7 +253,7 @@ class OptionUI(object):
             choice_values.append(("0", gettext("Off")))
 
         elif option["type"].lower() == "choice":
-            for i, value in enumerate(option["values"]):
+            for value in option["values"]:
                 if option["default"] == value[0]:
                     default_desc = gettext(default_tmpl).format(
                         gettext(value[1])
@@ -260,6 +261,8 @@ class OptionUI(object):
                     break
             else:
                 default_desc = gettext("Default")
+            if "default_label" in option:
+                default_desc = gettext(option["default_label"])
             choice_values.append(
                 (
                     inherit_value if per_game else "",
@@ -408,6 +411,35 @@ class OptionUI(object):
                         choice.set_index(i)
                         break
                 choice.on_changed = on_changed
+                if not per_game and option.get("preserve_custom"):
+                    custom_index = len(choice_values)
+
+                    def on_settings(key, value):
+                        # Keep a legacy value available while it is saved.
+                        # Removing its row or selecting a value can emit a
+                        # change signal, so inhibit writes during refresh.
+                        with choice.changed.inhibit:
+                            if len(choice_values) > custom_index:
+                                choice.remove_item(custom_index)
+                                choice_values.pop()
+                            selected_index = next(
+                                (
+                                    index
+                                    for index, (item_value, _) in enumerate(
+                                        choice_values
+                                    )
+                                    if item_value == value
+                                ),
+                                custom_index,
+                            )
+                            if selected_index == custom_index:
+                                label = gettext("Custom value")
+                                choice_values.append((value, label))
+                                choice.add_item(label)
+                            choice.set_index(selected_index)
+
+                    choice.on_settings = on_settings
+                    SettingsBehavior(choice, [name])
             if thin or expand:
                 group.layout.add(choice, expand=True)
             else:
@@ -429,7 +461,6 @@ class OptionUI(object):
                 on_per_game_config,
             )
             from launcher.ui.behaviors.configbehavior import ConfigBehavior
-            from launcher.ui.behaviors.settingsbehavior import SettingsBehavior
 
             ConfigBehavior(
                 group.game_state_label,
@@ -439,8 +470,8 @@ class OptionUI(object):
             refresh_per_game_widget()
 
         if help_button:
-            option_url = "https://fs-uae.net/docs/options/" + name.replace(
-                "_", "-"
+            option_url = option.get("help_url") or (
+                "https://fs-uae.net/docs/options/" + name.replace("_", "-")
             )
             group.help_button = HelpButton(parent, option_url)
             group.layout.add(group.help_button, margin_left=10)

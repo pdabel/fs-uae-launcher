@@ -141,6 +141,17 @@ venv/bin/python fs-uae-launcher --launcher-theme=fusion-cyberpunk
 configuration edits first since a restart also closes active netplay
 sessions and the local lobby.
 
+## Keyboard settings
+
+In **Settings → Keyboard → Key Mapping**, set **Right Alt** to send
+**Amiga Left Alt** or **Amiga Right Alt**. **Shortcut modifier**, just above
+**Key Mapping**, selects the host key used for FS-UAE shortcuts.
+**System default** uses FS-UAE's own choice. A saved option outside the
+available choices appears as **Custom value** until you replace it or reset
+the page. A game's own keyboard mapping takes precedence over the global
+choice. [FS-UAE keyboard mapping](https://fs-uae.net/docs/3/keyboard-mapping/),
+[shortcut modifier](https://fs-uae.net/docs/3/options/modifier_key/).
+
 ## Advanced settings
 
 Use **Settings → Advanced** to enter custom global defaults as `key = value`,
