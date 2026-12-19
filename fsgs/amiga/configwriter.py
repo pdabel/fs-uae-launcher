@@ -45,6 +45,7 @@ CONFIG_KEY_BLACKLIST = [
     "players",
     "primary_joystick",
     "publisher",
+    Option.QUICK_SETTINGS_OPTIONS,
     "screen1_sha1",
     "screen2_sha1",
     "screen3_sha1",

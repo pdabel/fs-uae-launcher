@@ -55,6 +55,12 @@ override to return to the underlying configuration. Scale, stretch, bezel,
 zoom, V-Sync and extra display options can also have per-game overrides.
 Fullscreen is a global default.
 
+In **Settings → Video**, choose **Optional display controls…**, check the
+additional rows you want, and click **Save**. The rows update immediately in
+**Display settings** in the main navigation rail. **Reset to Defaults** on
+the Video page clears the optional rows immediately. Per-game display values
+remain saved when their rows are hidden.
+
 Overrides are stored in `Data/Databases/GameOverrides.sqlite` by online
 variant or saved configuration path. They require a stable game identity,
 so launching an unmatched archive or disk image does not create an override.

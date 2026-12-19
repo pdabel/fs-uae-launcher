@@ -321,6 +321,7 @@ def test_prepare_config_applies_sparse_overrides_after_global_settings(
             "video_sync": "1",
             "scale": "global-scale",
             Option.LAUNCHER_SHOW_EDITOR: "1",
+            Option.QUICK_SETTINGS_OPTIONS: "scanlines",
         }.items(),
     )
     monkeypatch.setattr(
@@ -340,10 +341,11 @@ def test_prepare_config_applies_sparse_overrides_after_global_settings(
     assert prepared["scale"] == "global-scale"
     generated_config = ConfigWriter(prepared).create_fsuae_config()
     assert "video_sync = 1" in generated_config
-    assert not any(
-        line.startswith(f"{Option.LAUNCHER_SHOW_EDITOR} =")
-        for line in generated_config
-    )
+    written_keys = {line.partition(" = ")[0] for line in generated_config}
+    assert {
+        Option.LAUNCHER_SHOW_EDITOR,
+        Option.QUICK_SETTINGS_OPTIONS,
+    }.isdisjoint(written_keys)
 
 
 @pytest.mark.parametrize(

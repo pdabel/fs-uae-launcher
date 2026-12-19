@@ -5,7 +5,7 @@ from fsgs.option import Option
 from launcher.i18n import gettext
 from launcher.launcher_config import LauncherConfig
 from launcher.launcher_settings import LauncherSettings
-from launcher.option import options
+from launcher.settings.display_controls import selected_display_controls
 from launcher.settings.monitorbutton import MonitorChoice
 from launcher.settings.option_ui import OptionUI
 from launcher.settings.override_warning import OverrideWarning
@@ -51,33 +51,8 @@ class DisplaySettingsPanel(fsui.Panel):
             Option.ZOOM, text=None, platforms=AMIGA_PLATFORMS, per_game=True
         )
 
-        quick_settings = LauncherSettings.get(Option.QUICK_SETTINGS_OPTIONS)
-        for option in quick_settings.split(","):
-            option = option.strip().lower()
-            if "[" in option:
-                # For future use of e.g.:
-                # option1[platform1,platform2],option2[platform,...]
-                option = option.split("[", 1)[0]
-            if (
-                option in options
-                and option
-                not in {
-                    Option.BEZEL,
-                    Option.G_SYNC,
-                    Option.KEYBOARD_KEY_RALT,
-                    Option.MODIFIER_KEY,
-                    Option.MONITOR,
-                    Option.SCALE,
-                    Option.STRETCH,
-                    Option.VIDEO_SYNC,
-                    Option.ZOOM,
-                }
-                and option not in LauncherSettings.default_settings
-            ):
-                try:
-                    self.add_option(option, per_game=True)
-                except Exception:
-                    logger.exception("Error adding quick setting")
+        self._optional_row_index = len(self.layout.children)
+        self._optional_rows: dict[str, fsui.Panel] = {}
 
         self.layout.add(
             fsui.Label(self, gettext("Game Monitor")),
@@ -119,29 +94,74 @@ class DisplaySettingsPanel(fsui.Panel):
         ConfigBehavior(
             self, [Option.PLATFORM, Option.MONITOR, "__game_override_context"]
         )
-        SettingsBehavior(self, [Option.G_SYNC, Option.FULLSCREEN])
+        SettingsBehavior(
+            self,
+            [Option.G_SYNC, Option.FULLSCREEN, Option.QUICK_SETTINGS_OPTIONS],
+        )
 
     def add_option(
         self, option, platforms=None, enable=None, text="", per_game=False
     ):
+        panel = self._create_option_panel(option, text, per_game)
+        self.layout.add(panel, fill=True, margin=10)
+        if platforms:
+            PlatformShowBehavior(panel, platforms)
+        elif enable:
+            PlatformEnableBehavior(panel, enable)
+
+    def _create_option_panel(self, option, text, per_game):
         panel = fsui.Panel(self)
         panel.layout = fsui.VerticalLayout()
-        panel.layout.add(
-            OptionUI.create_group(
+        try:
+            group = OptionUI.create_group(
                 panel,
                 option,
                 text,
                 thin=True,
                 help_button=False,
                 per_game=per_game,
-            ),
-            fill=True,
-        )
-        self.layout.add(panel, fill=True, margin=10)
-        if platforms:
-            PlatformShowBehavior(panel, platforms)
-        elif enable:
-            PlatformEnableBehavior(panel, enable)
+            )
+        except Exception:
+            panel.widget().deleteLater()
+            raise
+        panel.layout.add(group, fill=True)
+        return panel
+
+    def on_quick_settings_options_setting(self, value):
+        selected = selected_display_controls(value)
+        if selected == list(self._optional_rows):
+            return
+
+        # Keep the existing controls and their bindings for rows that stay.
+        previous_rows = self._optional_rows
+        for row in previous_rows.values():
+            self.layout.remove(row)
+        self._optional_rows = {}
+        for option in selected:
+            row = previous_rows.pop(option, None)
+            if row is None:
+                try:
+                    row = self._create_option_panel(option, "", per_game=True)
+                except Exception:
+                    logger.exception("Error adding quick setting")
+                    continue
+            index = self._optional_row_index + len(self._optional_rows)
+            self.layout.insert(index, row, fill=True, margin=10)
+            self._optional_rows[option] = row
+            row.show()
+        for row in previous_rows.values():
+            row.hide()
+            row.widget().deleteLater()
+
+        # The scroll area sizes this panel to its content height. The initial
+        # settings notification can arrive before set_widget attaches it.
+        parent = self.get_parent()
+        if (
+            isinstance(parent, fsui.VerticalScrollArea)
+            and parent.get_child() is self
+        ):
+            parent.on_resize()
+        self.layout.update()
 
     def on_platform_config(self, value):
         self.layout.update()

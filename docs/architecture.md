@@ -157,6 +157,19 @@ fullscreen mode, screen information, game monitor selection, and V-Sync.
 Per-game display overrides use stable game/config identities; the Settings
 dialog retains global defaults. Fullscreen remains a global default control.
 **Display settings** appears immediately above **Advanced** in the navigation rail.
+
+The Video page's **Optional display controls** picker writes
+`quick_settings_options` only when the user saves a changed selection. The
+[picker and Display panel](../launcher/settings/display_controls.py) share
+the option eligibility check. The picker offers display options and any
+eligible entries already in the profile. It preserves the stored order,
+bracket suffixes, and unrecognized entries when changing other selections.
+The Display panel reads the list on construction and listens for changes to
+it. It reuses retained rows, disposes of removed widgets, and recalculates
+the scrollable content height. Saving or resetting the list updates the
+panel immediately. Per-game overrides stay in the game override store.
+The emulator config writer filters the list key out.
+
 The Play tile is the workspace's launch action. It loads artwork via
 [ImageLoader](../launcher/ui/ImageLoader.py) and
 [GamePaths](../launcher/game_paths.py), with lookup and decoding on the

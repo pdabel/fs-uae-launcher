@@ -21,6 +21,9 @@ _DEDICATED_CONTROLS = {
     Option.MODIFIER_KEY: N_(
         "Change Shortcut modifier in Settings → Keyboard."
     ),
+    Option.QUICK_SETTINGS_OPTIONS: N_(
+        "Use Optional display controls in Settings → Video."
+    ),
 }
 
 

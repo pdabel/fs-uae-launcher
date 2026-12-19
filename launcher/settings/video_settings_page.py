@@ -1,5 +1,9 @@
 import fsui
+from fsui.qt import QParent
 from launcher.i18n import gettext
+from launcher.launcher_settings import LauncherSettings
+from launcher.option import Option
+from launcher.settings.display_controls import OptionalDisplayControlsDialog
 from launcher.settings.settings_page import SettingsPage
 
 
@@ -21,6 +25,15 @@ class VideoSettingsPage(SettingsPage):
             fill=True,
             margin_bottom=10,
         )
+
+        self.optional_controls_button = fsui.Button(
+            self, gettext("Optional display controls…")
+        )
+        self.optional_controls_button.activated.connect(
+            self.on_optional_controls
+        )
+        self.layout.add(self.optional_controls_button, margin_bottom=10)
+        self.options_on_page.add(Option.QUICK_SETTINGS_OPTIONS)
 
         self.add_option("fullscreen")
         self.add_option("monitor", gettext("Default game monitor"))
@@ -46,3 +59,9 @@ class VideoSettingsPage(SettingsPage):
         self.video_sync_group = self.add_option(
             "video_sync", gettext("Default video synchronization")
         )
+
+    def on_optional_controls(self):
+        saved = LauncherSettings.get(Option.QUICK_SETTINGS_OPTIONS)
+        selected = OptionalDisplayControlsDialog.choose(QParent(self), saved)
+        if selected is not None and selected != saved:
+            LauncherSettings.set(Option.QUICK_SETTINGS_OPTIONS, selected)

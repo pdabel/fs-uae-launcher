@@ -3088,8 +3088,8 @@ class TestDashboard(WidgetTestCase):
                     "stretch",
                     "bezel",
                     "zoom",
-                    "scanlines",
                     "video_sync",
+                    "scanlines",
                 ],
             )
             scale = create_group.call_args_list[0].args[0]
@@ -3153,6 +3153,218 @@ class TestDashboard(WidgetTestCase):
             self.assertGreater(area.verticalScrollBar().maximum(), 0)
             self.assertEqual(area.horizontalScrollBar().maximum(), 0)
             self.run_dialog()
+
+    def test_optional_display_controls_picker(self):
+        from fsbc.settings import Settings
+        from fsui.qt import QDialogButtonBox, QPushButton, Qt
+        from launcher.option import Option
+        from launcher.panels.displaysettingspanel import DisplaySettingsPanel
+        from launcher.settings.display_controls import (
+            OptionalDisplayControlsDialog,
+        )
+        from launcher.settings.settings_dialog import SettingsDialog
+        from launcher.ui.config.configscrollarea import ConfigScrollArea
+
+        stored = (
+            "  SCANLINES[amiga,cd32] ,future_display[one,two],smoothing,scanlines,"
+            "bezel,keyboard_key_ralt,quick_settings_options,dosbox_sblaster_irq,"
+            "window_minimized"
+        )
+        original_keys = {
+            Option.SCANLINES,
+            Option.SMOOTHING,
+            Option.WINDOW_MINIMIZED,
+        }
+        settings = Settings()
+        settings._loaded = True
+        settings._atexit_registered = True
+        settings.values.update(
+            {
+                "last_settings_page": "Video",
+                Option.QUICK_SETTINGS_OPTIONS: stored,
+                Option.QUICK_SETTINGS: "1",
+            }
+        )
+        with patch.object(Settings, "_instance", settings), patch.object(
+            settings, "set", wraps=settings.set
+        ) as write_setting, patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+        ):
+            window = SettingsDialog(None)
+            display_window = fsui.Window(None, title="Live display controls")
+            display_window.layout = fsui.VerticalLayout()
+            display_area = ConfigScrollArea(display_window)
+            panel = DisplaySettingsPanel(display_area)
+            display_area.set_widget(panel)
+            display_window.layout.add(display_area, fill=True, expand=True)
+            display_window.set_size((440, 350))
+
+            def use_picker(button, changes):
+                checked_keys = set()
+                labels = {}
+
+                def edit_dialog(dialog):
+                    dialog.show()
+                    for index in range(dialog.controls.count()):
+                        item = dialog.controls.item(index)
+                        key = item.data(Qt.ItemDataRole.UserRole)
+                        labels[key] = item.text()
+                        if item.checkState() == Qt.CheckState.Checked:
+                            checked_keys.add(key)
+                        if key in changes:
+                            item.setCheckState(
+                                Qt.CheckState.Checked
+                                if changes[key]
+                                else Qt.CheckState.Unchecked
+                            )
+                    dialog.findChild(QDialogButtonBox).button(button).click()
+                    return dialog.result()
+
+                with patch.object(
+                    OptionalDisplayControlsDialog,
+                    "exec",
+                    new=edit_dialog,
+                ):
+                    window.page.optional_controls_button.widget().click()
+                self.application.processEvents()
+                return checked_keys, labels
+
+            try:
+                display_window.show()
+                window.show()
+                self.application.processEvents()
+                scanlines_row = panel._optional_rows[Option.SCANLINES]
+                scanlines_removed = Mock()
+                scanlines_row.destroyed.connect(scanlines_removed)
+                initial_height = panel.get_min_height()
+                initial_range = display_area.verticalScrollBar().maximum()
+                self.assertGreater(initial_range, 0)
+                saved, labels = use_picker(
+                    QDialogButtonBox.StandardButton.Ok, {}
+                )
+                self.assertEqual(saved, original_keys)
+                self.assertEqual(labels[Option.SCANLINES], "Render scan lines")
+                self.assertIn(Option.RTG_SCANLINES, labels)
+                self.assertTrue(
+                    {
+                        Option.BEZEL,
+                        Option.KEYBOARD_KEY_RALT,
+                        Option.QUICK_SETTINGS_OPTIONS,
+                        "future_display",
+                        "dosbox_sblaster_irq",
+                    }.isdisjoint(labels)
+                )
+                self.assertEqual(
+                    settings[Option.QUICK_SETTINGS_OPTIONS], stored
+                )
+                write_setting.assert_not_called()
+
+                use_picker(
+                    QDialogButtonBox.StandardButton.Cancel,
+                    {Option.RTG_SCANLINES: True},
+                )
+                self.assertEqual(
+                    settings[Option.QUICK_SETTINGS_OPTIONS], stored
+                )
+                write_setting.assert_not_called()
+
+                use_picker(
+                    QDialogButtonBox.StandardButton.Ok,
+                    {Option.RTG_SCANLINES: True, Option.WINDOW_BORDER: True},
+                )
+                added = f"{stored},rtg_scanlines,window_border"
+                write_setting.assert_called_once_with(
+                    Option.QUICK_SETTINGS_OPTIONS, added
+                )
+                self.assertIs(
+                    panel._optional_rows[Option.SCANLINES], scanlines_row
+                )
+                self.assertGreater(panel.get_min_height(), initial_height)
+                self.assertGreater(
+                    display_area.verticalScrollBar().maximum(), initial_range
+                )
+
+                write_setting.reset_mock()
+                saved, _ = use_picker(
+                    QDialogButtonBox.StandardButton.Ok,
+                    {Option.SMOOTHING: False},
+                )
+                self.assertEqual(
+                    saved,
+                    original_keys
+                    | {Option.RTG_SCANLINES, Option.WINDOW_BORDER},
+                )
+                write_setting.assert_called_once_with(
+                    Option.QUICK_SETTINGS_OPTIONS,
+                    added.replace(",smoothing", ""),
+                )
+                self.assertEqual(
+                    list(panel._optional_rows),
+                    [
+                        Option.SCANLINES,
+                        Option.WINDOW_MINIMIZED,
+                        Option.RTG_SCANLINES,
+                        Option.WINDOW_BORDER,
+                    ],
+                )
+                self.assertTrue(
+                    panel._optional_rows[Option.RTG_SCANLINES].is_visible()
+                )
+                self.assertLess(
+                    panel._optional_rows[Option.WINDOW_BORDER]
+                    .widget()
+                    .geometry()
+                    .bottom(),
+                    panel.monitor_choice.y(),
+                )
+
+                write_setting.reset_mock()
+                use_picker(
+                    QDialogButtonBox.StandardButton.Ok,
+                    {Option.SCANLINES: False},
+                )
+                write_setting.assert_called_once_with(
+                    Option.QUICK_SETTINGS_OPTIONS,
+                    "future_display[one,two],bezel,keyboard_key_ralt,"
+                    "quick_settings_options,dosbox_sblaster_irq,window_minimized,"
+                    "rtg_scanlines,window_border",
+                )
+                self.assertNotIn(Option.SCANLINES, panel._optional_rows)
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
+                scanlines_removed.assert_called_once_with()
+
+                reset_button = next(
+                    button
+                    for button in window.real_window().findChildren(
+                        QPushButton
+                    )
+                    if button.text().strip() == "Reset to Defaults"
+                )
+                reset_button.click()
+                self.application.processEvents()
+                self.assertEqual(settings[Option.QUICK_SETTINGS_OPTIONS], "")
+                self.assertEqual(settings[Option.QUICK_SETTINGS], "1")
+                self.assertEqual(panel._optional_rows, {})
+                self.assertLess(panel.get_min_height(), initial_height)
+                self.assertLess(
+                    display_area.verticalScrollBar().maximum(), initial_range
+                )
+                self.assertTrue(panel.monitor_choice.isVisible())
+                saved, labels = use_picker(
+                    QDialogButtonBox.StandardButton.Ok, {}
+                )
+                self.assertEqual(saved, set())
+                self.assertNotIn(Option.WINDOW_MINIMIZED, labels)
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                display_window.close()
+                display_window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
 
     def test_display_settings_registered_in_configuration_book(self):
         from launcher.panels.displaysettingspanel import DisplaySettingsPanel
@@ -4531,7 +4743,6 @@ class TestDashboard(WidgetTestCase):
                     active_lines,
                     [
                         "quick_settings = 1",
-                        "quick_settings_options = scanlines",
                         "custom_option = original=value",
                         "uae_chipmem_size = 4",
                     ],
@@ -4551,6 +4762,7 @@ class TestDashboard(WidgetTestCase):
                     + "LAUNCHER-SHOW-EDITOR = 0\n"
                     + "Keyboard-Key-Ralt = action_key_alt_right\n"
                     + "modifier_key = key_lalt\n"
+                    + "QUICK-SETTINGS-OPTIONS = window_border\n"
                     + "__config_refresh = 1\n"
                     + "  # commented_key = ignored\n; ignored_key = ignored\n"
                     + "new_option = added\n"
@@ -4582,6 +4794,7 @@ class TestDashboard(WidgetTestCase):
                 self.assertIn("Use Show configuration editor", feedback)
                 self.assertIn("Change Right Alt in Settings", feedback)
                 self.assertIn("Change Shortcut modifier in Settings", feedback)
+                self.assertIn("Use Optional display controls", feedback)
                 self.assertIn("Names beginning with two underscores", feedback)
 
                 advanced.text_area.set_text(

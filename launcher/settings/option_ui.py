@@ -10,6 +10,21 @@ from launcher.ui.behaviors.settingsbehavior import SettingsBehavior
 
 
 class OptionUI(object):
+    @staticmethod
+    def has_value_control(option):
+        option_type = option["type"].lower()
+        if option_type == "choice":
+            return bool(option.get("values"))
+        if option_type == "integer":
+            if "min" not in option or "max" not in option:
+                return False
+            try:
+                int(option["default"])
+            except (TypeError, ValueError):
+                return False
+            return True
+        return option_type in {"boolean", "string"}
+
     @classmethod
     def create_group(
         cls,
