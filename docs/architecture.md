@@ -161,6 +161,20 @@ loader thread and widget updates on the Qt thread.
 During launch, its subtitle displays preparation/download progress and emulator
 status from `__progress`. When the launch ends, the game's source hint returns.
 
+### Advanced settings ownership
+
+The [Advanced settings page](../launcher/settings/advanced_settings_page.py)
+protects internal keys and dedicated preferences, including GameMode and
+Interface Font Size. It matches case and hyphen variants of protected keys.
+Saved alternate spellings appear as comments that point to the canonical
+setting and can be removed with confirmation. `LauncherSettings.default_settings`
+also filters what the editor populates and clears when text lines disappear.
+Historically hidden options such as `database_server` still accept manual
+assignments and can be cleared with an empty assignment. This keeps editor
+ownership independent of Display Quick Settings eligibility and configuration
+scope warnings. Launch preparation applies custom settings as global defaults
+before overlaying game values.
+
 ## Theme engine
 
 Theme selection is one `Settings` key, `launcher_theme`, declared in

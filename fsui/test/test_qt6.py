@@ -9,6 +9,7 @@ from fsui.qt import (
     QFont,
     QFontMetrics,
     QImage,
+    QMessageBox,
     QPainter,
     QTimer,
 )
@@ -4381,6 +4382,183 @@ class TestDashboard(WidgetTestCase):
                     portable_change=change_class.return_value
                 )
         self.run_dialog()
+
+    def test_advanced_settings_preserves_managed_and_custom_values(self):
+        for linux_enabled in (True, False):
+            with self.subTest(linux=linux_enabled):
+                self._check_advanced_settings_ownership(linux_enabled)
+
+    def _check_advanced_settings_ownership(self, linux_enabled):
+        import fsgs
+        from fsbc.application import Application
+        from fsbc.settings import Settings
+        from launcher.option import Option
+        from launcher.settings.settings_dialog import SettingsDialog
+
+        profile = {
+            "game_mode": "1",
+            "launcher_font_size": "13",
+            "GAME-MODE": "0",
+            "Launcher-Font-Size": "17",
+            "database_server": "https://old-openretro.example",
+            "quick_settings": "1",
+            "quick_settings_options": "scanlines",
+            "custom_option": "original=value",
+            "uae_chipmem_size": "4",
+            "last_settings_page": "Advanced",
+        }
+        settings = Settings()
+        settings._atexit_registered = True
+        settings.set_provider(
+            Mock(
+                load=lambda settings, **options: settings.values.update(
+                    profile
+                )
+            )
+        )
+        application = Mock(settings=settings, qapplication=self.application)
+        with patch.object(Settings, "_instance", settings), patch.object(
+            Application, "_instance", application
+        ), patch(
+            "launcher.settings.fs_uae_settings_page.linux", linux_enabled
+        ), patch(
+            "launcher.settings.cpu_performance_group.read_policies",
+            return_value=(),
+        ) as read_policies, patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+        ), patch.object(
+            settings, "set", wraps=settings.set
+        ) as write_setting:
+            window = SettingsDialog(None)
+            try:
+                window.show()
+                advanced = window.page
+                initial_text = advanced.text_area.get_text()
+                self.assertEqual(settings.values, profile)
+                active_lines = [
+                    line
+                    for line in initial_text.splitlines()
+                    if line and not line.startswith("#")
+                ]
+                self.assertCountEqual(
+                    active_lines,
+                    [
+                        "quick_settings = 1",
+                        "quick_settings_options = scanlines",
+                        "custom_option = original=value",
+                        "uae_chipmem_size = 4",
+                    ],
+                )
+                self.assertIn("GAME-MODE = game_mode", initial_text)
+                self.assertIn(
+                    "Launcher-Font-Size = launcher_font_size", initial_text
+                )
+                self.assertIn("Change GameMode in Settings", initial_text)
+                self.assertIn("Change Interface Font Size", initial_text)
+                self.assertNotIn("database_server", initial_text)
+
+                advanced.text_area.set_text(
+                    initial_text.replace("original=value", "edited=value")
+                    + "game_mode = 0\nGAME-MODE = 1\n"
+                    + "launcher_font_size = 11\nLauncher-Font-Size = 11\n"
+                    + "__config_refresh = 1\n"
+                    + "  # commented_key = ignored\n; ignored_key = ignored\n"
+                    + "new_option = added\n"
+                    + "database_server = https://test-openretro.example\n"
+                )
+                self.assertEqual(
+                    settings.values,
+                    profile
+                    | {
+                        "custom_option": "edited=value",
+                        "new_option": "added",
+                        "database_server": "https://test-openretro.example",
+                    },
+                )
+                self.assertEqual(
+                    write_setting.call_args_list,
+                    [
+                        call("custom_option", "edited=value"),
+                        call("new_option", "added"),
+                        call(
+                            "database_server", "https://test-openretro.example"
+                        ),
+                    ],
+                )
+                feedback = advanced.ownership_feedback._widget.text()
+                self.assertIn("Managed assignments were skipped", feedback)
+                self.assertIn("Change GameMode in Settings", feedback)
+                self.assertIn("Change Interface Font Size", feedback)
+                self.assertIn("Names beginning with two underscores", feedback)
+
+                advanced.text_area.set_text(
+                    initial_text.replace(
+                        "custom_option = original=value\n", ""
+                    )
+                    + "new_option = added\n"
+                )
+                self.assertNotIn("custom_option", settings.values)
+                self.assertEqual(settings["new_option"], "added")
+                self.assertEqual(settings["quick_settings"], "1")
+                self.assertEqual(
+                    settings["quick_settings_options"], "scanlines"
+                )
+                self.assertEqual(
+                    advanced.ownership_feedback._widget.text(), ""
+                )
+                self.assertEqual(
+                    settings["database_server"],
+                    "https://test-openretro.example",
+                )
+                advanced.text_area.set_text(
+                    advanced.text_area.get_text() + "database_server =\n"
+                )
+                self.assertEqual(settings["database_server"], "")
+
+                with patch.object(
+                    QMessageBox,
+                    "question",
+                    return_value=QMessageBox.StandardButton.No,
+                ) as confirm:
+                    advanced.remove_aliases_button.widget().click()
+                    self.assertIn("GAME-MODE", confirm.call_args.args[2])
+                    self.assertIn(
+                        "Launcher-Font-Size", confirm.call_args.args[2]
+                    )
+                    self.assertEqual(settings["GAME-MODE"], "0")
+                    self.assertEqual(settings["Launcher-Font-Size"], "17")
+                    confirm.return_value = QMessageBox.StandardButton.Yes
+                    advanced.remove_aliases_button.widget().click()
+
+                self.assertNotIn("GAME-MODE", settings.values)
+                self.assertNotIn("Launcher-Font-Size", settings.values)
+                edited_text = advanced.text_area.get_text()
+                self.assertNotIn("Saved spelling", edited_text)
+                self.assertIn("new_option = added", edited_text)
+                self.assertIn("database_server =\n", edited_text)
+                self.assertTrue(
+                    advanced.remove_aliases_button.widget().isHidden()
+                )
+
+                window.set_page_by_title(f"{fsgs.product} Launcher")
+                self.assertEqual(window.page.ui_scale.spinbox.value(), 13)
+                window.set_page_by_title("FS-UAE")
+                self.assertEqual(
+                    Option.GAME_MODE in window.page.options_on_page,
+                    linux_enabled,
+                )
+                if linux_enabled:
+                    game_mode = window.page.option_groups[0]
+                    self.assertEqual(game_mode.widget.currentText(), "On")
+                    read_policies.assert_called_once_with()
+                else:
+                    read_policies.assert_not_called()
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
 
     def test_workspace_settings_navigation(self):
         from fsui.qt.modern_theme import apply_modern_theme
