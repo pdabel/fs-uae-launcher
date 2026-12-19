@@ -431,6 +431,28 @@ def test_scanline_percentages_reach_generated_config(
     ] == expected_percentages
 
 
+def test_screenshot_settings_reach_generated_config(monkeypatch):
+    # A folder with spaces and an explicit mask must pass through untouched.
+    monkeypatch.setattr(
+        LauncherSettings,
+        "items",
+        lambda: {
+            Option.SCREENSHOTS_OUTPUT_DIR: "/home/me/My Shots",
+            Option.SCREENSHOTS_OUTPUT_MASK: "5",
+        }.items(),
+    )
+    monkeypatch.setattr(LauncherConfig, "get_game_overrides", lambda: {})
+    monkeypatch.setattr(
+        "launcher.devicemanager.DeviceManager.get_devices_for_ports",
+        lambda config: [SimpleNamespace(id="none") for _ in range(4)],
+    )
+
+    prepared = LauncherApp.prepare_config({})
+    generated_config = ConfigWriter(prepared).create_fsuae_config()
+    assert "screenshots_output_dir = /home/me/My Shots" in generated_config
+    assert "screenshots_output_mask = 5" in generated_config
+
+
 def test_cli_values_override_saved_game_values(monkeypatch):
     monkeypatch.setattr(
         LauncherSettings,

@@ -178,6 +178,23 @@ values stay in the profile until the corresponding field is edited or reset.
 The normal launch configuration overlay applies a game's value after the
 global value. [FS-UAE 3.1.66 video options](https://github.com/FrodeSolheim/fs-uae/blob/v3.1.66/libfsemu/src/emu/video_options.c#L282-L292).
 
+The FS-UAE page scrolls and holds a Screenshots group
+([screenshots_group.py](../launcher/settings/screenshots_group.py)) for
+`screenshots_output_dir` and `screenshots_output_mask`. Both reach the
+emulator config through the normal launch overlay, which reads Settings on
+every launch. FS-UAE 3.1.66 reads them in `update_texture()` in
+[render.c](https://github.com/FrodeSolheim/fs-uae/blob/v3.1.66/libfsemu/src/emu/render.c):
+an unset or missing folder means the desktop, and an unset mask means 7.
+The page therefore shows an empty folder as "Automatic (FS-UAE saves to
+your desktop)". The launcher's `FSGSDirectories.screenshots_output_dir()`
+is used only by the generic `GameDriver` path, not by Amiga launches.
+`LaunchHandler.prepare_screenshots_dir()` recreates a chosen absolute
+folder that has gone missing, on the launch task, and logs a warning if it
+cannot. The mask is a sum of bits 1 (full frame), 2 (cropped frame) and
+4 (OpenGL). All three is stored as an empty value. The page never saves 0:
+FS-UAE then writes no file but still reports "Saved screenshot". A saved
+value it cannot show (for example 8) stays until a checkbox is changed.
+
 The Play tile is the workspace's launch action. It loads artwork via
 [ImageLoader](../launcher/ui/ImageLoader.py) and
 [GamePaths](../launcher/game_paths.py), with lookup and decoding on the

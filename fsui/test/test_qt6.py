@@ -3467,6 +3467,107 @@ class TestDashboard(WidgetTestCase):
                     None, QEvent.Type.DeferredDelete
                 )
 
+    def test_screenshot_settings_choose_reset_and_keep_unknown_mask(self):
+        from fsbc.settings import Settings
+        from fsui.qt import QPushButton
+        from launcher.option import Option
+        from launcher.settings.settings_dialog import SettingsDialog
+
+        settings = Settings()
+        settings._loaded = True
+        settings._atexit_registered = True
+        settings.values.update(
+            {
+                "last_settings_page": "FS-UAE",
+                Option.SCREENSHOTS_OUTPUT_DIR: "/shots/My Games",
+                Option.SCREENSHOTS_OUTPUT_MASK: "8",
+            }
+        )
+        with patch.object(Settings, "_instance", settings), patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+        ), patch("fsui.pick_directory", return_value="/new folder/shots"):
+            window = SettingsDialog(None)
+            try:
+                window.set_size((940, 560))
+                window.show()
+                self.application.processEvents()
+                page = window.page
+                group = page.screenshots_group
+                boxes = group.type_boxes
+                self.assertEqual(
+                    group.folder_label._widget.text(), "/shots/My Games"
+                )
+                # 8 is not a documented bit: all boxes show unchecked, the
+                # value stays saved and the note explains it.
+                self.assertEqual(
+                    [box.is_checked() for box in boxes.values()],
+                    [False, False, False],
+                )
+                self.assertIn("8", group.mask_note._widget.text())
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "8")
+
+                boxes[2].check(True)
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "2")
+                self.assertEqual(group.mask_note._widget.text(), "")
+                boxes[1].check(True)
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "3")
+                boxes[4].check(True)
+                # All three is the emulator default, so the key is cleared.
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "")
+
+                boxes[1].check(False)
+                boxes[2].check(False)
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "4")
+                # The last remaining type cannot be unchecked.
+                boxes[4].check(False)
+                self.assertTrue(boxes[4].is_checked())
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "4")
+                group.default_types_button.widget().click()
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "")
+                self.assertTrue(all(b.is_checked() for b in boxes.values()))
+
+                group.choose_button.widget().click()
+                self.assertEqual(
+                    settings[Option.SCREENSHOTS_OUTPUT_DIR],
+                    "/new folder/shots",
+                )
+                self.assertEqual(
+                    group.folder_label._widget.text(), "/new folder/shots"
+                )
+                group.automatic_button.widget().click()
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_DIR], "")
+                self.assertEqual(
+                    group.folder_label._widget.text(),
+                    "Automatic (FS-UAE saves to your desktop)",
+                )
+                self.assertFalse(group.automatic_button.widget().isEnabled())
+
+                # Reset to Defaults clears both keys.
+                settings[Option.SCREENSHOTS_OUTPUT_DIR] = "/x"
+                settings[Option.SCREENSHOTS_OUTPUT_MASK] = "1"
+                reset_button = next(
+                    button
+                    for button in window.real_window().findChildren(
+                        QPushButton
+                    )
+                    if button.text().strip() == "Reset to Defaults"
+                )
+                reset_button.click()
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_DIR], "")
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "")
+
+                # Compact size: the page scrolls and the group is reachable.
+                page.scroll_area.ensureWidgetVisible(
+                    group.default_types_button.widget()
+                )
+                self.assertIsNotNone(page.scroll_area)
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
+
     def test_display_settings_registered_in_configuration_book(self):
         from launcher.panels.displaysettingspanel import DisplaySettingsPanel
         from launcher.panels.additionalconfigpanel import AdditionalConfigPanel

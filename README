@@ -81,6 +81,18 @@ part of the effect. The values stay saved when you turn scanlines off.
 Per-game settings can override the global values. [FS-UAE scanline darkness](https://fs-uae.net/docs/3/options/scanlines_dark/),
 [other-line lightness](https://fs-uae.net/docs/3/options/scanlines_light/).
 
+## Screenshots
+
+Open **Settings → FS-UAE → Screenshots** to choose the folder FS-UAE saves
+screenshots to and which types it saves: **Full frame**, **Cropped frame**
+and **OpenGL screenshot**. With no folder chosen, FS-UAE saves to your
+desktop; **Use automatic location** goes back to that. **Use default
+screenshot types** saves all three. At least one type must stay ticked. A
+chosen folder that has gone missing is created again when a game starts.
+Changes apply from the next game launch.
+[Output folder](https://fs-uae.net/docs/3/options/screenshots_output_dir/),
+[output types](https://fs-uae.net/docs/3/options/screenshots_output_mask/).
+
 ## Deleting Saved Configurations
 
 Local saved configurations have a trash icon at the right of their library row.

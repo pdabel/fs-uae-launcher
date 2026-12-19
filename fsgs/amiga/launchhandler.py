@@ -1071,6 +1071,7 @@ class LaunchHandler(object):
         pass
 
     def prepare_extra_settings(self):
+        self.prepare_screenshots_dir()
         prefix = self.config.get("screenshots_output_prefix", "")
         if prefix:
             return
@@ -1080,6 +1081,28 @@ class LaunchHandler(object):
         name, variant = GameNameUtil.extract_names(name)
         name = GameNameUtil.create_cmpname(name)
         self.config["screenshots_output_prefix"] = name
+
+    def prepare_screenshots_dir(self):
+        """Create a chosen screenshot folder that has gone missing.
+
+        FS-UAE only uses screenshots_output_dir if the folder exists, and
+        otherwise warns and saves to the desktop. This runs on the launch
+        task, not the Qt thread. An empty value is left alone: FS-UAE then
+        picks the desktop itself.
+        """
+        path = self.config.get(Option.SCREENSHOTS_OUTPUT_DIR, "")
+        if not path:
+            return
+        path = Paths.expand_path(path)
+        if not os.path.isabs(path) or os.path.isdir(path):
+            return
+        try:
+            os.makedirs(path)
+            logger.debug(f"Created screenshot folder {path!r}")
+        except OSError as e:
+            # A drive that is not mounted, for example. FS-UAE falls back to
+            # the desktop and says so, so the launch can carry on.
+            logger.warning(f"Could not create screenshot folder {path!r}: {e}")
 
     def create_config(self):
         config = ConfigWriter(self.config).create_fsuae_config()

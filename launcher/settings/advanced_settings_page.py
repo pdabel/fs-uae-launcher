@@ -24,6 +24,12 @@ _DEDICATED_CONTROLS = {
     Option.QUICK_SETTINGS_OPTIONS: N_(
         "Use Optional display controls in Settings → Video."
     ),
+    Option.SCREENSHOTS_OUTPUT_DIR: N_(
+        "Change Screenshots in Settings → FS-UAE."
+    ),
+    Option.SCREENSHOTS_OUTPUT_MASK: N_(
+        "Change Screenshots in Settings → FS-UAE."
+    ),
     Option.SCANLINES_DARK: N_(
         "Change Scanline darkness in Settings → Video → Scaling & Filters."
     ),
