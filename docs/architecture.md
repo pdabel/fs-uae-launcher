@@ -230,16 +230,15 @@ status from `__progress`. When the launch ends, the game's source hint returns.
 ### Advanced settings ownership
 
 The [Advanced settings page](../launcher/settings/advanced_settings_page.py)
-protects internal keys and dedicated preferences, including GameMode and
-Interface Font Size. It matches case and hyphen variants of protected keys.
-Saved alternate spellings appear as comments that point to the canonical
-setting and can be removed with confirmation. `LauncherSettings.default_settings`
-also filters what the editor populates and clears when text lines disappear.
-Historically hidden options such as `database_server` still accept manual
-assignments and can be cleared with an empty assignment. This keeps editor
-ownership independent of Display Quick Settings eligibility and configuration
-scope warnings. Launch preparation applies custom settings as global defaults
-before overlaying game values.
+lists a saved key under Custom options only when nothing else edits it. It
+leaves out internal keys, keys in `LauncherSettings.default_settings` and keys
+that have their own control, such as GameMode and Interface Font Size. Case
+and hyphen variants of those keys are listed with a note naming the canonical
+setting, because they still reach the emulator. Each listed key can only be
+removed. This is independent of Display Quick Settings eligibility. Launch
+preparation applies custom settings as global defaults before overlaying game
+values. `LauncherSettings.old_keys` holds keys that nothing reads any more;
+`LauncherApp.load_settings()` clears them at startup.
 
 The Keyboard page edits `keyboard_key_ralt` and `modifier_key` through
 [OptionUI](../launcher/settings/option_ui.py). The choice control shows a

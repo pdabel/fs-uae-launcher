@@ -194,18 +194,6 @@ the page. A game's own keyboard mapping takes precedence over the global
 choice. [FS-UAE keyboard mapping](https://fs-uae.net/docs/3/keyboard-mapping/),
 [shortcut modifier](https://fs-uae.net/docs/3/options/modifier_key/).
 
-## Advanced settings
-
-Use **Settings → Advanced** to enter custom global defaults as `key = value`,
-one per line. Edits apply as you type, and per-game values take precedence.
-Advanced skips internal keys beginning with `__` and assignments for GameMode
-or Interface Font Size. Change **Interface Font Size** under **Settings → FS-UAE
-Launcher** and, on Linux, **Use GameMode to optimize performance** under
-**Settings → FS-UAE**. Some defaults, such as `database_server`, accept manual
-entry and are hidden when the page opens. Enter an empty value to clear one.
-If the profile has an alternate spelling of a protected preference, use
-**Remove saved alternate spellings…** to clear the legacy entries.
-
 ## Net Play
 
 Add a server in **Settings → Net Play**. Open **Net Play** from the
