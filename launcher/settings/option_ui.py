@@ -115,6 +115,31 @@ class OptionUI(object):
                     return gettext(item_label)
             return value or gettext("Default")
 
+        def integer_display_value(value):
+            """The whole number to show for a saved value. Used for global
+            and per-game controls, so that both show the same number."""
+            try:
+                # Percentages saved before the whole-number field may be
+                # fractional. Round the display and keep the saved value.
+                number = (
+                    round(float(value)) if option.get("suffix") else int(value)
+                )
+            except (OverflowError, TypeError, ValueError):
+                number = int(option["default"])
+            return max(option["min"], min(option["max"], number))
+
+        def rounding_note(value):
+            """Tell the user when a percentage is not shown as saved."""
+            if (
+                not option.get("suffix")
+                or not value
+                or value == str(integer_display_value(value))
+            ):
+                return ""
+            return gettext(
+                "Saved value is {value}. Editing uses whole percentages."
+            ).format(value=value)
+
         def refresh_per_game_widget():
             nonlocal current_value, game_enabled
             if not per_game or not hasattr(group, "value_control"):
@@ -129,12 +154,11 @@ class OptionUI(object):
                 group.default_checkbox.set_enabled(game_enabled)
             if hasattr(group, "reset_button"):
                 group.reset_button.set_enabled(game_enabled)
-            group.value_control.set_tooltip(
-                gettext(
-                    "Per-game setting. Choose Default to use the game "
-                    "configuration or launcher default."
-                )
+            per_game_tooltip = gettext(
+                "Per-game setting. Choose Default to use the game "
+                "configuration or launcher default."
             )
+            group.value_control.set_tooltip(per_game_tooltip)
             overrides = LauncherConfig.get_game_overrides()
             base_value = LauncherConfig.get_game_base_value(name)
             if not game_enabled:
@@ -166,17 +190,18 @@ class OptionUI(object):
                 with group.value_control.changed.inhibit:
                     group.value_control.set_text(effective_value)
             elif option["type"].lower() == "integer":
-                try:
-                    effective_integer = int(effective_value)
-                except (TypeError, ValueError):
-                    effective_integer = int(option["default"])
-                effective_integer = max(
-                    option["min"],
-                    min(option["max"], effective_integer),
-                )
                 inherited = name not in overrides and not base_value
                 with group.value_control.changed.inhibit:
-                    group.value_control.set_value(effective_integer)
+                    group.value_control.set_value(
+                        integer_display_value(effective_value)
+                    )
+                note = rounding_note(effective_value)
+                if note:
+                    # Saved values are shown as typed, never as markup.
+                    group.value_control.set_tooltip(
+                        f"<p>{escape(per_game_tooltip)}</p>"
+                        f"<p>{escape(note)}</p>"
+                    )
                 with group.default_checkbox.changed.inhibit:
                     group.default_checkbox.check(inherited)
                 group.value_control.set_enabled(game_enabled and not inherited)
@@ -345,21 +370,15 @@ class OptionUI(object):
             default_value = int(option["default"])
             suffix = option.get("suffix", "")
 
-            def display_value(value):
-                try:
-                    # Percentages saved before the whole-number field may be
-                    # fractional. Round the display and keep the saved value.
-                    number = round(float(value)) if suffix else int(value)
-                except (OverflowError, ValueError):
-                    number = default_value
-                return max(option["min"], min(option["max"], number))
-
             check_box = fsui.CheckBox(
                 group,
                 gettext("Default" if not per_game else "Game Default"),
             )
             spin_ctrl = fsui.SpinCtrl(
-                group, option["min"], option["max"], display_value(current)
+                group,
+                option["min"],
+                option["max"],
+                integer_display_value(current),
             )
             if suffix:
                 spin_ctrl.widget().setSuffix(suffix)
@@ -392,16 +411,13 @@ class OptionUI(object):
                 def on_integer_setting(key, value):
                     with check_box.changed.inhibit, spin_ctrl.changed.inhibit:
                         check_box.check(value == "")
-                        spin_ctrl.set_value(display_value(value))
+                        spin_ctrl.set_value(integer_display_value(value))
                         spin_ctrl.set_enabled(value != "")
                     if suffix:
-                        tooltip = ""
-                        if value and value != str(spin_ctrl.get_value()):
-                            message = gettext(
-                                "Saved value is {value}. Editing uses whole percentages."
-                            ).format(value=value)
-                            tooltip = f"<span>{escape(message)}</span>"
-                        spin_ctrl.set_tooltip(tooltip)
+                        note = rounding_note(value)
+                        spin_ctrl.set_tooltip(
+                            f"<span>{escape(note)}</span>" if note else ""
+                        )
 
                 spin_ctrl.on_settings = on_integer_setting
                 SettingsBehavior(spin_ctrl, [name])

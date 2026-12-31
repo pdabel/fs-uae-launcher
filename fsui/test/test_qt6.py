@@ -3466,6 +3466,99 @@ class TestDashboard(WidgetTestCase):
                     None, QEvent.Type.DeferredDelete
                 )
 
+    def test_per_game_percentages_round_like_the_video_page(self):
+        from fsbc.settings import Settings
+        from fsbc.signal import Signal
+        from fsui.qt import Qt
+        from launcher.launcher_config import LauncherConfig
+        from launcher.option import Option
+        from launcher.settings.option_ui import OptionUI
+        from qtpy.QtTest import QTest
+
+        key = Option.SCANLINES_LIGHT
+        settings = Settings()
+        settings._loaded = True
+        settings._atexit_registered = True
+        settings.verbose = False
+        base = {}
+        overrides = {}
+
+        def notify():
+            Signal("fsgs:config").notify("__game_override_context", "")
+
+        def set_override(name, value):
+            overrides[name] = value
+            notify()
+
+        def clear_override(name):
+            overrides.pop(name, None)
+            notify()
+
+        self.setup_dialog()
+        with patch.object(Settings, "_instance", settings), patch.multiple(
+            LauncherConfig,
+            get=lambda name: overrides.get(name, base.get(name, "")),
+            game_override_identity=lambda: ("variant_uuid", "game"),
+            game_overrides_available=lambda: True,
+            get_game_overrides=lambda: overrides.copy(),
+            get_game_base_value=lambda name: base.get(name, ""),
+            set_game_override=Mock(side_effect=set_override),
+            clear_game_override=Mock(side_effect=clear_override),
+        ):
+            write = LauncherConfig.set_game_override
+            for source, state, expected in (
+                ("inherited", settings.values, "Inherited"),
+                ("game config", base, "Game config"),
+                ("override", overrides, "Override"),
+            ):
+                with self.subTest(source=source):
+                    for values in (settings.values, base, overrides):
+                        values.pop(key, None)
+                    state[key] = "12.75"
+                    write.reset_mock()
+                    page = OptionUI.create_group(
+                        self.dialog, key, help_button=False
+                    )
+                    group = OptionUI.create_group(
+                        self.dialog, key, help_button=False, per_game=True
+                    )
+                    control = group.value_control.widget()
+                    self.assertEqual(group.game_state_label.text(), expected)
+                    self.assertEqual(control.value(), 13)
+                    self.assertIn("12.75", control.toolTip())
+                    self.assertIn("Per-game setting", control.toolTip())
+                    if source == "inherited":
+                        self.assertEqual(
+                            control.value(), page.value_control.get_value()
+                        )
+                    # Inherited values need Game Default unticked to edit.
+                    self.assertEqual(
+                        control.isEnabled(), source != "inherited"
+                    )
+                    notify()
+                    write.assert_not_called()
+                    self.assertEqual(state[key], "12.75")
+
+                    # An edit starts from the value shown.
+                    if source == "inherited":
+                        group.default_checkbox.check(False)
+                    QTest.keyClick(control, Qt.Key.Key_Up)
+                    write.assert_called_once_with(key, "14")
+                    self.assertEqual(control.value(), 14)
+                    self.assertNotIn("12.75", control.toolTip())
+
+                    # Game Default goes back to the value underneath.
+                    group.default_checkbox.check()
+                    self.assertEqual(
+                        control.value(), 5 if source == "override" else 13
+                    )
+
+            # A value that is not a number still shows the default.
+            base[key] = "bright"
+            notify()
+            self.assertEqual(control.value(), 5)
+        self.run_dialog()
+
     def test_screenshot_settings_choose_reset_and_keep_unknown_mask(self):
         from fsbc.settings import Settings
         from fsui.qt import QPushButton
