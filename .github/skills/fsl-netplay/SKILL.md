@@ -64,7 +64,7 @@ Changing any of these is a protocol change: it needs a golden test that fails be
 
 ### Lobby mode (`--lobby`, port 25101)
 
-One port: `internal/lobby/sniff.go` reads the first four bytes -- `FSNP` goes to the password-hash router, `PING` gets `PONG`, anything else is replayed into the HTTP server. Every lobby game has a unique password because the password routes the connection.
+One port: `internal/lobby/sniff.go` reads the first four bytes -- `FSNP` goes to the password-hash router, `FSLK` goes to a linked game by its ID, slot and player token (`internal/link`), `PING` gets `PONG`, anything else is replayed into the HTTP server. Every lobby game has a unique password because the password routes the connection.
 
 The launcher uses the session API (`POST /game`, `GET /game/{id}`, players, config, ready, start, end) and the listing (`POST /lobby`); `fsnp-server/README.md` "API" has the shapes. `GET /game/create` is legacy and unused by the launcher.
 
