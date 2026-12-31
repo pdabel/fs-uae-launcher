@@ -92,6 +92,20 @@ response details.
 | [Lobby listing](../fsnp-server/internal/lobby/listing.go) | Track listing revisions and optional presence. |
 | [Session state](../fsnp-server/internal/lobby/session.go) | Validate config versions and start once all slots are ready. |
 
+## Linked Amigas
+
+A listed game can be one where each player has their own Amiga, joined to
+the others through the lobby. The listing and the session snapshot then
+carry `link`, the kind of link it uses. They omit it for Net Play games.
+The server design has [how it works](netplay-go-server-design.md#linked-amigas).
+
+- To join, a launcher sends the `link` it can run. One that does not know
+  linked games still lists them and offers **Join**, but the lobby refuses it
+  with `409`.
+- A lobby from before linked games refuses `link` with `400 unknown field`.
+  The launcher must then say that the lobby is too old. It must not try again
+  without the field, as it does for `listed`, or it would host a Net Play game.
+
 ## Security
 
 A listed game is visible to anyone who can reach its lobby, and anyone
@@ -99,6 +113,10 @@ with access to the lobby can claim a free slot in a listed game. An
 unlisted game is omitted from listings. Treat its game ID as something
 to share only with intended participants. Players who can access the
 session can retrieve its config and game password.
+
+To connect to a linked game's link takes a slot's player token, so being
+able to see the game is not enough to read or send what the Amigas say. The
+connection is not encrypted.
 
 The launcher sends the configured netplay name and per-run member ID to
 each watched lobby. A presence-enabled server can display the name to
@@ -109,7 +127,8 @@ renders lobby names, player names and game titles as plain text.
 
 The lobby browser, presence, local hosting and automatic start are
 implemented. The [Go design](netplay-go-server-design.md#rollout) tracks
-server rollout and the separate rejoin work.
+server rollout and the separate rejoin work. Linked Amigas are designed and
+not built; see [the plan](netplay-linked-amigas-plan.md#phases).
 
 ## Follow-ups pending feedback
 

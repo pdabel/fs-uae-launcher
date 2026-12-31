@@ -1,9 +1,9 @@
 # Linked Amigas: a lobby game type for two or three separate Amigas
 
-**Status:** proposed, 2026-12-31. Nothing is built in this repository. A prototype on
-one computer runs at full speed with a 100 ms round trip, so the suggestion is to go
-ahead with [shared controls](#two-kinds-of-link) once the
-[remaining checks](#phase-0-is-it-playable) pass.
+**Status:** started, 2026-12-31. The server's part of [shared controls](#two-kinds-of-link)
+is [designed](netplay-go-server-design.md#linked-amigas) and not built. A prototype on one
+computer runs at full speed with a 100 ms round trip. Some of the
+[first checks](#phase-0-is-it-playable) are still to be made, two computers above all.
 
 Some games join several Amigas, each with its own screen. This plan adds that type of
 game to `fsnp-server --lobby`: each player runs their own FS-UAE, and the lobby
@@ -112,94 +112,21 @@ with shared controls it answers its Amiga itself, and with a cable it only passe
 bytes on. Players reach the lobby on its existing port. Nobody has to forward a port except
 whoever hosts the lobby, as now.
 
-### Lobby API
+### Server
 
-| Call | Change |
-| --- | --- |
-| `POST /game` | Optional `"link"`: `"controls"` with 2 or 3 `players`, or later `"serial"` with 2. Absent means an FSNP game, as before. Anything else is `400` |
-| `POST /game/{id}/players` | Optional `"link"`: the kind this launcher can run. Joining a linked game without the same kind is `409`, "needs a newer launcher" |
-| `GET /game/{id}` | `link`, omitted for FSNP games |
-| `POST /lobby` | `link` on each game, omitted for FSNP games |
-
-Creating, config sync, ready reports, auto-start, listing and ending are reused.
-Both sides update separately, so two cases need care:
-
-- **New launcher, old lobby.** The lobby answers `400 unknown field`.
-  `LobbyClient.create_game` now retries without the optional fields; it must not do
-  that for `link`, or it would silently create an FSNP game. Say that the lobby is
-  too old instead.
-- **Old launcher, new lobby.** It lists the game and offers **Join**. The `409` above
-  stops it before it can start FS-UAE as an FSNP client.
-
-### The link connection
-
-`sniff.go` picks the protocol from the first four bytes. `FSLK` is new:
-
-| Bytes | Field |
-| ---: | --- |
-| 4 | `FSLK` |
-| 1 | version, `1` |
-| 1 | slot, from 0 |
-| 36 | game ID, ASCII |
-| 32 | that slot's player token, ASCII |
-
-The server answers with one byte: `0` accepted, `1` unsupported version, `2`
-refused. An unknown game and a wrong token both get `2`. What follows depends on the
-game's `link`. For both kinds:
-
-- `TCP_NODELAY` on both sides, small bounded buffers, a write deadline and a rate cap.
-- The link ends when the host ends the game, or when the players have not all
-  connected within the game launch timeout.
-- Logs have byte counts, timings and connection times, never contents or tokens.
-
-This lives in a new package, `fsnp-server/internal/link`. In the lobby, `entry.g`
-now also means "has started"; that becomes a small interface which both
-`game.Game` and the link satisfy. The FSNP router must not find a linked game by
-password hash.
-
-#### Shared controls
-
-Each launcher sends its player's byte for each picture, and the server passes it on to
-the others at once. The launcher answers its Amiga from the bytes that have arrived and
-its own player's, which never leave the computer. (Sending complete sets back to all
-would be simpler, but each player would then wait for their own byte's round trip.)
-
-| Message | From | Holds |
-| --- | --- | --- |
-| Controls | launcher | This player's byte for the next picture |
-| Step | launcher | This player's byte for the next setup exchange, which is never late |
-| Byte | server | Controls or step: another player's slot and next byte |
-| Late | server | How many pictures late controls are used from here on |
-| Left | server | A player has gone, so the game shows `LINK LOST` at once |
-| Ping | both | To measure each player's round trip |
-
-- **The Amiga is answered at once by its own launcher**, which only waits if another
-  player's byte has not arrived. This is what keeps the speed.
-- **Every launcher must use the bytes of the same picture for the same picture**, also
-  when the lateness changes. A *late* message is sent in order with the bytes, and holds
-  the most pictures that the server has from any player. No launcher can have answered
-  one that uses a later picture, so the change starts with the first that does.
-- **The server picks the lateness** when the game starts. A byte takes half of its
-  sender's ping plus half of its receiver's. The slowest pair, plus a margin for
-  unevenness, is rounded up to whole pictures of 40 ms, and is at least 1. Two players
-  with 50 ms each to the server get 2. The first version keeps it for the whole game;
-  the message allows changing it later.
-- The server never interprets the bytes. The game itself checks that its races are
-  still the same.
-- A dropped connection ends the link in the first version. The game goes back to its
-  settings screen, and the players can link again from there.
+The lobby API, the link connection and the shared-controls messages are in the
+[server design](netplay-go-server-design.md#linked-amigas), and what that means for older
+launchers and lobbies in the [lobby browser guide](netplay-rooms-design.md#linked-amigas).
 
 The messages between the Amiga and the launcher are those of `src/serlink.s`. Any game
 that speaks them can use this kind of link, not only Nitro 2027.
 
 #### Serial cable
 
-Everything after the `0`, in both directions, is the raw contents of the cable.
+Everything after the server's `0`, in both directions, is the raw contents of the cable.
 
 - The server never interprets the bytes.
 - Bytes sent while the other end is not connected are dropped, as on a real cable.
-- A second connection for a slot replaces the first, so a launcher can reconnect.
-- The link also ends when neither end has been connected for 30 seconds.
 - The rate cap is well above MIDI speed (about 6 KB/s with markers).
 
 ### Launcher
@@ -267,9 +194,10 @@ server's part. They are a first draft of phases 3 and 2, with their messages and
 
 ### Phase 1: design record
 
-Move the agreed design into
-[netplay-go-server-design.md](netplay-go-server-design.md) and
-[netplay-rooms-design.md](netplay-rooms-design.md), with rollout entries.
+**Done.** The server's part is in [netplay-go-server-design.md](netplay-go-server-design.md#linked-amigas)
+and [netplay-rooms-design.md](netplay-rooms-design.md#linked-amigas). It adds to the
+first proposal what linking again needs: rounds, and messages to look, stop looking and
+leave.
 
 ### Phase 2: server
 

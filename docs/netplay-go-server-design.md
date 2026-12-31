@@ -19,8 +19,9 @@ The launcher starts a local lobby when you host on **This computer**.
 5. [Design details](#design-details)
 6. [Launcher integration](#launcher-integration)
 7. [Session configuration](#session-configuration)
-8. [Repository layout](#repository-layout)
-9. [Rollout](#rollout)
+8. [Linked Amigas](#linked-amigas)
+9. [Repository layout](#repository-layout)
+10. [Rollout](#rollout)
 
 ## Summary
 
@@ -388,6 +389,127 @@ Lobby slots identify launchers for authorization and readiness. FSNP
 assigns its player numbers when the emulators connect. The game handshake
 carries no lobby slot identifier, so the two numbers are independent.
 
+## Linked Amigas
+
+Some games join several Amigas, each with its own screen. In a linked game
+every player runs their own FS-UAE, and the lobby carries what the Amigas
+say to each other over their serial ports. FSNP is not involved and does
+not change. The [plan](netplay-linked-amigas-plan.md) has the background,
+the measurements and the launcher's side.
+
+The first kind of link is **shared controls** (`"link": "controls"`), for 2
+or 3 players: one byte per player per picture. Every Amiga runs the whole
+game and uses the same controls for the same picture, a few pictures late,
+which hides the network. A raw **serial cable** (`"serial"`) comes later and
+is refused until then.
+
+### In the lobby
+
+A game's `link` is chosen when it is created and never changes. Absent, it
+is an FSNP game, as before. Creating, config sync, readiness, auto-start,
+listing and ending are the same for both. What starts at `running` is a link
+in place of an FSNP game.
+
+- A launcher that joins says which kind of link it can run. Without the
+  game's own kind it is refused, since it would start FS-UAE as an FSNP
+  client.
+- A linked game has a password like every other, because the config document
+  carries one, but the FSNP router never finds the game by it.
+- Launchers connect after the session reaches `running`.
+
+### The link connection
+
+The first four bytes, `FSLK`, tell the lobby's sniffer that a connection is
+for a link:
+
+| Bytes | Field |
+| ---: | --- |
+| 4 | `FSLK` |
+| 1 | version, `1` |
+| 1 | slot, from 0 |
+| 36 | game ID, ASCII |
+| 32 | that slot's player token, ASCII |
+
+The server answers with one byte: `0` accepted, `1` unsupported version, `2`
+refused. The version is checked before the rest is read, as another version
+may have another layout. An unknown game, a game that is not running or not
+linked, and a wrong slot or token all get `2`, so the answer says nothing
+about which games exist.
+
+A second connection for a slot replaces the first, so that a launcher can
+come back before the server has noticed that its old connection is dead.
+
+### Shared-controls messages
+
+Each message is one byte for its type and a fixed number of bytes after it.
+Numbers are big-endian. A type the receiver does not know ends the
+connection, since its length is unknown too.
+
+| Type | From | Message | Holds |
+| ---: | --- | --- | --- |
+| `0x01` | launcher | Look | Nothing. The Amiga is looking for the others |
+| `0x02` | launcher | Stop looking | Nothing |
+| `0x03` | launcher | Controls | round (1), this player's byte for the next picture (1) |
+| `0x04` | launcher | Step | round (1), this player's byte for the next setup exchange (1), which is never late |
+| `0x05` | launcher | Leave | round (1). The Amiga has closed the link |
+| `0x06` | launcher | Pong | number (1), the one the ping had |
+| `0x81` | server | Linked | round (1), your slot (1), players (1) |
+| `0x82` | server | Controls | another player's slot (1), their next byte (1) |
+| `0x83` | server | Step | another player's slot (1), their next byte (1) |
+| `0x84` | server | Late | pictures (4), lateness (1) |
+| `0x85` | server | Left | slot (1). That player has gone |
+| `0x86` | server | Ping | number (1), the last measured round trip in ms (2), 0 before there is one |
+
+**Rounds.** Players can close the link in the game and link again without
+leaving the lobby game. Each time all of them are looking, a new round
+begins and slot 0, the host, is player 1. The round's number, which wraps
+at 256, lets the server ignore a message that crossed with the start of the
+next one. A player who leaves is reported to the others at once. The others'
+bytes are still passed on, so that they all reach the same last picture.
+
+**Relaying.** The server passes each byte to the others at once, and never
+back to its sender. It does not interpret it. A player's bytes arrive in the
+order they were sent, but bytes of different players may arrive in a
+different order at different launchers, which does not matter: each player's
+byte is counted separately.
+
+**Lateness.** *Late* always follows *Linked*, and a launcher answers no
+picture before it has it. It says that controls are used so many pictures
+late *from here on*, in order with the bytes. `pictures` is the most that
+the server has from any one player. No launcher can have answered a picture
+that uses the controls of that picture or a later one, because it would have
+needed bytes that the server has not sent. So all keep the old lateness for
+pictures whose controls come from before it, and use the new one after. The
+server sets the lateness once a round. The message allows changing it during
+one.
+
+**Choosing it.** The server pings each launcher every 250 ms and times the
+answer with its own clock. A round waits until it has five from everyone.
+A byte takes half of its sender's ping plus half of its receiver's. For each
+player the server uses the second slowest of the last 20, which allows for an
+uneven connection but not for a single hiccup. The two slowest players' halves
+plus 10 ms are rounded up to whole pictures of 40 ms, from 1 to 9. Two players
+with 50 ms each get 2.
+
+### Limits
+
+| | |
+| --- | --- |
+| Handshake | 5 seconds, as for FSNP |
+| Received | 16 KiB/s for each connection. Faster than that, the server reads more slowly |
+| Sent | 1,024 messages may wait for each connection. One that falls further behind is dropped |
+| Silence | 10 seconds. A launcher answers every ping, so it is gone |
+| A write | 5 seconds |
+| Never all connected | The link ends after the game launch timeout |
+| Nobody connected | The link ends after 30 seconds, once all have been connected |
+
+The link also ends when the host ends the game or the lobby stops. All
+connections are then closed, which a launcher treats as everyone having left.
+
+Each link is one goroutine that owns its state, with a reader and a writer
+for each connection, as for an [FSNP game](#go-server-design). Logs have byte
+counts, pings and connection times, never contents or tokens.
+
 ## Repository layout
 
 | Path | Responsibility |
@@ -420,6 +542,9 @@ for local builds and tests.
   [Issue #188](https://github.com/pdabel/fs-uae-launcher/issues/188) tracks
   measuring whether the client can process a frame backlog faster than
   real time.
+- **Linked Amigas, designed.** The [server's part](#linked-amigas) is agreed
+  and not built. The [plan](netplay-linked-amigas-plan.md#phases) has its
+  phases.
 
 ## Risks
 
