@@ -95,6 +95,7 @@ class LauncherSettings(object):
         "netplay_feature": "1",
         Option.NETPLAY_HOST_PORT: "",
         "netplay_last_host_server": "",
+        Option.NETPLAY_LINKED_AMIGAS: "",
         Option.NETPLAY_NAME: "",
         Option.NETPLAY_PUBLIC_ADDRESS: "",
         Option.NETPLAY_SERVERS: "",
@@ -174,6 +175,14 @@ class LauncherSettings(object):
             cls.get(Option.NETPLAY_NAME).strip() or get_user_name() or "User"
         )
         return value.encode("utf-8")[:32].decode("utf-8", "ignore")
+
+    @classmethod
+    def linked_amigas_enabled(cls):
+        """Whether to host and join games that link separate Amigas."""
+        value = cls.get(Option.NETPLAY_LINKED_AMIGAS)
+        if not value:
+            value = Option.get(Option.NETPLAY_LINKED_AMIGAS)["default"]
+        return value == "1"
 
     @classmethod
     def get_netplay_host_port(cls):

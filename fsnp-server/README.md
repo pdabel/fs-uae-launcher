@@ -94,7 +94,7 @@ A game created with `"auto_start": true` starts by itself on the ready report th
 
 ### Linked games
 
-In a linked game each player runs their own FS-UAE, and the lobby carries what the Amigas say to each other. FSNP is not involved. The launcher does not use this yet.
+In a linked game each player runs their own FS-UAE, and the lobby carries what the Amigas say to each other. FSNP is not involved. Players choose it in the launcher as [linked Amigas](../docs/netplay-rooms-design.md#linked-amigas).
 
 - `"link": "controls"` at create makes a game for 2 or 3 players a linked one, with [shared controls](../docs/netplay-go-server-design.md#linked-amigas). Anything else is refused with `400`. Without the field it is an FSNP game, as before, and its snapshot and listing have no `link`.
 - To join one, a launcher sends the same `link`, to say that it can run it. Otherwise it gets `409`.

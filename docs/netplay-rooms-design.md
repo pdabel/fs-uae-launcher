@@ -94,17 +94,60 @@ response details.
 
 ## Linked Amigas
 
-A listed game can be one where each player has their own Amiga, joined to
-the others through the lobby. The listing and the session snapshot then
-carry `link`, the kind of link it uses. They omit it for Net Play games.
-The server design has [how it works](netplay-go-server-design.md#linked-amigas).
+Some games join two or three Amigas, each with its own screen. The launcher
+can link them through a lobby, with one FS-UAE for each player.
+
+**The game must support this link.** It is made for games that exchange
+their players' controls as [Nitro 2027's serial version](netplay-linked-amigas-plan.md#what-is-known)
+does. Old null-modem games, such as *Stunt Car Racer*, do not work with it
+yet.
+
+### Set up
+
+**Settings → Net Play → Link Amigas by serial port** is on by default. There
+is no address, port or serial device to set: the launcher joins FS-UAE's
+serial port to the lobby that the game is on. Turned off, the launcher
+neither offers to host these games nor joins them.
+
+The lobby must run an `fsnp-server` that has this type of game. An older one
+refuses to host it, and the activity log says so. In a source checkout,
+`make -C fsnp-server` builds the one that **This computer** uses.
+
+### Play
+
+1. The host loads the game, selects **Net Play → Host game**, and sets
+   **Type** to **Linked Amigas (serial link)** and **Players** to 2 or 3.
+2. The others select **Join**. The Games table marks the game as *linked
+   Amigas*. **Join by ID…** works too.
+3. FS-UAE starts for everyone once all are ready, as in other games.
+4. Every player turns the link on in the game's own menu. The activity log
+   then says *Amigas linked*, with the ping and how many pictures late the
+   controls are used.
+
+Each player uses joystick port 1 of their own Amiga. While a linked game
+runs, a `serial_port` option in the configuration is replaced.
+
+| Activity log | What to do |
+| --- | --- |
+| This lobby is too old for linked Amigas | Update the lobby's `fsnp-server`. |
+| It links separate Amigas, and that is turned off | Turn on the setting above. |
+| Nothing after the game starts | Turn on the link in the game's menu, on every Amiga. |
+| The game is waiting for the network | A connection got slower or uneven. Linking again in the game measures it again. |
+
+### Between launcher and lobby
+
+The listing and the session snapshot carry `link`, the kind of link the
+game uses. They omit it for Net Play games. The server design has
+[how it works](netplay-go-server-design.md#linked-amigas).
 
 - To join, a launcher sends the `link` it can run. One that does not know
   linked games still lists them and offers **Join**, but the lobby refuses it
   with `409`.
 - A lobby from before linked games refuses `link` with `400 unknown field`.
-  The launcher must then say that the lobby is too old. It must not try again
+  The launcher then says that the lobby is too old. It must not try again
   without the field, as it does for `listed`, or it would host a Net Play game.
+- A launcher reads the game's snapshot before it joins, since a player who
+  joins by ID cannot know its type.
 
 ## Security
 
@@ -127,9 +170,9 @@ renders lobby names, player names and game titles as plain text.
 
 The lobby browser, presence, local hosting and automatic start are
 implemented. The [Go design](netplay-go-server-design.md#rollout) tracks
-server rollout and the separate rejoin work. The server can host
-[linked Amigas](#linked-amigas), and the launcher cannot use them yet; see
-[the plan](netplay-linked-amigas-plan.md#phases).
+server rollout and the separate rejoin work. [Linked Amigas](#linked-amigas)
+can be hosted and joined, but have not been played in FS-UAE through the
+launcher yet; see [the plan](netplay-linked-amigas-plan.md#phases).
 
 ## Follow-ups pending feedback
 

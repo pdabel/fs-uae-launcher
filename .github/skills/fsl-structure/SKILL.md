@@ -26,6 +26,7 @@ launcher/
     lobby_client.py             LobbyClient (session API over HTTP), SessionWatcher (long-poll GET /game/{id})
     session.py                  NetplaySession: one game, hosting or joined; push/apply config, report ready, launch
     config_apply.py             Apply a host's config document: allowlist, resolve files by SHA-1
+    link_cable.py               Linked Amigas: joins FS-UAE's serial port to the lobby, on its own thread
     connection_tester.py        Finds which of a game's addresses reaches its server (sets __netplay_host)
     netplay_page.py, lobby_browser_panel.py   The Net Play tab: servers, games, Host game / Join dialogs, activity log
     tests/                      pytest; includes golden and contract tests (conftest.py builds fsnp-server)
@@ -118,6 +119,7 @@ NetplaySession (one game, one worker thread for lobby calls)   [session.py]
             new config_version -> apply_document() -> allowlisted keys set,  [config_apply.py]
             files resolved by SHA-1 -> POST /game/{id}/players/{n}/ready {hash, missing}
   lobby: auto_start game starts once every slot (host's included) is ready for the current version
+  state "running", linked game: LinkCable -> serial_port = tcp://127.0.0.1:PORT, no netplay_* options
   state "running": launch_session_game() -> ConnectionTester's verified address in __netplay_host
                    -> launcher start path -> fs-uae with address, port, password, tag
 

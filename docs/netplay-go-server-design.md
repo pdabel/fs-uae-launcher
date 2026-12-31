@@ -543,9 +543,9 @@ for local builds and tests.
   [Issue #188](https://github.com/pdabel/fs-uae-launcher/issues/188) tracks
   measuring whether the client can process a frame backlog faster than
   real time.
-- **Linked Amigas, server built.** The lobby can host games with
-  [shared controls](#linked-amigas). It is tested with synthetic players
-  only. No launcher uses it yet; the
+- **Linked Amigas, built but not yet played.** The lobby can host games with
+  [shared controls](#linked-amigas), and the launcher hosts and joins them.
+  It is tested with simulated Amigas only, not with FS-UAE; the
   [plan](netplay-linked-amigas-plan.md#phases) has what is left.
 
 ## Risks

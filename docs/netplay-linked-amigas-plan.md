@@ -1,9 +1,11 @@
 # Linked Amigas: a lobby game type for two or three separate Amigas
 
-**Status:** started, 2026-12-31. The server's part of [shared controls](#two-kinds-of-link)
-is [designed](netplay-go-server-design.md#linked-amigas) and built, and the launcher's is
-not. A prototype on one computer runs at full speed with a 100 ms round trip. Some of the
-[first checks](#phase-0-is-it-playable) are still to be made, two computers above all.
+**Status:** started, 2026-12-31. [Shared controls](#two-kinds-of-link) are built in the
+server and the launcher, and [described for players](netplay-rooms-design.md#linked-amigas).
+They are tested with simulated Amigas; **nobody has played a game in FS-UAE through the
+launcher yet**. A prototype on one computer runs at full speed with a 100 ms round trip.
+Some of the [first checks](#phase-0-is-it-playable) are still to be made, two computers
+above all.
 
 Some games join several Amigas, each with its own screen. This plan adds that type of
 game to `fsnp-server --lobby`: each player runs their own FS-UAE, and the lobby
@@ -131,15 +133,15 @@ Everything after the server's `0`, in both directions, is the raw contents of th
 
 ### Launcher
 
-1. The session snapshot says the game is a linked one. The launcher keeps this in a
-   local key, `__netplay_link`, which is neither `sync` nor `checksum`. The config
-   hash and its fixture do not change.
-2. `prepare_config` then leaves out every `netplay_*` option and sets
+1. The session snapshot says the game is a linked one. `Netplay` then makes a
+   `LinkCable` and passes it to `LauncherApp.start_local_game`. No config key says so,
+   and the config hash and its fixture do not change.
+2. `prepare_linked_config` leaves out every `netplay_*` option and sets
    `serial_port = tcp://127.0.0.1:PORT`, on a free port, replacing any the user set.
-3. A new `launcher/netplay/link_cable.py` connects to the lobby and to FS-UAE on a
-   worker thread and works until FS-UAE exits. For shared controls it takes over the
-   Amiga's side of the prototype's `tools/serial_hub.py`; for a cable it passes bytes
-   both ways and reconnects to the lobby if the connection drops.
+3. `launcher/netplay/link_cable.py` connects to the lobby and to FS-UAE on a
+   worker thread and works until FS-UAE exits. For shared controls it has the
+   Amiga's side of the prototype's `tools/serial_hub.py`; for a cable it will pass bytes
+   both ways. It reconnects to the lobby if the connection drops.
 4. The activity log says when each Amiga is linked, the ping and the lateness. If a
    game runs slowly, it says whether pictures waited for the network or the computer
    could not keep up. For a cable it warns if FS-UAE's log contains `9-bit serial
@@ -156,8 +158,9 @@ Each player controls their own Amiga, so both use joystick port 1.
 
 ### User interface
 
-- **Host game** gets a *Type* choice: *Same screen (Net Play)* or *Linked Amigas*, with
-  *Linked Amigas (serial cable)* added in phase 5. It limits the number of players.
+- **Settings → Net Play** has *Link Amigas by serial port*, on by default.
+- **Host game** has a *Type* choice: *Same screen (Net Play)* or *Linked Amigas (serial
+  link)*. Phase 5 adds a third for the raw cable. It limits the number of players.
 - The Games table marks linked games.
 - A note in the dialog: the game itself must support this link, and each player
   chooses it in the game's own menu.
@@ -219,26 +222,33 @@ a linked game; shutdown closes links; requests without `link` behave exactly as 
 
 ### Phase 3: launcher
 
+**Built, except for the check on Windows and macOS.** Two and three simulated Amigas
+play through real links and a real `fsnp-server`, and the prototype's real Amiga driver,
+on an emulated 68000, passes its tests against the launcher's end. On Linux an answer
+took 0.42 ms (median) and 0.73 ms at most, at 25 pictures/s.
+
 | File | Change |
 | --- | --- |
 | `launcher/netplay/lobby_client.py` | `link` on create and join, no fallback |
 | `launcher/netplay/link_cable.py` (new) | Answers the Amiga, and talks to the lobby |
-| `launcher/netplay/netplay.py`, `launcher/launcher_config.py`, `launcher/launcherapp.py` | Start and stop the link; `__netplay_link`; FS-UAE options |
+| `launcher/netplay/netplay.py`, `launcher/launcherapp.py` | Start and stop the link; FS-UAE options |
 
 Tests: the link against fake FS-UAE and lobby sockets, including damaged and repeated
 questions from the Amiga and a drop; prepared config has `serial_port` and no
 `netplay_*`; an FSNP game's prepared config is unchanged; a contract test with two
 Python links through a real `fsnp-server`.
 
-**Check Windows and macOS here**, before the user interface: without `TCP_QUICKACK`
+**Windows and macOS are still to be checked**, before a release: without `TCP_QUICKACK`
 each picture may wait about 40 ms or more for FS-UAE's bytes. If it does, the answers
 are `TCP_NODELAY` in FS-UAE, or a question from the Amiga that fits in one byte.
 
 ### Phase 4: user interface and release
 
-`launcher/netplay/lobby_browser_panel.py` and `lobby_browser.py`, Qt tests in every
-theme, and user documentation with a list of games that have been tried. Then play a
-full race between two homes.
+**Built:** the setting, the *Type* choice, the mark in the Games table, their Qt tests
+and the [player's guide](netplay-rooms-design.md#linked-amigas).
+
+**Left:** play Nitro 2027 through the launcher, first on one computer, then a full race
+between two homes. Then list the games that have been tried in the guide.
 
 ### Phase 5: serial cable
 

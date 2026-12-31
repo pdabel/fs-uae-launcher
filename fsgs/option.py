@@ -312,6 +312,7 @@ class Option(object):
     NES_PORT_4_TYPE = "nes_port_4_type"
     NETPLAY_FEATURE = "netplay_feature"
     NETPLAY_HOST_PORT = "netplay_host_port"
+    NETPLAY_LINKED_AMIGAS = "netplay_linked_amigas"
     NETPLAY_NAME = "netplay_name"
     NETPLAY_PASSWORD = "netplay_password"
     NETPLAY_PORT = "netplay_port"

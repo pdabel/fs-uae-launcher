@@ -2266,6 +2266,15 @@ class TestLaunchAndNetplay(WidgetTestCase):
                             "players": 2,
                             "joined": 1,
                         },
+                        {
+                            "id": "g5",
+                            "title": "Nitro 2027",
+                            "host": "Sam",
+                            "state": "created",
+                            "players": 3,
+                            "joined": 1,
+                            "link": "controls",
+                        },
                     ],
                 }
             )
@@ -2284,7 +2293,7 @@ class TestLaunchAndNetplay(WidgetTestCase):
                 [
                     ("● This computer", "no games"),
                     ("Online: Dave, Paul (you)", ""),
-                    ("● Amiga Friday (netplay.example.net)", "4 games"),
+                    ("● Amiga Friday (netplay.example.net)", "5 games"),
                     ("○ old.example.org", "can't reach it, retrying in 40 s"),
                     ("○ gone.example", "doesn't list games (older server?)"),
                 ],
@@ -2302,19 +2311,27 @@ class TestLaunchAndNetplay(WidgetTestCase):
                 [[row.text(c) for c in range(5)] for row in rows],
                 [
                     ["<b>Bold</b>", "Eve", "1 of 2", "Amiga Friday", ""],
+                    [
+                        "Nitro 2027",
+                        "Sam",
+                        "1 of 3, linked Amigas",
+                        "Amiga Friday",
+                        "",
+                    ],
                     ["Sensible Soccer", "Kim", "1 of 2", "Amiga Friday", ""],
                     ["Speedball 2", "Lee", "2 of 2", "Amiga Friday", "full"],
                     ["Turrican II", "Ash", "running", "Amiga Friday", ""],
                 ],
             )
             self.assertEqual(
-                [row.isDisabled() for row in rows], [False, False, True, True]
+                [row.isDisabled() for row in rows],
+                [False, False, False, True, True],
             )
             self.assertEqual(
                 [games.itemWidget(row, 4) is not None for row in rows],
-                [True, True, False, False],
+                [True, True, True, False, False],
             )
-            games.itemWidget(rows[1], 4).click()
+            games.itemWidget(rows[2], 4).click()
             netplay.join_game.assert_called_once_with(
                 "netplay.example.net",
                 25101,
@@ -2477,7 +2494,7 @@ class TestLaunchAndNetplay(WidgetTestCase):
                 )
                 ask = "launcher.netplay.lobby_browser_panel.HostGameDialog.get"
                 with patch(
-                    ask, return_value=("club.example", 3, False)
+                    ask, return_value=("club.example", 3, False, None)
                 ) as get:
                     panel.host_button.click()
                 title, choices, last = get.call_args.args[1:]
@@ -2491,19 +2508,44 @@ class TestLaunchAndNetplay(WidgetTestCase):
                 )
                 self.assertEqual(last, "club.example")
                 netplay.host_game.assert_called_once_with(
-                    "club.example", 3, False
+                    "club.example", 3, False, None
                 )
 
                 # The dialog itself: the last server, 2 players, listed.
                 dialog = HostGameDialog(
                     panel, "Sensible Soccer", choices, "club.example"
                 )
-                self.assertEqual(dialog.answer(), ("club.example", 2, True))
+                self.assertEqual(
+                    dialog.answer(), ("club.example", 2, True, None)
+                )
                 self.assertEqual(dialog.windowTitle(), "Host Sensible Soccer")
                 dialog.players.setCurrentIndex(2)
                 dialog.listed.setChecked(False)
-                self.assertEqual(dialog.answer(), ("club.example", 4, False))
+                self.assertEqual(
+                    dialog.answer(), ("club.example", 4, False, None)
+                )
+                # Linked Amigas are for 2 or 3 players.
+                dialog.type.setCurrentIndex(1)
+                self.assertEqual(
+                    dialog.type.currentText(), "Linked Amigas (serial link)"
+                )
+                self.assertEqual(dialog.players.count(), 2)
+                self.assertIn("own Amiga and screen", dialog.note.text())
+                dialog.players.setCurrentIndex(1)
+                self.assertEqual(
+                    dialog.answer(), ("club.example", 3, False, "controls")
+                )
+                dialog.type.setCurrentIndex(0)
+                self.assertEqual(dialog.players.count(), 5)
+                self.assertEqual(
+                    dialog.answer(), ("club.example", 3, False, None)
+                )
                 dialog.deleteLater()
+                settings.set("netplay_linked_amigas", "0")
+                dialog = HostGameDialog(panel, "X", choices)
+                self.assertEqual(dialog.type.count(), 1)
+                dialog.deleteLater()
+                settings.set("netplay_linked_amigas", "")
                 dialog = HostGameDialog(panel, "X", choices, "gone.example")
                 self.assertEqual(dialog.answer()[0], LOCAL)
                 dialog.deleteLater()
@@ -2655,6 +2697,7 @@ class TestLaunchAndNetplay(WidgetTestCase):
                     {
                         "netplay_name",
                         "netplay_tag",
+                        "netplay_linked_amigas",
                         "netplay_public_address",
                         "netplay_host_port",
                     },

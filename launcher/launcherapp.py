@@ -415,7 +415,9 @@ class LauncherApp(ApplicationMixin, fsui.Application):
             cls.start_local_game()
 
     @classmethod
-    def start_local_game(cls):
+    def start_local_game(cls, link_cable=None):
+        """link_cable joins the Amiga's serial port to the other players',
+        in a netplay game that links separate Amigas."""
         logger.info("START LOCAL GAME")
         logger.debug(
             f"x_missing_files {LauncherConfig.get('x_missing_files')}"
@@ -453,12 +455,12 @@ class LauncherApp(ApplicationMixin, fsui.Application):
 
         platform_id = LauncherConfig.get(Option.PLATFORM).lower()
         if platform_id in AMIGA_PLATFORMS:
-            cls.start_local_game_amiga()
+            cls.start_local_game_amiga(link_cable)
         else:
             fsui.show_error(f"Unsupported platform: {platform_id or '(none)'}")
 
     @classmethod
-    def start_local_game_amiga(cls):
+    def start_local_game_amiga(cls, link_cable=None):
         # make sure x_kickstart_file is initialized
         LauncherConfig.set_kickstart_from_model()
 
@@ -478,6 +480,8 @@ class LauncherApp(ApplicationMixin, fsui.Application):
 
         config = LauncherConfig.copy()
         prepared_config = cls.prepare_config(config)
+        if link_cable is not None:
+            cls.prepare_linked_config(prepared_config, link_cable.port)
 
         model = LauncherConfig.get("amiga_model")
         if model.startswith("CD32"):
@@ -501,7 +505,7 @@ class LauncherApp(ApplicationMixin, fsui.Application):
 
         from .ui.launcherwindow import LauncherWindow
 
-        task = AmigaLaunchTask(launch_handler)
+        task = AmigaLaunchTask(launch_handler, link_cable)
         dialog = LaunchDialog(
             LauncherWindow.current(), gettext("Launching FS-UAE"), task
         )
@@ -515,6 +519,14 @@ class LauncherApp(ApplicationMixin, fsui.Application):
 
         LauncherConfig.set("__running", "1")
         task.start()
+
+    @staticmethod
+    def prepare_linked_config(config, port):
+        """Give FS-UAE a serial port to link by, in place of its netplay:
+        with netplay_server set, the players would share one Amiga."""
+        for key in [x for x in config.keys() if x.startswith("netplay_")]:
+            del config[key]
+        config["serial_port"] = f"tcp://127.0.0.1:{port}"
 
     @classmethod
     def prepare_config(cls, original_config):
@@ -621,9 +633,18 @@ class LauncherApp(ApplicationMixin, fsui.Application):
 
 
 class AmigaLaunchTask(Task):
-    def __init__(self, launch_handler):
+    def __init__(self, launch_handler, link_cable=None):
         Task.__init__(self, "Amiga Launch Task")
         self.launch_handler = launch_handler
+        self.link_cable = link_cable
 
     def run(self):
-        self.launch_handler.run_sequence()
+        if self.link_cable is None:
+            self.launch_handler.run_sequence()
+            return
+        # Plugged in for as long as FS-UAE runs, however it ends.
+        self.link_cable.start()
+        try:
+            self.launch_handler.run_sequence()
+        finally:
+            self.link_cable.stop()

@@ -39,6 +39,11 @@ from qtpy.QtWidgets import (
 )
 from launcher.i18n import gettext
 from launcher.launcher_settings import LauncherSettings
+from launcher.netplay.link_cable import (
+    LINK_CONTROLS,
+    MAX_LINK_PLAYERS,
+    MIN_LINK_PLAYERS,
+)
 from launcher.netplay.lobby_browser import (
     CONNECTING,
     LOCAL,
@@ -103,8 +108,12 @@ def server_status(server, now):
 
 def game_players(game):
     if game.running:
-        return gettext("running")
-    return gettext("{0} of {1}").format(game.joined, game.players)
+        text = gettext("running")
+    else:
+        text = gettext("{0} of {1}").format(game.joined, game.players)
+    if game.link:
+        text = gettext("{0}, linked Amigas").format(text)
+    return text
 
 
 def game_action(game):
@@ -623,8 +632,8 @@ class LobbyBrowserPanel(QFrame):
         answer = HostGameDialog.get(self, title, choices, last)
         if answer is None:
             return
-        server, players, listed = answer
-        self.netplay.host_game(server, players, listed)
+        server, players, listed, link = answer
+        self.netplay.host_game(server, players, listed, link)
 
     def on_copy_address(self):
         address = self.netplay.local_lobby_address()
@@ -724,9 +733,15 @@ class HostGameDialog(QDialog):
         index = self.server.findData(last)
         self.server.setCurrentIndex(max(index, 0))
         layout.addRow(gettext("Server:"), self.server)
+        self.type = QComboBox()
+        self.type.addItem(gettext("Same screen (Net Play)"), None)
+        if LauncherSettings.linked_amigas_enabled():
+            self.type.addItem(
+                gettext("Linked Amigas (serial link)"), LINK_CONTROLS
+            )
+        self.type.currentIndexChanged.connect(self.update_type)
+        layout.addRow(gettext("Type:"), self.type)
         self.players = QComboBox()
-        for n in range(MIN_PLAYERS, MAX_PLAYERS + 1):
-            self.players.addItem(str(n), n)
         layout.addRow(gettext("Players:"), self.players)
         self.listed = QCheckBox(gettext("List this game"))
         self.listed.setChecked(True)
@@ -737,10 +752,10 @@ class HostGameDialog(QDialog):
             )
         )
         layout.addRow(self.listed)
-        note = plain_label(
-            gettext("Starts when every player has joined and is ready.")
-        )
-        layout.addRow(note)
+        self.note = plain_label()
+        self.note.setWordWrap(True)
+        layout.addRow(self.note)
+        self.update_type()
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok
             | QDialogButtonBox.StandardButton.Cancel
@@ -752,16 +767,37 @@ class HostGameDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addRow(buttons)
 
+    def update_type(self, _index=None):
+        """Offer the players that this type of game can have, keeping the
+        number that was chosen if it can."""
+        link = self.type.currentData()
+        chosen = self.players.currentData()
+        fewest, most = MIN_PLAYERS, MAX_PLAYERS
+        note = gettext("Starts when every player has joined and is ready.")
+        if link:
+            fewest, most = MIN_LINK_PLAYERS, MAX_LINK_PLAYERS
+            note += " " + gettext(
+                "Each player has their own Amiga and screen. The game must "
+                "support this link: every player turns it on in the game's "
+                "own menu."
+            )
+        self.players.clear()
+        for count in range(fewest, most + 1):
+            self.players.addItem(str(count), count)
+        self.players.setCurrentIndex(max(self.players.findData(chosen), 0))
+        self.note.setText(note)
+
     def answer(self):
         return (
             self.server.currentData(),
             self.players.currentData(),
             self.listed.isChecked(),
+            self.type.currentData(),
         )
 
     @staticmethod
     def get(parent, title, servers, last=None):
-        """(server key, players, listed), or None if cancelled."""
+        """(server key, players, listed, link), or None if cancelled."""
         dialog = HostGameDialog(parent, title, servers, last)
         try:
             if dialog.exec():
