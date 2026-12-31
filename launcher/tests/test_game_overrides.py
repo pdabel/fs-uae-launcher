@@ -5,11 +5,13 @@ from unittest.mock import Mock
 import pytest
 
 from fsgs.amiga.amigacontext import AmigaContext
+from fsgs.amiga.configwriter import ConfigWriter
 from fsgs.Config import Config
 from launcher.game_overrides import GameOverrideStore
 from launcher.launcherapp import LauncherApp
 from launcher.launcher_config import LOCAL_DISPLAY_OPTIONS, LauncherConfig
 from launcher.launcher_settings import LauncherSettings
+from launcher.option import Option
 
 
 @pytest.fixture
@@ -318,6 +320,8 @@ def test_prepare_config_applies_sparse_overrides_after_global_settings(
             "monitor": "global-display",
             "video_sync": "1",
             "scale": "global-scale",
+            Option.LAUNCHER_SHOW_EDITOR: "1",
+            Option.QUICK_SETTINGS_OPTIONS: "scanlines",
         }.items(),
     )
     monkeypatch.setattr(
@@ -335,6 +339,162 @@ def test_prepare_config_applies_sparse_overrides_after_global_settings(
     assert prepared["monitor"] == "saved-display"
     assert prepared["video_sync"] == "1"
     assert prepared["scale"] == "global-scale"
+    generated_config = ConfigWriter(prepared).create_fsuae_config()
+    assert "video_sync = 1" in generated_config
+    written_keys = {line.partition(" = ")[0] for line in generated_config}
+    assert {
+        Option.LAUNCHER_SHOW_EDITOR,
+        Option.QUICK_SETTINGS_OPTIONS,
+    }.isdisjoint(written_keys)
+
+
+@pytest.mark.parametrize(
+    ("game_config_values", "expected_mapping"),
+    [
+        ({}, "action_key_alt_left"),
+        (
+            {Option.KEYBOARD_KEY_RALT: "action_key_alt_right"},
+            "action_key_alt_right",
+        ),
+        ({Option.KEYBOARD_KEY_RALT: ""}, ""),
+    ],
+)
+def test_keyboard_settings_reach_generated_config(
+    monkeypatch, game_config_values, expected_mapping
+):
+    monkeypatch.setattr(
+        LauncherSettings,
+        "items",
+        lambda: {
+            Option.KEYBOARD_KEY_RALT: "action_key_alt_left",
+            Option.MODIFIER_KEY: "key_lsuper",
+        }.items(),
+    )
+    monkeypatch.setattr(
+        LauncherConfig, "get_game_overrides", lambda: game_config_values
+    )
+    monkeypatch.setattr(
+        "launcher.devicemanager.DeviceManager.get_devices_for_ports",
+        lambda config: [SimpleNamespace(id="none") for _ in range(4)],
+    )
+
+    prepared = LauncherApp.prepare_config(game_config_values)
+    assert prepared[Option.KEYBOARD_KEY_RALT] == expected_mapping
+    generated_config = ConfigWriter(prepared).create_fsuae_config()
+    assert "modifier_key = key_lsuper" in generated_config
+    assert [
+        line
+        for line in generated_config
+        if line.startswith("keyboard_key_ralt =")
+    ] == (
+        [f"keyboard_key_ralt = {expected_mapping}"] if expected_mapping else []
+    )
+
+
+@pytest.mark.parametrize(
+    ("game_config_values", "expected_percentages"),
+    [
+        ({}, ["scanlines_dark = 0", "scanlines_light = 25"]),
+        (
+            {Option.SCANLINES_DARK: "100", Option.SCANLINES_LIGHT: "0"},
+            ["scanlines_dark = 100", "scanlines_light = 0"],
+        ),
+        ({Option.SCANLINES_DARK: "", Option.SCANLINES_LIGHT: ""}, []),
+    ],
+)
+def test_scanline_percentages_reach_generated_config(
+    monkeypatch, game_config_values, expected_percentages
+):
+    monkeypatch.setattr(
+        LauncherSettings,
+        "items",
+        lambda: {
+            Option.SCANLINES_DARK: "0",
+            Option.SCANLINES_LIGHT: "25",
+        }.items(),
+    )
+    monkeypatch.setattr(
+        LauncherConfig, "get_game_overrides", lambda: game_config_values
+    )
+    monkeypatch.setattr(
+        "launcher.devicemanager.DeviceManager.get_devices_for_ports",
+        lambda config: [SimpleNamespace(id="none") for _ in range(4)],
+    )
+
+    prepared = LauncherApp.prepare_config(game_config_values)
+    generated_config = ConfigWriter(prepared).create_fsuae_config()
+    assert [
+        line
+        for line in generated_config
+        if line.partition(" = ")[0]
+        in {Option.SCANLINES_DARK, Option.SCANLINES_LIGHT}
+    ] == expected_percentages
+
+
+def test_screenshot_settings_reach_generated_config(monkeypatch):
+    # A folder with spaces and an explicit mask must pass through untouched.
+    monkeypatch.setattr(
+        LauncherSettings,
+        "items",
+        lambda: {
+            Option.SCREENSHOTS_OUTPUT_DIR: "/home/me/My Shots",
+            Option.SCREENSHOTS_OUTPUT_MASK: "5",
+        }.items(),
+    )
+    monkeypatch.setattr(LauncherConfig, "get_game_overrides", lambda: {})
+    monkeypatch.setattr(
+        "launcher.devicemanager.DeviceManager.get_devices_for_ports",
+        lambda config: [SimpleNamespace(id="none") for _ in range(4)],
+    )
+
+    prepared = LauncherApp.prepare_config({})
+    generated_config = ConfigWriter(prepared).create_fsuae_config()
+    assert "screenshots_output_dir = /home/me/My Shots" in generated_config
+    assert "screenshots_output_mask = 5" in generated_config
+
+
+@pytest.mark.parametrize(
+    ("game_config_values", "expected"),
+    [
+        ({}, ["cpu_idle = 0", "fade_in_duration = 0", "warp_mode = 1"]),
+        (
+            {Option.FADE_IN_DURATION: "750", Option.CPU_IDLE: "7"},
+            ["cpu_idle = 7", "fade_in_duration = 750", "warp_mode = 1"],
+        ),
+        (
+            {Option.WARP_MODE: "", Option.FADE_IN_DURATION: ""},
+            ["cpu_idle = 0"],
+        ),
+    ],
+)
+def test_advanced_picker_options_reach_generated_config(
+    monkeypatch, game_config_values, expected
+):
+    # An explicit 0 for an integer is a real value; an empty game value drops
+    # the global one.
+    monkeypatch.setattr(
+        LauncherSettings,
+        "items",
+        lambda: {
+            Option.WARP_MODE: "1",
+            Option.FADE_IN_DURATION: "0",
+            Option.CPU_IDLE: "0",
+        }.items(),
+    )
+    monkeypatch.setattr(
+        LauncherConfig, "get_game_overrides", lambda: game_config_values
+    )
+    monkeypatch.setattr(
+        "launcher.devicemanager.DeviceManager.get_devices_for_ports",
+        lambda config: [SimpleNamespace(id="none") for _ in range(4)],
+    )
+
+    prepared = LauncherApp.prepare_config(game_config_values)
+    generated_config = ConfigWriter(prepared).create_fsuae_config()
+    picked = {Option.WARP_MODE, Option.FADE_IN_DURATION, Option.CPU_IDLE}
+    assert [
+        line for line in generated_config if line.partition(" = ")[0] in picked
+    ] == expected
 
 
 def test_cli_values_override_saved_game_values(monkeypatch):

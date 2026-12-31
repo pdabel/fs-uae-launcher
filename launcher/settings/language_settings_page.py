@@ -11,13 +11,13 @@ class LanguageSettingsPage(SettingsPage):
         self.add_header(title)
 
         hori_layout = fsui.HorizontalLayout()
-        self.layout.add(hori_layout, fill=True)
-        hori_layout.add(fsui.Label(self, gettext("Language:")))
+        self.content_layout.add(hori_layout, fill=True)
+        hori_layout.add(fsui.Label(self.content_parent, gettext("Language:")))
         hori_layout.add_spacer(0, expand=True)
-        self.language_choice = LanguageSettingChoice(self)
+        self.language_choice = LanguageSettingChoice(self.content_parent)
         hori_layout.add(self.language_choice)
 
-        self.layout.add_spacer(20)
+        self.content_layout.add_spacer(20)
 
         information = ""
         information += gettext(
@@ -25,18 +25,21 @@ class LanguageSettingsPage(SettingsPage):
             "based on information from the operating system (or English, "
             "if a supported language is not detected)."
         )
-        self.layout.add(fsui.MultiLineLabel(self, information, 640))
+        self.content_layout.add(
+            fsui.MultiLineLabel(self.content_parent, information, 640)
+        )
 
         label = fsui.Label(
-            self, "You can help translate FS-UAE on crowdin.net:"
+            self.content_parent,
+            "You can help translate FS-UAE on crowdin.net:",
         )
-        self.layout.add(label, margin_top=20)
+        self.content_layout.add(label, margin_top=20)
         label = fsui.URLLabel(
-            self,
+            self.content_parent,
             "https://crowdin.com/project/fs-uae",
             "https://crowdin.com/project/fs-uae",
         )
-        self.layout.add(label, margin_top=5)
+        self.content_layout.add(label, margin_top=5)
 
 
 class LanguageSettingChoice(fsui.Choice):

@@ -13,7 +13,7 @@ class PluginsSettingsPage(SettingsPage):
         super().__init__(parent)
         self.add_header(gettext("Plugins"))
 
-        self.list_view = fsui.ListView(self)
+        self.list_view = fsui.ListView(self.content_parent)
         self.list_view.set_min_height(140)
         image = fsui.Image("workspace:res/16x16/settings.png")
         plugin_manager = PluginManager.instance()
@@ -23,4 +23,4 @@ class PluginsSettingsPage(SettingsPage):
                 text += " - " + gettext("This plugin is outdated").upper()
             logger.debug(f"{text}")
             self.list_view.add_item(text, icon=image)
-        self.layout.add(self.list_view, fill=True, expand=True)
+        self.content_layout.add(self.list_view, fill=True, expand=True)

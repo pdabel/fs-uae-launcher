@@ -23,6 +23,15 @@ from launcher.settings.whdload_settings_page import WHDLoadSettingsPage
 from launcher.ui.pageddialog import PagedDialog
 
 SPACE = ""
+# Room to leave for the window frame, whose size is unknown before it shows.
+TITLE_BAR_HEIGHT = 40
+
+
+class _FooterNote(fsui.Label):
+    """Clipped in a narrow window, so that it cannot widen the page."""
+
+    def get_min_width(self):
+        return 0
 
 
 class SettingsDialog(PagedDialog):
@@ -128,17 +137,29 @@ class SettingsDialog(PagedDialog):
         defaults_button.activated.connect(self.__defaults_activated)
         self.button_layout.insert(0, defaults_button, fill=True)
 
-        defaults_label = fsui.Label(
+        defaults_label = _FooterNote(
             self, gettext("Choices marked with (*) is the default setting")
         )
-        self.button_layout.insert(1, defaults_label, margin_left=20)
+        # The large share leaves next to nothing for the spacer that some
+        # themes put before their Close button.
+        self.button_layout.insert(
+            1, defaults_label, margin_left=20, expand=100
+        )
 
         if fsui.theme_variant == "modern":
-            self.set_size((1000, 720))
+            width, height = 1000, 720
         elif fsui.theme_variant in ("windows311", "workbench"):
-            self.set_size((1100, 720))
+            width, height = 1100, 720
         else:
-            self.set_size((940, 560))
+            width, height = 940, 560
+        # Fit a small screen, title bar included; the pages scroll.
+        available = self.real_window().screen().availableGeometry()
+        self.set_size(
+            (
+                min(width, available.width()),
+                min(height, available.height() - TITLE_BAR_HEIGHT),
+            )
+        )
 
         self.closed.connect(self.__closed)
         self.page_changed.connect(self.__page_changed)

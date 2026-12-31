@@ -1,3 +1,5 @@
+from html import escape
+
 import fsui
 from fsbc.application import app
 from launcher.i18n import gettext
@@ -6,9 +8,25 @@ from launcher.launcher_settings import LauncherSettings
 from launcher.option import Option
 from launcher.settings.override_warning import OverrideWarning
 from launcher.ui.HelpButton import HelpButton
+from launcher.ui.behaviors.settingsbehavior import SettingsBehavior
 
 
 class OptionUI(object):
+    @staticmethod
+    def has_value_control(option):
+        option_type = option["type"].lower()
+        if option_type == "choice":
+            return bool(option.get("values"))
+        if option_type == "integer":
+            if "min" not in option or "max" not in option:
+                return False
+            try:
+                int(option["default"])
+            except (TypeError, ValueError):
+                return False
+            return True
+        return option_type in {"boolean", "string"}
+
     @classmethod
     def create_group(
         cls,
@@ -97,6 +115,31 @@ class OptionUI(object):
                     return gettext(item_label)
             return value or gettext("Default")
 
+        def integer_display_value(value):
+            """The whole number to show for a saved value. Used for global
+            and per-game controls, so that both show the same number."""
+            try:
+                # Percentages saved before the whole-number field may be
+                # fractional. Round the display and keep the saved value.
+                number = (
+                    round(float(value)) if option.get("suffix") else int(value)
+                )
+            except (OverflowError, TypeError, ValueError):
+                number = int(option["default"])
+            return max(option["min"], min(option["max"], number))
+
+        def rounding_note(value):
+            """Tell the user when a percentage is not shown as saved."""
+            if (
+                not option.get("suffix")
+                or not value
+                or value == str(integer_display_value(value))
+            ):
+                return ""
+            return gettext(
+                "Saved value is {value}. Editing uses whole percentages."
+            ).format(value=value)
+
         def refresh_per_game_widget():
             nonlocal current_value, game_enabled
             if not per_game or not hasattr(group, "value_control"):
@@ -111,12 +154,11 @@ class OptionUI(object):
                 group.default_checkbox.set_enabled(game_enabled)
             if hasattr(group, "reset_button"):
                 group.reset_button.set_enabled(game_enabled)
-            group.value_control.set_tooltip(
-                gettext(
-                    "Per-game setting. Choose Default to use the game "
-                    "configuration or launcher default."
-                )
+            per_game_tooltip = gettext(
+                "Per-game setting. Choose Default to use the game "
+                "configuration or launcher default."
             )
+            group.value_control.set_tooltip(per_game_tooltip)
             overrides = LauncherConfig.get_game_overrides()
             base_value = LauncherConfig.get_game_base_value(name)
             if not game_enabled:
@@ -148,17 +190,18 @@ class OptionUI(object):
                 with group.value_control.changed.inhibit:
                     group.value_control.set_text(effective_value)
             elif option["type"].lower() == "integer":
-                try:
-                    effective_integer = int(effective_value)
-                except (TypeError, ValueError):
-                    effective_integer = int(option["default"])
-                effective_integer = max(
-                    option["min"],
-                    min(option["max"], effective_integer),
-                )
                 inherited = name not in overrides and not base_value
                 with group.value_control.changed.inhibit:
-                    group.value_control.set_value(effective_integer)
+                    group.value_control.set_value(
+                        integer_display_value(effective_value)
+                    )
+                note = rounding_note(effective_value)
+                if note:
+                    # Saved values are shown as typed, never as markup.
+                    group.value_control.set_tooltip(
+                        f"<p>{escape(per_game_tooltip)}</p>"
+                        f"<p>{escape(note)}</p>"
+                    )
                 with group.default_checkbox.changed.inhibit:
                     group.default_checkbox.check(inherited)
                 group.value_control.set_enabled(game_enabled and not inherited)
@@ -252,7 +295,7 @@ class OptionUI(object):
             choice_values.append(("0", gettext("Off")))
 
         elif option["type"].lower() == "choice":
-            for i, value in enumerate(option["values"]):
+            for value in option["values"]:
                 if option["default"] == value[0]:
                     default_desc = gettext(default_tmpl).format(
                         gettext(value[1])
@@ -260,6 +303,8 @@ class OptionUI(object):
                     break
             else:
                 default_desc = gettext("Default")
+            if "default_label" in option:
+                default_desc = gettext(option["default_label"])
             choice_values.append(
                 (
                     inherit_value if per_game else "",
@@ -322,27 +367,32 @@ class OptionUI(object):
                     "default"
                 ] = font.pointSize()
 
-            current_int = int(option["default"])
-            if current:
-                try:
-                    current_int = int(current)
-                except ValueError:
-                    pass
-            current_int = max(option["min"], min(option["max"], current_int))
+            default_value = int(option["default"])
+            suffix = option.get("suffix", "")
+
             check_box = fsui.CheckBox(
                 group,
                 gettext("Default" if not per_game else "Game Default"),
             )
             spin_ctrl = fsui.SpinCtrl(
-                group, option["min"], option["max"], current_int
+                group,
+                option["min"],
+                option["max"],
+                integer_display_value(current),
             )
+            if suffix:
+                spin_ctrl.widget().setSuffix(suffix)
+                spin_ctrl.widget().setAccessibleName(
+                    description or option["description"]
+                )
             if current == "":
                 check_box.check()
                 spin_ctrl.disable()
 
             def on_checkbox():
                 if check_box.is_checked():
-                    spin_ctrl.set_value(int(option["default"]))
+                    with spin_ctrl.changed.inhibit:
+                        spin_ctrl.set_value(default_value)
                     spin_ctrl.disable()
                     clear_value()
                 else:
@@ -356,6 +406,21 @@ class OptionUI(object):
                 set_value(str(val))
 
             spin_ctrl.on_changed = on_spin
+            if not per_game:
+
+                def on_integer_setting(key, value):
+                    with check_box.changed.inhibit, spin_ctrl.changed.inhibit:
+                        check_box.check(value == "")
+                        spin_ctrl.set_value(integer_display_value(value))
+                        spin_ctrl.set_enabled(value != "")
+                    if suffix:
+                        note = rounding_note(value)
+                        spin_ctrl.set_tooltip(
+                            f"<span>{escape(note)}</span>" if note else ""
+                        )
+
+                spin_ctrl.on_settings = on_integer_setting
+                SettingsBehavior(spin_ctrl, [name])
             if not expand:
                 group.layout.add_spacer(0, expand=True)
             group.layout.add(check_box)
@@ -408,6 +473,35 @@ class OptionUI(object):
                         choice.set_index(i)
                         break
                 choice.on_changed = on_changed
+                if not per_game and option.get("preserve_custom"):
+                    custom_index = len(choice_values)
+
+                    def on_settings(key, value):
+                        # Keep a legacy value available while it is saved.
+                        # Removing its row or selecting a value can emit a
+                        # change signal, so inhibit writes during refresh.
+                        with choice.changed.inhibit:
+                            if len(choice_values) > custom_index:
+                                choice.remove_item(custom_index)
+                                choice_values.pop()
+                            selected_index = next(
+                                (
+                                    index
+                                    for index, (item_value, _) in enumerate(
+                                        choice_values
+                                    )
+                                    if item_value == value
+                                ),
+                                custom_index,
+                            )
+                            if selected_index == custom_index:
+                                label = gettext("Custom value")
+                                choice_values.append((value, label))
+                                choice.add_item(label)
+                            choice.set_index(selected_index)
+
+                    choice.on_settings = on_settings
+                    SettingsBehavior(choice, [name])
             if thin or expand:
                 group.layout.add(choice, expand=True)
             else:
@@ -429,7 +523,6 @@ class OptionUI(object):
                 on_per_game_config,
             )
             from launcher.ui.behaviors.configbehavior import ConfigBehavior
-            from launcher.ui.behaviors.settingsbehavior import SettingsBehavior
 
             ConfigBehavior(
                 group.game_state_label,
@@ -439,8 +532,8 @@ class OptionUI(object):
             refresh_per_game_widget()
 
         if help_button:
-            option_url = "https://fs-uae.net/docs/options/" + name.replace(
-                "_", "-"
+            option_url = option.get("help_url") or (
+                "https://fs-uae.net/docs/options/" + name.replace("_", "-")
             )
             group.help_button = HelpButton(parent, option_url)
             group.layout.add(group.help_button, margin_left=10)

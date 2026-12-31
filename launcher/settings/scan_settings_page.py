@@ -13,9 +13,9 @@ class ScanSettingsPage(SettingsPage):
         title = gettext("File Database")
         self.add_header(title)
 
-        self.layout.add(
+        self.content_layout.add(
             fsui.MultiLineLabel(
-                self,
+                self.content_parent,
                 gettext(
                     "Choose what folders you want to scan for Amiga " "files"
                 ),
@@ -23,8 +23,8 @@ class ScanSettingsPage(SettingsPage):
             fill=True,
             margin_bottom=10,
         )
-        self.scan_paths_group = ScanPathsGroup(self)
-        self.layout.add(self.scan_paths_group, fill=True, expand=True)
+        self.scan_paths_group = ScanPathsGroup(self.content_parent)
+        self.content_layout.add(self.scan_paths_group, fill=True, expand=True)
 
         # For reset to defaults function
         self.options_on_page.add(Option.SEARCH_PATH)

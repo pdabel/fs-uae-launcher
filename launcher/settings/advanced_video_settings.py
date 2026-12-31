@@ -21,7 +21,7 @@ class AdvancedVideoSettingsPage(SettingsPage):
         self.add_option(Option.TEXTURE_FORMAT)
 
         self.sync_method_label = fsui.MultiLineLabel(
-            self,
+            self.content_parent,
             gettext(
                 "Depending on your OS and OpenGL drivers, video synchronization "
                 "can use needlessly much CPU (esp. applies to "
@@ -30,5 +30,7 @@ class AdvancedVideoSettingsPage(SettingsPage):
             ),
             640,
         )
-        self.layout.add(self.sync_method_label, fill=True, margin_top=20)
+        self.content_layout.add(
+            self.sync_method_label, fill=True, margin_top=20
+        )
         self.sync_method_group = self.add_option(Option.VIDEO_SYNC_METHOD)
