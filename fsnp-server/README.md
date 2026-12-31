@@ -17,7 +17,7 @@ docker run -d --name fs-uae-netplay -p 25101:25101 ghcr.io/pdabel/fs-uae-netplay
 
 Tags: `latest` is the newest release, `<version>` a specific one (`3.2.0`, without the `v`), and `edge` the current `main`, which is never `latest`. Each runs on `linux/amd64`, `linux/arm64` and `linux/arm/v7`, so a Raspberry Pi can host a lobby.
 
-That's the only port: the HTTP API and every game share **25101**. The server looks at the first four bytes of each connection. HTTP goes to the API, `PING` gets `PONG` (the launcher's connection test), and an FSNP handshake goes to the game its password names. So behind a router you forward one TCP port, not a range.
+That's the only port: the HTTP API and every game share **25101**. The server looks at the first four bytes of each connection. HTTP goes to the API, `PING` gets `PONG` (the launcher's connection test), an FSNP handshake goes to the game its password names, and `FSLK` plugs a player into a [linked game](#linked-games). So behind a router you forward one TCP port, not a range.
 
 Players add `lobby.example.org` (or `host:port`, if it isn't on 25101) to their lobby servers in the launcher's Settings → Net Play. Their Net Play tab then shows its listed games. **Host game** creates one there, **Join** takes a slot, and the game starts by itself once every player is ready. Set `LOBBY_NAME` to give the lobby a name in their lists, and `PRESENCE=1` to show them who else is browsing it.
 
@@ -73,10 +73,10 @@ If the host's local checksum does not match the lobby document after applying it
 When applying the host's config changes a sync value, the updated config is published even if media is missing; unresolved media hashes remain in the document until changed by the host.
 
 ```
-POST   /game                          {players, password, tag, keys:{sync, checksum}, listed, title, auto_start}
+POST   /game                          {players, password, tag, keys:{sync, checksum}, listed, title, auto_start, link}
   201  {id, password, players, port, addresses, host_token, slot: 0, player_token}
-GET    /game/{id}[?since=revision]    snapshot (with title, listed, auto_start); with since, waits up to 25 s for a change
-POST   /game/{id}/players             {tag} → 201 {slot, player_token}; 409 when full
+GET    /game/{id}[?since=revision]    snapshot (with title, listed, auto_start, link); with since, waits up to 25 s for a change
+POST   /game/{id}/players             {tag, link} → 201 {slot, player_token}; 409 when full, or without a linked game's link
 DELETE /game/{id}/players/{n}         slot or host: free a slot
 PUT    /game/{id}/config              host: {config:{key: value}} → {config_version, hash}
 POST   /game/{id}/players/{n}/ready   slot: {config_version, hash, missing:{key: sha1}}
@@ -90,7 +90,17 @@ errors {"error": "…"}: 400 invalid, 403 wrong token, 404 no game or slot,
 
 A game created with `"auto_start": true` starts by itself on the ready report that makes every slot claimed and ready for the current config. That includes the host's own slot, so a joiner can't start a config the host didn't set. Without the field the host calls `start`, as before.
 
-`POST /lobby` is what the launcher's Net Play browser polls. It lists the games created with `"listed": true`, from creation until they end: each one's `id`, `title`, `host` (slot 0's tag), `state`, `players`, `joined` and `created`. It carries no passwords, tokens, configs or addresses; joining still goes through `POST /game/{id}/players`. A game is unlisted when `listed` is absent, so older launchers' games stay private. The lobby's `id` is random per run, so a launcher that reaches one lobby at two addresses can tell. With `--presence`, a caller that sends a `member` (a random id per launcher run) and a `name` counts as online while it has a poll open or had one answered in the last 35 s, and `online` lists those names. Without it, `presence` is `false`, `online` is absent and `member` and `name` are ignored. At most 256 members are tracked; past that, `503`. See [the lobby browser guide](../docs/netplay-rooms-design.md).
+`POST /lobby` is what the launcher's Net Play browser polls. It lists the games created with `"listed": true`, from creation until they end: each one's `id`, `title`, `host` (slot 0's tag), `state`, `players`, `joined` and `created`, and `link` for a linked game. It carries no passwords, tokens, configs or addresses; joining still goes through `POST /game/{id}/players`. A game is unlisted when `listed` is absent, so older launchers' games stay private. The lobby's `id` is random per run, so a launcher that reaches one lobby at two addresses can tell. With `--presence`, a caller that sends a `member` (a random id per launcher run) and a `name` counts as online while it has a poll open or had one answered in the last 35 s, and `online` lists those names. Without it, `presence` is `false`, `online` is absent and `member` and `name` are ignored. At most 256 members are tracked; past that, `503`. See [the lobby browser guide](../docs/netplay-rooms-design.md).
+
+### Linked games
+
+In a linked game each player runs their own FS-UAE, and the lobby carries what the Amigas say to each other. FSNP is not involved. The launcher does not use this yet.
+
+- `"link": "controls"` at create makes a game for 2 or 3 players a linked one, with [shared controls](../docs/netplay-go-server-design.md#linked-amigas). Anything else is refused with `400`. Without the field it is an FSNP game, as before, and its snapshot and listing have no `link`.
+- To join one, a launcher sends the same `link`, to say that it can run it. Otherwise it gets `409`.
+- Config, ready reports, start and end are the same. Once the game is `running`, each launcher connects to the same port and sends `FSLK`, the version `1`, its slot (one byte), the game ID and its player token. The answer is one byte: `0` accepted, `1` unsupported version, `2` refused. The [design](../docs/netplay-go-server-design.md#the-link-connection) has the messages that follow, and the limits.
+- The game ends when the host ends it, when not all players have connected within `--game-launch-timeout`, or 30 seconds after the last one has gone. A player whose connection drops can connect again.
+- The log has each connection's byte counts and round trips, never what was sent.
 
 ## With Docker Compose
 

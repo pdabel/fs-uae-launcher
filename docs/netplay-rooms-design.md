@@ -127,8 +127,9 @@ renders lobby names, player names and game titles as plain text.
 
 The lobby browser, presence, local hosting and automatic start are
 implemented. The [Go design](netplay-go-server-design.md#rollout) tracks
-server rollout and the separate rejoin work. Linked Amigas are designed and
-not built; see [the plan](netplay-linked-amigas-plan.md#phases).
+server rollout and the separate rejoin work. The server can host
+[linked Amigas](#linked-amigas), and the launcher cannot use them yet; see
+[the plan](netplay-linked-amigas-plan.md#phases).
 
 ## Follow-ups pending feedback
 

@@ -9,6 +9,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/pdabel/fs-uae-launcher/fsnp-server/internal/link"
 )
 
 const (
@@ -50,6 +52,7 @@ type ListedGame struct {
 	Players int       `json:"players"`
 	Joined  int       `json:"joined"`
 	Created time.Time `json:"created"`
+	Link    link.Kind `json:"link,omitempty"` // absent for an FSNP game
 }
 
 // member is one launcher browsing the listing, for presence. It is online
@@ -106,6 +109,7 @@ func (l *Lobby) listingLocked() Listing {
 			Players: e.players,
 			Joined:  joined,
 			Created: e.created,
+			Link:    e.link,
 		})
 	}
 	sort.Slice(listing.Games, func(i, j int) bool {

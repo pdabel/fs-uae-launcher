@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/pdabel/fs-uae-launcher/fsnp-server/internal/link"
 )
 
 // maxBodyBytes caps a session API request body. A full config is a few
@@ -28,7 +30,7 @@ var longPollWait = 25 * time.Second
 //	DELETE /game/{id}/players/{n}        free a slot (its token or the host's)
 //	PUT    /game/{id}/config             host: replace the config document
 //	POST   /game/{id}/players/{n}/ready  slot n: what applying it produced
-//	POST   /game/{id}/start              host: route and run the FSNP game
+//	POST   /game/{id}/start              host: route and run the game
 //	                                     (an auto_start game does this itself)
 //	DELETE /game/{id}                    host: end it
 //	POST   /lobby                        listed games; long-polls past revision
@@ -120,7 +122,8 @@ func (l *Lobby) waitSnapshot(ctx context.Context, id string, since uint64, wait 
 }
 
 type joinRequest struct {
-	Tag string `json:"tag"`
+	Tag  string    `json:"tag"`
+	Link link.Kind `json:"link"` // the kind of link the launcher can run, if any
 }
 
 type joined struct {
@@ -133,7 +136,7 @@ func (l *Lobby) handleJoin(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	n, token, err := l.joinSession(r.PathValue("id"), req.Tag)
+	n, token, err := l.joinSession(r.PathValue("id"), req.Tag, req.Link)
 	if err != nil {
 		writeSessionError(w, err)
 		return
@@ -289,7 +292,7 @@ func writeSessionError(w http.ResponseWriter, err error) {
 		status = http.StatusNotFound
 	case errors.Is(err, errStarted), errors.Is(err, errSlotsFull), errors.Is(err, errNoConfig),
 		errors.Is(err, errStale), errors.Is(err, errNotReady), errors.Is(err, errHostSlot),
-		errors.Is(err, ErrPasswordInUse):
+		errors.Is(err, errNeedsLink), errors.Is(err, ErrPasswordInUse):
 		status = http.StatusConflict
 	case errors.Is(err, ErrFull), errors.Is(err, ErrClosed), errors.Is(err, ErrTooManyMembers):
 		status = http.StatusServiceUnavailable

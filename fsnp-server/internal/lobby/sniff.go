@@ -13,6 +13,7 @@ import (
 
 	"github.com/pdabel/fs-uae-launcher/fsnp-server/internal/fsnp"
 	"github.com/pdabel/fs-uae-launcher/fsnp-server/internal/game"
+	"github.com/pdabel/fs-uae-launcher/fsnp-server/internal/link"
 )
 
 const (
@@ -44,9 +45,9 @@ var (
 
 // Serve accepts connections on ln until ctx is cancelled or Accept fails,
 // dispatching each on its first four bytes: "FSNP" is routed to a game,
-// "PING" gets "PONG", anything else is handed to the HTTP API. On return
-// every game has been stopped and the HTTP server shut down; a lobby is not
-// reusable after Serve.
+// "FSLK" to a linked game, "PING" gets "PONG", anything else is handed to
+// the HTTP API. On return every game has been stopped and the HTTP server
+// shut down; a lobby is not reusable after Serve.
 func (l *Lobby) Serve(ctx context.Context, ln net.Listener) error {
 	hl := newConnListener(ln.Addr())
 	srv := &http.Server{
@@ -130,6 +131,8 @@ func (l *Lobby) dispatch(nc net.Conn, hl *connListener) {
 		_ = nc.Close()
 	case string(buf[:4]) == "FSNP":
 		l.route(nc, buf)
+	case string(buf[:4]) == link.Magic:
+		l.routeLink(nc)
 	default:
 		// http.Server sets its own deadlines from here on.
 		_ = nc.SetReadDeadline(time.Time{})
@@ -174,6 +177,32 @@ func (l *Lobby) route(nc net.Conn, buf [fsnp.HandshakeSize]byte) {
 		return
 	}
 	g.HandleJoin(nc, hs)
+}
+
+// routeLink reads the rest of a link's handshake and plugs the connection
+// into its game. Whatever is wrong with the game, slot or token gets the same
+// answer, so that asking doesn't tell which games exist.
+func (l *Lobby) routeLink(nc net.Conn) {
+	log := l.log.With("addr", nc.RemoteAddr().String())
+	hs, err := link.ReadHandshake(nc)
+	if errors.Is(err, link.ErrVersion) {
+		log.Warn("link handshake failed", "err", err)
+		link.Refuse(nc, link.AnswerUnsupported)
+		return
+	}
+	if err != nil {
+		log.Warn("link handshake failed", "err", err)
+		_ = nc.Close()
+		return
+	}
+	running := l.lookupLink(hs)
+	if running == nil {
+		log.Warn("link refused: no such running linked game, slot or token", "slot", hs.Slot)
+		link.Refuse(nc, link.AnswerRefused)
+		return
+	}
+	_ = nc.SetReadDeadline(time.Time{})
+	running.Handle(nc, hs.Slot)
 }
 
 func hashString(h uint32) string { return fmt.Sprintf("%08x", h) }

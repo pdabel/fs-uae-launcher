@@ -1,6 +1,6 @@
-// Package lobby hosts many FSNP games behind one port. The HTTP API that
-// creates games and the games themselves share the listener: the first four
-// bytes of each connection pick HTTP, the PING probe or an FSNP handshake,
+// Package lobby hosts many games behind one port. The HTTP API that creates
+// games and the games themselves share the listener: the first four bytes of
+// each connection pick HTTP, the PING probe, an FSNP handshake or a link's,
 // and an FSNP handshake is routed to its game by password hash. The lobby
 // keeps those hashes unique across live games, which is what makes the
 // password a game's address — see "Many games per process" in
@@ -9,7 +9,10 @@
 // A game created with POST /game also holds its session before it starts:
 // the players who have joined, the config document and who has applied it.
 // Its password hash is reserved at create but routed only at start, when the
-// FSNP game runs — see "Future: the session owns the config".
+// FSNP game runs — see "Session configuration" there. A linked game's
+// session is the same, but what starts is a link between the players' own
+// Amigas; its connections name the game and prove their slot, and no
+// password leads to it. See "Linked Amigas" there.
 package lobby
 
 import (
@@ -23,6 +26,7 @@ import (
 
 	"github.com/pdabel/fs-uae-launcher/fsnp-server/internal/fsnp"
 	"github.com/pdabel/fs-uae-launcher/fsnp-server/internal/game"
+	"github.com/pdabel/fs-uae-launcher/fsnp-server/internal/link"
 )
 
 const (
@@ -108,7 +112,7 @@ type Lobby struct {
 	mu     sync.Mutex
 	closed bool
 	byID   map[string]*entry
-	byHash map[uint32]*entry // reserved hashes; routed only once entry.g is set
+	byHash map[uint32]*entry // reserved hashes; routed only to a running FSNP game
 
 	// revision counts every change to the listing (see listing.go);
 	// changed is closed and replaced on each one, to wake long-polls.
@@ -210,23 +214,11 @@ func (l *Lobby) reserveLocked(players int, password string) (*entry, error) {
 	return e, nil
 }
 
-// startLocked makes e routable and runs its FSNP game, whose launch timeout
-// counts from now. l.mu must be held.
+// startLocked makes e routable and runs its FSNP game or its link, whose
+// launch timeout counts from now. l.mu must be held.
 func (l *Lobby) startLocked(e *entry) {
-	g, err := game.New(game.Config{
-		Players:       e.players,
-		PasswordHash:  e.hash,
-		LaunchTimeout: l.cfg.LaunchTimeout,
-		Clock:         l.cfg.Clock,
-		Logger:        l.log.With("game", e.id),
-		LogInput:      l.cfg.LogInput,
-	})
-	if err != nil {
-		// reserveLocked checked the only thing game.New refuses.
-		panic(err)
-	}
 	ctx, cancel := context.WithCancel(l.ctx)
-	e.g = g
+	e.running = l.newRunner(e)
 	e.stopGame = cancel
 	e.stopReaper()
 	e.changedLocked()
@@ -234,11 +226,42 @@ func (l *Lobby) startLocked(e *entry) {
 	go l.run(e, ctx)
 }
 
+// newRunner creates what e runs once it starts.
+func (l *Lobby) newRunner(e *entry) runner {
+	log := l.log.With("game", e.id)
+	var r runner
+	var err error
+	switch e.link {
+	case link.KindControls:
+		r, err = link.New(link.Config{
+			Players:       e.players,
+			LaunchTimeout: l.cfg.LaunchTimeout,
+			Clock:         l.cfg.Clock,
+			Logger:        log,
+		})
+	default:
+		r, err = game.New(game.Config{
+			Players:       e.players,
+			PasswordHash:  e.hash,
+			LaunchTimeout: l.cfg.LaunchTimeout,
+			Clock:         l.cfg.Clock,
+			Logger:        log,
+			LogInput:      l.cfg.LogInput,
+		})
+	}
+	if err != nil {
+		// The number of players is all that either refuses, and
+		// reserveLocked and validateLink have checked it.
+		panic(err)
+	}
+	return r
+}
+
 // run owns one game's lifetime and removes it from the registry when it
 // ends, for any reason, so its password can address a new game.
 func (l *Lobby) run(e *entry, ctx context.Context) {
 	defer l.wg.Done()
-	err := e.g.Run(ctx)
+	err := e.running.Run(ctx)
 	e.stopGame()
 
 	l.mu.Lock()
@@ -250,7 +273,7 @@ func (l *Lobby) run(e *entry, ctx context.Context) {
 	switch {
 	case err == nil:
 		log.Info("game ended")
-	case errors.Is(err, game.ErrLaunchTimeout):
+	case errors.Is(err, game.ErrLaunchTimeout), errors.Is(err, link.ErrLaunchTimeout):
 		log.Info("game reaped", "err", err)
 	case errors.Is(err, game.ErrDesync):
 		log.Warn("game ended with a desync", "err", err)
@@ -284,7 +307,7 @@ func (l *Lobby) reap(e *entry) {
 				l.mu.Unlock()
 				continue
 			}
-			reaped := e.g == nil && !e.ended
+			reaped := e.running == nil && !e.ended
 			if reaped {
 				l.removeLocked(e)
 			}
@@ -302,7 +325,7 @@ func (l *Lobby) reap(e *entry) {
 // endLocked stops e: a running game is cancelled, and removes itself as it
 // finishes; one that hasn't started is removed now. l.mu must be held.
 func (l *Lobby) endLocked(e *entry) {
-	if e.g != nil {
+	if e.running != nil {
 		e.stopGame()
 		return
 	}
@@ -326,15 +349,30 @@ func (l *Lobby) removeLocked(e *entry) {
 	e.changedLocked()
 }
 
-// lookup returns the running game whose password hash is hash, or nil. A
-// reserved hash whose game hasn't started routes nowhere.
+// lookup returns the running FSNP game whose password hash is hash, or nil.
+// A reserved hash whose game hasn't started routes nowhere, and nor does a
+// linked game's: an emulator that came to it would speak the wrong protocol.
 func (l *Lobby) lookup(hash uint32) *game.Game {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	if e := l.byHash[hash]; e != nil {
-		return e.g
+		g, _ := e.running.(*game.Game)
+		return g
 	}
 	return nil
+}
+
+// lookupLink returns the running link that a handshake is for, or nil if
+// there is none or the token is not its slot's.
+func (l *Lobby) lookupLink(hs link.Handshake) *link.Link {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	e := l.byID[hs.GameID]
+	if e == nil || hs.Slot >= len(e.slots) || !tokenMatches(e.slots[hs.Slot].token, hs.Token) {
+		return nil
+	}
+	running, _ := e.running.(*link.Link)
+	return running
 }
 
 // Len reports how many games are live, started or not.

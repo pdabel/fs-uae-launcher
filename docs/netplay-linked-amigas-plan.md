@@ -1,8 +1,8 @@
 # Linked Amigas: a lobby game type for two or three separate Amigas
 
 **Status:** started, 2026-12-31. The server's part of [shared controls](#two-kinds-of-link)
-is [designed](netplay-go-server-design.md#linked-amigas) and not built. A prototype on one
-computer runs at full speed with a 100 ms round trip. Some of the
+is [designed](netplay-go-server-design.md#linked-amigas) and built, and the launcher's is
+not. A prototype on one computer runs at full speed with a 100 ms round trip. Some of the
 [first checks](#phase-0-is-it-playable) are still to be made, two computers above all.
 
 Some games join several Amigas, each with its own screen. This plan adds that type of
@@ -200,6 +200,8 @@ first proposal what linking again needs: rounds, and messages to look, stop look
 leave.
 
 ### Phase 2: server
+
+**Done** for shared controls, with synthetic players. It has not carried a real game yet.
 
 | File | Change |
 | --- | --- |

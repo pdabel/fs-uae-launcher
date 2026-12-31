@@ -517,6 +517,7 @@ counts, pings and connection times, never contents or tokens.
 | [cmd/fsnp-server](../fsnp-server/cmd/fsnp-server) | Server flags, startup and readiness reporting. |
 | [internal/fsnp](../fsnp-server/internal/fsnp) | FSNP v1 codec and canonical captured-session fixtures. |
 | [internal/game](../fsnp-server/internal/game) | Game loop, emulator connections, checksums and replay tests. |
+| [internal/link](../fsnp-server/internal/link) | Linked games: shared controls between the players' own Amigas. |
 | [internal/lobby](../fsnp-server/internal/lobby) | Listener, registry, session API, listing and presence. |
 | [launcher/server](../launcher/server) | Spawns and supervises the local server. |
 | [launcher/netplay](../launcher/netplay) | Lobby browsing, config application and launcher-side session state. |
@@ -542,9 +543,10 @@ for local builds and tests.
   [Issue #188](https://github.com/pdabel/fs-uae-launcher/issues/188) tracks
   measuring whether the client can process a frame backlog faster than
   real time.
-- **Linked Amigas, designed.** The [server's part](#linked-amigas) is agreed
-  and not built. The [plan](netplay-linked-amigas-plan.md#phases) has its
-  phases.
+- **Linked Amigas, server built.** The lobby can host games with
+  [shared controls](#linked-amigas). It is tested with synthetic players
+  only. No launcher uses it yet; the
+  [plan](netplay-linked-amigas-plan.md#phases) has what is left.
 
 ## Risks
 
