@@ -284,6 +284,7 @@ class Option(object):
     MEDNAFEN_AUDIO_DRIVER = "mednafen_audio_driver"
     MEDNAFEN_DEINTERLACER = "mednafen_deinterlacer"
     MEDNAFEN_TEMPORAL_BLUR = "mednafen_temporal_blur"
+    MENU_AUTO_PAUSE = "menu_auto_pause"
     MIDDLE_CLICK_UNGRAB = "middle_click_ungrab"
     MIN_FIRST_LINE_NTSC = "min_first_line_ntsc"
     MIN_FIRST_LINE_PAL = "min_first_line_pal"

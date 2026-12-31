@@ -19,8 +19,8 @@ next batch from this file without repeating the audit.
 
 The index page says its low-level list "is not exhaustive", and its video and
 audio pages are listed under "Needs update". Treat the doc pages as
-evidence for the value format, not proof that 3.1.66 reads a key. Only the
-screenshot and scanline keys were checked against source.
+evidence for the value format, not proof that 3.1.66 reads a key. The
+screenshot, scanline and section 2 picker keys were checked against source.
 
 Findings that hold for every key:
 
@@ -75,14 +75,21 @@ proposal.
 | Key | Label (metadata) | Type, default, bounds | Destination | Evidence and limits |
 | --- | --- | --- | --- | --- |
 | `warp_mode` | Start in warp mode | boolean, 0 | **Picker** (starter) | **doc**: boolean, default 0, "Start FS-UAE in warp mode" |
-| `effect` | Effect | choice `0`, `2x`, `hq2x`, `scale2x`, `crt`; default `2x` | **Picker** (starter) | **doc**: same five values, default `2x`. Metadata matches |
+| `effect` | Effect | choice `0`, `2x`, `hq2x`, `scale2x`, `crt`; default `2x` | **Skip** (was a starter; removed) | **doc**: same five values, default `2x`. FS-UAE 3 never reads it: the key is not in the 3.1.66 source or the 3.2.35 binary. `GameDriver` uses it for other emulators. A saved value shows under Custom options. `shader` is the key FS-UAE reads |
 | `cpu_idle` | Relax host CPU usage when using fastest-possible CPU | integer 0–10, default 2 | **Picker** (starter) | **doc**: 0–10; "for exact or approximate CPU speeds, cpu_idle is not used"; the fastest-possible default is 2. Step 8 changed the metadata default from empty to `2` so the control renders |
-| `crop` | Crop | choice `0`, `1`, `border`; default `1` | Picker (later batch) | **doc**: `0` full frame, `1` crop, `border` small border |
-| `border` | Border | choice `1`, `0`, `large`; default `1` | Picker (later batch) | **doc**: small, none, large |
-| `cheats` | Cheats | boolean, 0 | Picker (later batch) | **doc**: boolean, default 0 |
-| `log_flush` | Flush log after each log line | boolean, no default | **Page**: FS-UAE page, beside the other log options | **doc**: "may affect performance" |
-| `log_bsdsocket` | (no label) | boolean, 0 | Picker (later batch), needs a label | Same page of logging options |
-| `window_hidden`, `window_minimized` | Window is hidden / minimized on startup | boolean, 0 | Picker (later batch) | **doc**: boolean, default 0. Hiding the window may confuse users, so add a warning label first |
+| `crop` | Crop | choice `0`, `1`, `border`; default `1` | **Skip** | **doc** only. 3.1.66 never reads it: `crop` appears only as a screenshot file suffix (`render.c`) |
+| `border` | Border | choice `1`, `0`, `large`; default `1` | **Skip** | **doc** only. 3.1.66 never reads it; `GameDriver` uses it for other emulators |
+| `cheats` | Cheats | boolean, 0 | **Skip** | **doc** only. 3.1.66 never reads it |
+| `log_flush` | Flush log after each log line | boolean, 0 | **Picker** (second batch) | `libfsemu/src/log.c`; off unless `1`. **doc**: "may affect performance" |
+| `log_bsdsocket` | Log bsdsocket.library calls | boolean, 0 | **Picker** (second batch) | `src/fs-uae/main.c` `configure_logging()` |
+| `menu_auto_pause` | Pause emulation while the menu is open | boolean, 0 | **Picker** (second batch) | `libfsemu/src/emu/menu.c` `enter_menu()` |
+| `notification_duration` | On-screen message duration (ms) | integer 0–60000, default 10000 | **Picker** (second batch) | `libfsemu/src/emu/hud.c`; clamped. Warnings keep the default |
+| `fade_in_duration` | Fullscreen fade-in at start (ms) | integer 0–10000, default 500 | **Picker** (second batch) | `libfsemu/src/emu/render.c`; clamped, 0 in a window |
+| `fade_out_duration` | Fullscreen fade-out at exit (ms) | integer 0–10000, default 125 | **Picker** (second batch) | Same file, `handle_quit_sequence()`. An Arcade launch sets 500 when it is unset (`fsuaeamigadriver.py`) |
+| `window_resizable` | Allow resizing the emulator window | boolean, 1 | **Picker** (second batch) | `libfsemu/src/ml/sdl.c` |
+| `save_state_compression` | Compress save states | boolean, 1 | **Picker** (second batch) | `src/fs-uae/main.c`; off only for `0` |
+| `clipboard_sharing` | (no metadata) | boolean, 0 | **Text** | `src/fs-uae/main.c`. Each netplay player has a different host clipboard, so a global value may desync games. Needs a netplay guard first |
+| `window_hidden`, `window_minimized` | Window is hidden / minimized on startup | boolean, 0 | **Text** | `sdl.c` calls them "special flags for command line usage". A global value would start every game out of sight |
 | `audio_buffer_target_bytes` | Audio buffer target size (bytes) | integer 1024–32768, 8192 | **Skip** | **doc**: deprecated since 2.3.14 in favour of `audio_buffer_target_size`, which has a Page |
 | `load_state` | Load state by number | integer 1–9, empty default | **Skip** as a global default | Loads one slot on startup; a global value would load it for every game |
 | `uaem_write_flags` | Write .uaem metadata files | flags, 1 | **Text** | **doc**: marked FIXME and "can affect net play"; `flags` has no control |
@@ -96,11 +103,11 @@ get a control until metadata exists. All stay in **Text** for now.
 | --- | --- | --- | --- |
 | Media slots | `floppy_image_N`, `cdrom_image_N`, `floppy_drive_N`, `floppy_drive_N_sounds`, `cdrom_drive_0`, `cdrom_drive_count`, `floppy_drive_count`, `hard_drive_N` and its `_controller`, `_device`, `_file_system`, `_label`, `_priority`, `_read_only`, `_type` | **Game** | Edited by the floppy, CD and hard-drive panels. Never a global default |
 | Joystick ports | `joystick_port_N`, `_autofire`, `_mode` | **Game** / Page: Controllers | `joystick_port_0_autoswitch` is on the Mouse page |
-| Window geometry | `window_x`, `window_y`, `window_width`, `window_height`, `window_resizable`, `fullscreen_width`, `fullscreen_height`, `align_x`, `align_y`, `scale_x`, `scale_y`, `viewport`, `rtg_viewport`, `always_on_top` | Text | The **doc** lists `always_on_top` as unsupported. Window placement belongs to the compositor |
-| Theme and menu | `theme`, `theme_*`, `menu_auto_pause`, `notification_duration`, `cursor`, `sub_title`, `title`, `fade_out_duration` | Text | `fade_in_duration` has metadata but an untyped control |
+| Window geometry | `window_x`, `window_y`, `window_width`, `window_height`, `fullscreen_width`, `fullscreen_height`, `align_x`, `align_y`, `scale_x`, `scale_y`, `viewport`, `rtg_viewport`, `always_on_top` | Text | The **doc** lists `always_on_top` as unsupported. Window placement belongs to the compositor |
+| Theme and menu | `theme`, `theme_*`, `cursor`, `sub_title`, `title` | Text | |
 | Folders | `base_dir`, `cdroms_dir`, `controllers_dir`, `flash_memory_dir`, `floppies_dir`, `floppy_overlays_dir`, `hard_drives_dir`, `kickstarts_dir`, `logs_dir`, `save_states_dir`, `state_dir`, `state_dir_name` | **Skip** | Managed by Portable.ini and the launcher's data folder. Setting them in Advanced can conflict with that |
 | Netplay | `netplay_server`, `netplay_port`, `netplay_password` | **Skip** | Set by the Net Play tab and `launcherapp.py`; outside these packages |
-| Emulation | `accuracy`, `fpu`, `jit_memory`, `deterministic`, `cdfs`, `multiple_mice`, `fake_joysticks`, `mouse_integration`, `line_doubling`, `low_resolution`, `ntsc_mode`, `shader`, `serial_port`, `uaenative_library`, `uaelog`, `writable_floppy_images`, `save_states`, `save_state_compression`, `clipboard_sharing`, `grab_input`, `input_grab`, `console_debugger`, `disable_aspect_correction`, `shared_volume`, `tape_drive_0`, `screenshots_output_prefix`, `localization`, `model`, `amiga_model` | **Game** or Text | Hardware and emulation options belong in the per-game editor (plan rules). `screenshots_output_prefix` is set per launch by `LaunchHandler.prepare_extra_settings()` |
+| Emulation | `accuracy`, `fpu`, `jit_memory`, `deterministic`, `cdfs`, `multiple_mice`, `fake_joysticks`, `mouse_integration`, `line_doubling`, `low_resolution`, `ntsc_mode`, `shader`, `serial_port`, `uaenative_library`, `uaelog`, `writable_floppy_images`, `save_states`, `grab_input`, `input_grab`, `console_debugger`, `disable_aspect_correction`, `shared_volume`, `tape_drive_0`, `screenshots_output_prefix`, `localization`, `model`, `amiga_model` | **Game** or Text | Hardware and emulation options belong in the per-game editor (plan rules). `screenshots_output_prefix` is set per launch by `LaunchHandler.prepare_extra_settings()` |
 | Misc | `accelerator_rom`, `cpuboard_flash_*`, `graphics_card_rom`, `fmv_rom`, `end_config`, `sync`, `assume_refresh_rate` | Text | ROM and expansion files, or set by the launcher |
 
 ## 4. Keys with metadata but no control
@@ -108,7 +115,7 @@ get a control until metadata exists. All stay in **Text** for now.
 Metadata exists but no page renders it. 32 entries are rejected by
 `OptionUI.has_value_control` (step 4), because their type is empty, a float or
 double, an integer without bounds, or a choice without values. Examples:
-`force_aspect` (double), `fade_in_duration`, `frame_time`,
+`force_aspect` (double), `frame_time`,
 `min_first_line_pal`, `min_first_line_ntsc`, `relative_paths`,
 `expect_version` (no type), `uae_cpu_throttle`, `uae_cpu_frequency`
 (integer without bounds), `uae_z3mapping`, `joystick_port_0_mode`.
@@ -126,7 +133,7 @@ the docs.
 | Key | Control | Why it is in | Launch path evidence |
 | --- | --- | --- | --- |
 | `warp_mode` | boolean | Exercises the boolean control | In metadata; not blacklisted, not in `default_settings`, not overridden in `LaunchHandler` |
-| `effect` | choice | Exercises the choice control | Same. `GameDriver.effect()` reads the key only for the generic driver; the Amiga path passes the config value through |
+| `effect` | choice | Exercised the choice control; since removed | The Amiga path passes the value through, but FS-UAE 3 ignores it (section 2) |
 | `cpu_idle` | bounded integer | Exercises the integer control | Same. Its metadata default was set to `2` in step 8 |
 
 No documented global option has the `string` type in the metadata. The string
@@ -159,9 +166,7 @@ emulators, plus launcher internals. None is a candidate for this picker.
 
 | Question | Evidence | Proposed follow-up |
 | --- | --- | --- |
-| Does 3.1.66 honour `effect`, `crop`, `border`, `cheats` and `cpu_idle` as the pages say? | Only **doc** pages. Not found in `video_options.c` or `render.c` | Read the option parser in `libfsemu` and `src/fs-uae` before the second batch. Warp mode is also unchecked against source |
 | What does an explicit `0` do for `scanlines_dark` and `scanlines_light`? | Clamped 0–100 in `video_options.c`; the C initialiser defaults were not read | Treat 10 and 5 as documented defaults |
 | Should `cpu_idle` default to `2`? | **doc**: 2 only applies to fastest-possible mode | Done in step 8; the label already names that mode |
-| Which `window_hidden` and `window_minimized` warnings are needed? | **doc** text only | Decide in step 8 UI work |
 | `g_sync` and `keyboard_key_ralt` have metadata but are not in the option index | Documented on the G-Sync and keyboard mapping pages instead | Leave with their current owners |
-| `fade_in_duration` needs a type | **doc**: integer ms, default 500, fullscreen only | Add integer bounds in metadata before it can join a later batch |
+| What are `max_floppy_drives`, `max_floppy_images`, `max_cdrom_drives`, `max_cdrom_images`, `max_hard_drives` and `mode` in an old profile? | Saved by the Sync Config dialog removed in #97. Nothing in the launcher, the 3.1.66 source or the 3.2.35 binary reads the `max_*` keys, and 3.1.66 reads no `mode` | Do not add controls. They are in `LauncherSettings.old_keys`, so the launcher clears them at startup |

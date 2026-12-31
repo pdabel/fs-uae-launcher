@@ -333,6 +333,10 @@ repository sets. Only the scanline and screenshot keys were checked against
 
 ## 8. Add the searchable Advanced picker
 
+Later change: `effect` left the page because FS-UAE 3 never reads it, and a
+second batch of options checked against source joined. See
+[advanced-option-inventory.md](advanced-option-inventory.md).
+
 Implemented and automatically verified; manual GUI review is pending.
 Changed after GUI review: there is no search dialog and no text box. The
 Advanced page always shows `warp_mode`, `effect` and `cpu_idle` (its

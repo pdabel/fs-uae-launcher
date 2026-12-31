@@ -3579,7 +3579,8 @@ class TestDashboard(WidgetTestCase):
 
         profile = {
             "last_settings_page": "Advanced",
-            "effect": "sepia",
+            "effect": "crt",
+            "warp_mode": "yes",
             "rtg_scanlines": "0",
             "scanlines": "1",
             "volume": "50",
@@ -3634,20 +3635,19 @@ class TestDashboard(WidgetTestCase):
                 self.assertEqual(len(starts), 1, starts)
 
                 # An unfamiliar saved value stays saved and is flagged.
-                effect = groups[Option.EFFECT].value_control
-                self.assertEqual(effect.currentText(), "Custom value")
+                warp = groups[Option.WARP_MODE].value_control
+                self.assertEqual(warp.currentText(), "Custom value")
                 self.assertIn(
-                    "sepia", page.notes[Option.EFFECT]._widget.text()
+                    "yes", page.notes[Option.WARP_MODE]._widget.text()
                 )
-                self.assertEqual(settings[Option.EFFECT], "sepia")
-                effect.set_index(effect.findText("CRT Emulation"))
-                self.assertEqual(settings[Option.EFFECT], "crt")
-                self.assertEqual(page.notes[Option.EFFECT]._widget.text(), "")
+                self.assertEqual(settings[Option.WARP_MODE], "yes")
 
                 # A boolean saves On/Off and Default clears it.
-                warp = groups[Option.WARP_MODE].value_control
                 warp.set_index(warp.findText("On"))
                 self.assertEqual(settings[Option.WARP_MODE], "1")
+                self.assertEqual(
+                    page.notes[Option.WARP_MODE]._widget.text(), ""
+                )
                 warp.set_index(0)
                 self.assertEqual(settings[Option.WARP_MODE], "")
 
@@ -3670,7 +3670,13 @@ class TestDashboard(WidgetTestCase):
                 # own control are not, but stay saved.
                 self.assertEqual(
                     list(page.custom_rows),
-                    ["RTG-SCANLINES", "custom_option", "quick_settings"],
+                    [
+                        "RTG-SCANLINES",
+                        "custom_option",
+                        # FS-UAE does not read effect, so it has no control.
+                        "effect",
+                        "quick_settings",
+                    ],
                 )
                 row = page.custom_rows["custom_option"]
                 self.assertEqual(
@@ -3702,7 +3708,8 @@ class TestDashboard(WidgetTestCase):
                 )
                 reset_button.click()
                 self.assertEqual(settings[Option.WARP_MODE], "")
-                self.assertEqual(settings[Option.EFFECT], "")
+                self.assertEqual(warp.currentText(), "Off (*)")
+                self.assertEqual(settings[Option.EFFECT], "crt")
                 self.assertEqual(settings["quick_settings"], "1")
                 self.assertEqual(settings["custom_option"], "<b>x</b>")
 
@@ -3743,7 +3750,6 @@ class TestDashboard(WidgetTestCase):
                     {
                         "last_settings_page": "Advanced",
                         "warp_mode": "1",
-                        "effect": "crt",
                         "cpu_idle": "3",
                         "a_very_long_custom_option_name": "x" * 200,
                     }

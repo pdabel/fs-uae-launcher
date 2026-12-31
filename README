@@ -75,9 +75,11 @@ window placement.
 ## Advanced options
 
 **Settings → Advanced** lists global FS-UAE options that have no control on
-another Settings page: Start in warp mode, Effect and Relax host CPU usage.
+another Settings page: warp mode, host CPU usage, pausing while the menu is
+open, on-screen message and fullscreen fade times (in milliseconds),
+window resizing, save state compression and two logging options.
 Choose **Default** to let FS-UAE decide, or pick a value. A saved value the
-control cannot show, for example an unknown effect, is kept and flagged
+control cannot show, for example a number out of range, is kept and flagged
 until you pick another value. Reset to Defaults clears these options.
 
 Options typed into the old Advanced text box are listed under **Custom

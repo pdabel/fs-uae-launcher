@@ -5,7 +5,18 @@ from launcher.option import Option, options
 # docs/advanced-option-inventory.md that the normal launch path passes to
 # FS-UAE unchanged and that have no control on another Settings page. Add
 # more in batches from that inventory.
-PICKER_OPTIONS = (Option.WARP_MODE, Option.EFFECT, Option.CPU_IDLE)
+PICKER_OPTIONS = (
+    Option.WARP_MODE,
+    Option.CPU_IDLE,
+    Option.MENU_AUTO_PAUSE,
+    Option.NOTIFICATION_DURATION,
+    Option.FADE_IN_DURATION,
+    Option.FADE_OUT_DURATION,
+    Option.WINDOW_RESIZABLE,
+    Option.SAVE_STATE_COMPRESSION,
+    Option.LOG_FLUSH,
+    Option.LOG_BSDSOCKET,
+)
 
 
 # Options that already have a control on a Settings page and are not hidden

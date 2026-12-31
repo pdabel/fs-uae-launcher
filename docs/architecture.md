@@ -196,8 +196,7 @@ FS-UAE then writes no file but still reports "Saved screenshot". A saved
 value it cannot show (for example 8) stays until a checkbox is changed.
 
 The Advanced page scrolls. It shows every option in `PICKER_OPTIONS`
-([advanced_options.py](../launcher/settings/advanced_options.py):
-`warp_mode`, `effect`, `cpu_idle`) through `SettingsPage.add_option`, so the
+([advanced_options.py](../launcher/settings/advanced_options.py)) through `SettingsPage.add_option`, so the
 controls align and reset like any other page. Saved keys that only the old
 text box could edit are listed read-only under Custom options, each with a
 Remove button; there is no free-text entry any more. Keys hidden by

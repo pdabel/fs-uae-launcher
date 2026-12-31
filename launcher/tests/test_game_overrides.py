@@ -456,13 +456,13 @@ def test_screenshot_settings_reach_generated_config(monkeypatch):
 @pytest.mark.parametrize(
     ("game_config_values", "expected"),
     [
-        ({}, ["cpu_idle = 0", "effect = crt", "warp_mode = 1"]),
+        ({}, ["cpu_idle = 0", "fade_in_duration = 0", "warp_mode = 1"]),
         (
-            {Option.EFFECT: "hq2x", Option.CPU_IDLE: "7"},
-            ["cpu_idle = 7", "effect = hq2x", "warp_mode = 1"],
+            {Option.FADE_IN_DURATION: "750", Option.CPU_IDLE: "7"},
+            ["cpu_idle = 7", "fade_in_duration = 750", "warp_mode = 1"],
         ),
         (
-            {Option.WARP_MODE: "", Option.EFFECT: ""},
+            {Option.WARP_MODE: "", Option.FADE_IN_DURATION: ""},
             ["cpu_idle = 0"],
         ),
     ],
@@ -470,14 +470,14 @@ def test_screenshot_settings_reach_generated_config(monkeypatch):
 def test_advanced_picker_options_reach_generated_config(
     monkeypatch, game_config_values, expected
 ):
-    # An explicit 0 for cpu_idle is a real value; an empty game value drops
+    # An explicit 0 for an integer is a real value; an empty game value drops
     # the global one.
     monkeypatch.setattr(
         LauncherSettings,
         "items",
         lambda: {
             Option.WARP_MODE: "1",
-            Option.EFFECT: "crt",
+            Option.FADE_IN_DURATION: "0",
             Option.CPU_IDLE: "0",
         }.items(),
     )
@@ -491,7 +491,7 @@ def test_advanced_picker_options_reach_generated_config(
 
     prepared = LauncherApp.prepare_config(game_config_values)
     generated_config = ConfigWriter(prepared).create_fsuae_config()
-    picked = {Option.WARP_MODE, Option.EFFECT, Option.CPU_IDLE}
+    picked = {Option.WARP_MODE, Option.FADE_IN_DURATION, Option.CPU_IDLE}
     assert [
         line for line in generated_config if line.partition(" = ")[0] in picked
     ] == expected
