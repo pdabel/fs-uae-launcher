@@ -3734,6 +3734,166 @@ class TestDashboard(WidgetTestCase):
                     None, QEvent.Type.DeferredDelete
                 )
 
+    def _open_settings(self, values):
+        """Open the Settings dialog on synthetic settings and devices."""
+        from fsbc.application import Application
+        from fsbc.settings import Settings
+        from launcher.settings.settings_dialog import SettingsDialog
+
+        settings = Settings()
+        settings._loaded = True
+        settings._atexit_registered = True
+        settings.verbose = False
+        settings.values.update(values)
+        application = Mock(settings=settings, qapplication=self.application)
+        for patcher in (
+            patch.object(Settings, "_instance", settings),
+            patch.object(Application, "_instance", application),
+            patch(
+                "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+            ),
+            patch(
+                "launcher.devicemanager.DeviceManager.get_joystick_names",
+                return_value=[],
+            ),
+            patch(
+                "launcher.settings.cpu_performance_group.read_policies",
+                return_value=(),
+            ),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        window = SettingsDialog(None)
+
+        def close():
+            window.close()
+            window.real_window().deleteLater()
+            self.application.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+        self.addCleanup(close)
+        return window, settings
+
+    def test_settings_pages_scroll_and_align_in_small_windows(self):
+        from fsui.qt.qt import apply_launcher_theme
+
+        palette = self.application.palette()
+        stylesheet = self.application.styleSheet()
+        font = self.application.font()
+        state = fsui.theme, fsui.theme_variant, fsui.theme_skin
+
+        def restore():
+            from fsui.qt import modern_theme
+
+            modern_theme.apply_modern_theme(self.application, "modern")
+            self.application.setPalette(palette)
+            self.application.setStyleSheet(stylesheet)
+            self.application.setFont(font)
+            fsui.theme, fsui.theme_variant, fsui.theme_skin = state
+
+        self.addCleanup(restore)
+        apply_launcher_theme(self.application, "fusion-cyberpunk", "12")
+        window, _ = self._open_settings({})
+        window.show()
+        real_window = window.real_window()
+
+        def left_and_right(widget):
+            return (
+                widget.mapTo(real_window, widget.rect().topLeft()).x(),
+                widget.mapTo(real_window, widget.rect().topRight()).x(),
+            )
+
+        for size in ((992, 727), (800, 480), (640, 360)):
+            window.set_size(size)
+            for index, item in enumerate(window.page_titles):
+                with self.subTest(page=item["label"], size=size):
+                    window.list_view.set_index(index)
+                    self.application.processEvents()
+                    page = window.page
+                    area = page.scroll_area
+                    corner = area.mapTo(real_window, area.rect().bottomRight())
+                    self.assertLess(corner.x(), size[0])
+                    self.assertLess(corner.y(), size[1])
+
+                    # The scroll bars reach the end of the content.
+                    content = page.content_parent.widget()
+                    for bar, length, visible in (
+                        (
+                            area.verticalScrollBar(),
+                            content.height(),
+                            area.viewport().height(),
+                        ),
+                        (
+                            area.horizontalScrollBar(),
+                            content.width(),
+                            area.viewport().width(),
+                        ),
+                    ):
+                        self.assertEqual(
+                            bar.maximum(), max(0, length - visible)
+                        )
+                    self.assertGreaterEqual(
+                        content.height(), page.content_layout.get_min_height()
+                    )
+
+                    starts = set()
+                    help_ends = set()
+                    for group in page.option_groups:
+                        first = getattr(
+                            group, "default_checkbox", group.value_control
+                        )
+                        first = getattr(first, "_widget", first)
+                        starts.add(left_and_right(first)[0])
+                        help_ends.add(
+                            left_and_right(group.help_button.widget())[1]
+                        )
+                    self.assertLessEqual(len(starts), 1)
+                    self.assertLessEqual(len(help_ends), 1)
+
+        window.set_page_by_title("FS-UAE Launcher")
+        self.application.processEvents()
+        self.assertGreater(
+            window.page.scroll_area.verticalScrollBar().maximum(), 0
+        )
+        self.assertEqual(
+            left_and_right(window.page.launcher_monitor_choice),
+            left_and_right(window.page.theme_choice),
+        )
+
+    def test_wheel_scrolls_settings_instead_of_changing_them(self):
+        from fsui.qt import QPoint, QPointF, Qt
+        from qtpy.QtTest import QTest
+
+        window, settings = self._open_settings({"warp_mode": "0"})
+        window.set_size((940, 400))
+        window.show()
+        window.set_page_by_title("Advanced")
+        self.application.processEvents()
+        choice = window.page.option_groups[0].value_control
+        bar = window.page.scroll_area.verticalScrollBar()
+
+        before = choice.currentIndex()
+        # QTest sends it through the window, as the mouse does. An event sent
+        # straight to the control would not go on to its parents.
+        QTest.wheelEvent(
+            window.real_window().windowHandle(),
+            QPointF(
+                choice.mapTo(window.real_window(), choice.rect().center())
+            ),
+            QPoint(0, -120),
+        )
+        self.application.processEvents()
+        self.assertEqual(choice.currentIndex(), before)
+        self.assertEqual(settings["warp_mode"], "0")
+        self.assertGreater(bar.value(), 0)
+        self.assertEqual(choice.focusPolicy(), Qt.FocusPolicy.StrongFocus)
+
+    def test_settings_dialog_opens_no_larger_than_the_screen(self):
+        window, _ = self._open_settings({})
+        available = window.real_window().screen().availableGeometry()
+        width, height = window.get_size()
+        self.assertLessEqual(width, available.width())
+        self.assertLess(height, available.height())
+
     def test_advanced_picker_rows_fit_in_every_theme(self):
         from launcher.settings.advanced_options import PICKER_OPTIONS
         from fsbc.application import Application
@@ -4934,6 +5094,8 @@ class TestDashboard(WidgetTestCase):
             ):
                 apply_launcher_theme(self.application, "fusion-cyberpunk", "")
                 page = LauncherSettingsPage(self.dialog)
+                # Fonts reach a scroll area's content once it is shown.
+                self.dialog.show()
                 self.assertEqual(fsui.theme_skin, "cyberpunk")
 
                 set_setting("launcher_font_size", "12")
@@ -5301,6 +5463,8 @@ class TestDashboard(WidgetTestCase):
         ):
             window = SettingsDialog(None)
             try:
+                # The test screen is smaller than the default size.
+                window.set_size((1000, 720))
                 window.show()
                 self.application.processEvents()
                 groups = {

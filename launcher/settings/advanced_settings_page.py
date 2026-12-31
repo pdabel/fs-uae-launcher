@@ -94,6 +94,13 @@ def _alias_note(key):
     )
 
 
+class _SavedValueLabel(fsui.MultiLineLabel):
+    """Clips a long value without spaces instead of widening the page."""
+
+    def get_min_width(self):
+        return self.min_width
+
+
 class _CustomOptionRow(fsui.Panel):
     """A saved custom option shown read-only, with a Remove button."""
 
@@ -109,7 +116,7 @@ class _CustomOptionRow(fsui.Panel):
             )
         if note:
             text += "\n" + note
-        self.label = fsui.MultiLineLabel(self, text, 560)
+        self.label = _SavedValueLabel(self, text, 560)
         # Saved values are shown as typed, never as markup.
         self.label._widget.setTextFormat(Qt.TextFormat.PlainText)
         self.layout.add(self.label, expand=True, fill=True)
@@ -123,7 +130,7 @@ class _CustomOptionRow(fsui.Panel):
 
 class AdvancedSettingsPage(SettingsPage):
     def __init__(self, parent):
-        super().__init__(parent, scrollable=True)
+        super().__init__(parent)
         self.add_header(gettext("Advanced"))
 
         label = fsui.MultiLineLabel(

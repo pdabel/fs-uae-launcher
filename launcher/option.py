@@ -329,9 +329,7 @@ options = {
         # FS-UAE documents 2 as the fastest-possible default. The option is
         # not used for exact or approximate CPU speeds.
         "default": "2",
-        "description": (
-            "Relax host CPU usage when using fastest-possible CPU"
-        ),
+        "description": ("Relax host CPU at fastest-possible CPU speed"),
         "type": "integer",
         "min": 0,
         "max": 10,

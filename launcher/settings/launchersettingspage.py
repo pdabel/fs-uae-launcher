@@ -9,6 +9,7 @@ import qtawesome as qta
 from fsbc.application import app
 from fsui.qt import QPalette
 from fsui.qt.qt import apply_launcher_theme, applied_launcher_theme
+from fsui.common.spacer import Spacer
 from fsui.extra.taskdialog import TaskDialog
 from launcher.launcher_settings import LauncherSettings
 from launcher.option import Option
@@ -17,32 +18,47 @@ from launcher.settings.settings_page import SettingsPage
 from launcher.settings.ui_scale import UIScaleSlider
 
 
+class _HelpButtonSpacer(Spacer):
+    """As wide as a help button, also after a theme or font change."""
+
+    def __init__(self, help_button):
+        super().__init__(0)
+        self.help_button = help_button
+
+    def get_min_width(self):
+        return self.help_button.get_min_width()
+
+
 class LauncherSettingsPage(SettingsPage):
     def __init__(self, parent):
         super().__init__(parent)
         self.add_header(f"{fsgs.product} Launcher")
 
         self.show_editor_checkbox = fsui.CheckBox(
-            self,
+            self.content_parent,
             gettext("Show configuration editor"),
             check=LauncherSettings.get(Option.LAUNCHER_SHOW_EDITOR) == "1",
         )
         self.show_editor_checkbox.changed.connect(self.on_show_editor_changed)
-        self.layout.add(self.show_editor_checkbox, margin_bottom=10)
+        self.content_layout.add(self.show_editor_checkbox, margin_bottom=10)
         self.options_on_page.add(Option.LAUNCHER_SHOW_EDITOR)
 
         theme_group = self.add_option(Option.LAUNCHER_THEME)
         self.theme_choice = theme_group.widget
         self.preview_label = fsui.MultiLineLabel(
-            self,
+            self.content_parent,
             gettext(
                 "Theme and font changes are previewed immediately. Restart "
                 "the launcher to refresh icons and window sizes."
             ),
             640,
         )
-        self.layout.add(self.preview_label, fill=True, margin_bottom=10)
-        self.restart_button = fsui.Button(self, gettext("Restart Launcher"))
+        self.content_layout.add(
+            self.preview_label, fill=True, margin_bottom=10
+        )
+        self.restart_button = fsui.Button(
+            self.content_parent, gettext("Restart Launcher")
+        )
         palette = self.restart_button.widget().palette()
         self.restart_button.widget().setIcon(
             qta.icon(
@@ -54,12 +70,12 @@ class LauncherSettingsPage(SettingsPage):
             gettext("Restart to fully apply the selected theme and font")
         )
         self.restart_button.activated.connect(self.on_restart_button)
-        self.ui_scale = UIScaleSlider(self)
-        self.layout.add(
+        self.ui_scale = UIScaleSlider(self.content_parent)
+        self.content_layout.add(
             self.ui_scale, fill=True, margin_top=10, margin_bottom=10
         )
         self.options_on_page.add(Option.LAUNCHER_FONT_SIZE)
-        self.layout.add(self.restart_button, margin_bottom=10)
+        self.content_layout.add(self.restart_button, margin_bottom=10)
         LauncherSettings.add_listener(self)
 
         self.add_option(Option.LAUNCHER_CLOSE_BUTTONS)
@@ -67,35 +83,45 @@ class LauncherSettingsPage(SettingsPage):
         self.add_section(gettext("Window Placement"))
         from launcher.settings.monitorbutton import MonitorChoice
 
-        monitor_group = fsui.Group(self)
+        monitor_group = fsui.Group(self.content_parent)
         monitor_group.layout = fsui.HorizontalLayout()
-        monitor_group.layout.add(
+        # Same columns as the add_option rows above. There is no help button
+        # here, so the spacer keeps its place.
+        monitor_group.label_layout = fsui.HorizontalLayout()
+        monitor_group.label_layout.add(
             fsui.Label(
                 monitor_group,
                 gettext("Preferred launcher display") + ":",
             ),
-            margin_right=10,
         )
+        monitor_group.layout.add(monitor_group.label_layout, margin_right=20)
         self.launcher_monitor_choice = MonitorChoice(
             monitor_group, setting_key="launcher_monitor"
         )
         self.options_on_page.add("launcher_monitor")
         monitor_group.layout.add(self.launcher_monitor_choice, expand=True)
-        self.layout.add(
+        monitor_group.layout.add(
+            _HelpButtonSpacer(theme_group.help_button), margin_left=10
+        )
+        self.align_labels_with(monitor_group)
+        self.content_layout.add(
             monitor_group, fill=True, margin_top=10, margin_bottom=10
         )
 
         self.add_section(gettext("Data Location"))
         self.portable_checkbox = fsui.CheckBox(
-            self, gettext("Portable mode"), check=fsboot.is_portable()
+            self.content_parent,
+            gettext("Portable mode"),
+            check=fsboot.is_portable(),
         )
         self.portable_checkbox.changed.connect(self.on_portable_changed)
-        self.layout.add(self.portable_checkbox, margin_bottom=10)
-        self.layout.add(
-            fsui.MultiLineLabel(self, fsboot.base_dir(), 640), fill=True
+        self.content_layout.add(self.portable_checkbox, margin_bottom=10)
+        self.content_layout.add(
+            fsui.MultiLineLabel(self.content_parent, fsboot.base_dir(), 640),
+            fill=True,
         )
         self.portable_folder_button = fsui.Button(
-            self, gettext("Choose Data Folder...")
+            self.content_parent, gettext("Choose Data Folder...")
         )
         palette = self.portable_folder_button.widget().palette()
         self.portable_folder_button.widget().setIcon(
@@ -106,11 +132,11 @@ class LauncherSettingsPage(SettingsPage):
         )
         self.portable_folder_button.enable(fsboot.is_portable())
         self.portable_folder_button.activated.connect(self.on_portable_folder)
-        self.layout.add(self.portable_folder_button, margin_top=10)
+        self.content_layout.add(self.portable_folder_button, margin_top=10)
 
         self.add_section(gettext("Maintenance"))
         label = fsui.MultiLineLabel(
-            self,
+            self.content_parent,
             gettext(
                 "Defragmenting the databases will improve performance "
                 "by ensuring that tables and indices are stored contiguously "
@@ -118,10 +144,12 @@ class LauncherSettingsPage(SettingsPage):
             ),
             640,
         )
-        self.layout.add(label, fill=True, margin_top=20)
-        button = fsui.Button(self, gettext("Defragment Databases"))
+        self.content_layout.add(label, fill=True, margin_top=20)
+        button = fsui.Button(
+            self.content_parent, gettext("Defragment Databases")
+        )
         button.activated.connect(self.on_defragment_button)
-        self.layout.add(button, margin_top=20)
+        self.content_layout.add(button, margin_top=20)
 
     def on_destroy(self):
         LauncherSettings.remove_listener(self)

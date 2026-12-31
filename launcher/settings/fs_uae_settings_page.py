@@ -8,7 +8,7 @@ from fsbc.system import linux
 
 class FSUAESettingsPage(SettingsPage):
     def __init__(self, parent):
-        super().__init__(parent, scrollable=True)
+        super().__init__(parent)
         self.add_header("FS-UAE")
 
         if linux:

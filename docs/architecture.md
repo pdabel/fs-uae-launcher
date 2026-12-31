@@ -195,7 +195,15 @@ cannot. The mask is a sum of bits 1 (full frame), 2 (cropped frame) and
 FS-UAE then writes no file but still reports "Saved screenshot". A saved
 value it cannot show (for example 8) stays until a checkbox is changed.
 
-The Advanced page scrolls. It shows every option in `PICKER_OPTIONS`
+Every Settings page scrolls. `SettingsPage` puts its content in a
+[SettingsScrollArea](../launcher/settings/settings_scroll_area.py), so create
+widgets on `content_parent` and add them to `content_layout`. The content is
+never narrower than its widest row, which keeps the controls and help buttons
+in columns, and a window too narrow for it scrolls sideways. The wheel scrolls
+the page and changes a control only when that control has the focus. Rows built
+without `add_option` join the label column through `align_labels_with`.
+
+The Advanced page shows every option in `PICKER_OPTIONS`
 ([advanced_options.py](../launcher/settings/advanced_options.py)) through `SettingsPage.add_option`, so the
 controls align and reset like any other page. Saved keys that only the old
 text box could edit are listed read-only under Custom options, each with a

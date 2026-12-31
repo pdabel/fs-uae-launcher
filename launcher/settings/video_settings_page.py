@@ -9,7 +9,7 @@ from launcher.settings.settings_page import SettingsPage
 
 class VideoSettingsPage(SettingsPage):
     def __init__(self, parent):
-        super().__init__(parent, scrollable=True)
+        super().__init__(parent)
         gettext("Video Settings")
         title = gettext("Video")
         self.add_header(title)

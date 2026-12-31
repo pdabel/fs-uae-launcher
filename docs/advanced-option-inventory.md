@@ -76,7 +76,7 @@ proposal.
 | --- | --- | --- | --- | --- |
 | `warp_mode` | Start in warp mode | boolean, 0 | **Picker** (starter) | **doc**: boolean, default 0, "Start FS-UAE in warp mode" |
 | `effect` | Effect | choice `0`, `2x`, `hq2x`, `scale2x`, `crt`; default `2x` | **Skip** (was a starter; removed) | **doc**: same five values, default `2x`. FS-UAE 3 never reads it: the key is not in the 3.1.66 source or the 3.2.35 binary. `GameDriver` uses it for other emulators. A saved value shows under Custom options. `shader` is the key FS-UAE reads |
-| `cpu_idle` | Relax host CPU usage when using fastest-possible CPU | integer 0–10, default 2 | **Picker** (starter) | **doc**: 0–10; "for exact or approximate CPU speeds, cpu_idle is not used"; the fastest-possible default is 2. Step 8 changed the metadata default from empty to `2` so the control renders |
+| `cpu_idle` | Relax host CPU at fastest-possible CPU speed | integer 0–10, default 2 | **Picker** (starter) | **doc**: 0–10; "for exact or approximate CPU speeds, cpu_idle is not used"; the fastest-possible default is 2. Step 8 changed the metadata default from empty to `2` so the control renders |
 | `crop` | Crop | choice `0`, `1`, `border`; default `1` | **Skip** | **doc** only. 3.1.66 never reads it: `crop` appears only as a screenshot file suffix (`render.c`) |
 | `border` | Border | choice `1`, `0`, `large`; default `1` | **Skip** | **doc** only. 3.1.66 never reads it; `GameDriver` uses it for other emulators |
 | `cheats` | Cheats | boolean, 0 | **Skip** | **doc** only. 3.1.66 never reads it |
