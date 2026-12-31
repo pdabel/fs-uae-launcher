@@ -17,6 +17,14 @@ class LauncherSettings(object):
         "irc_nickserv_pass",
         "irc_server",
         "netplay_column_sizes",
+        # The Sync Config dialog's media limits, removed in #97. FS-UAE does
+        # not read them either.
+        "max_cdrom_drives",
+        "max_cdrom_images",
+        "max_floppy_drives",
+        "max_floppy_images",
+        "max_hard_drives",
+        "mode",
     }
 
     # The main use of default_settings is actually to hide the corresponding

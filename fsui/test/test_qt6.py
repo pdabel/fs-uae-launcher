@@ -3033,7 +3033,10 @@ class TestDashboard(WidgetTestCase):
         from launcher.settings.option_ui import OptionUI
         from launcher.ui.config.configscrollarea import ConfigScrollArea
 
-        settings = {"fullscreen": "0", "quick_settings_options": "scanlines"}
+        settings = {
+            "fullscreen": "0",
+            "quick_settings_options": "scanlines,keyboard_key_ralt,modifier_key",
+        }
         listeners = []
 
         def set_setting(key, value):
@@ -3084,8 +3087,8 @@ class TestDashboard(WidgetTestCase):
                     "stretch",
                     "bezel",
                     "zoom",
-                    "scanlines",
                     "video_sync",
+                    "scanlines",
                 ],
             )
             scale = create_group.call_args_list[0].args[0]
@@ -3149,6 +3152,930 @@ class TestDashboard(WidgetTestCase):
             self.assertGreater(area.verticalScrollBar().maximum(), 0)
             self.assertEqual(area.horizontalScrollBar().maximum(), 0)
             self.run_dialog()
+
+    def test_optional_display_controls_picker(self):
+        from fsbc.settings import Settings
+        from fsui.qt import QDialogButtonBox, QPushButton, Qt
+        from launcher.option import Option
+        from launcher.panels.displaysettingspanel import DisplaySettingsPanel
+        from launcher.settings.display_controls import (
+            OptionalDisplayControlsDialog,
+        )
+        from launcher.settings.settings_dialog import SettingsDialog
+        from launcher.ui.config.configscrollarea import ConfigScrollArea
+
+        stored = (
+            "  SCANLINES[amiga,cd32] ,future_display[one,two],smoothing,scanlines,"
+            "bezel,keyboard_key_ralt,quick_settings_options,dosbox_sblaster_irq,"
+            "window_minimized"
+        )
+        original_keys = {
+            Option.SCANLINES,
+            Option.SMOOTHING,
+            Option.WINDOW_MINIMIZED,
+        }
+        settings = Settings()
+        settings._loaded = True
+        settings._atexit_registered = True
+        settings.values.update(
+            {
+                "last_settings_page": "Video",
+                Option.QUICK_SETTINGS_OPTIONS: stored,
+                Option.QUICK_SETTINGS: "1",
+            }
+        )
+        with patch.object(Settings, "_instance", settings), patch.object(
+            settings, "set", wraps=settings.set
+        ) as write_setting, patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+        ):
+            window = SettingsDialog(None)
+            display_window = fsui.Window(None, title="Live display controls")
+            display_window.layout = fsui.VerticalLayout()
+            display_area = ConfigScrollArea(display_window)
+            panel = DisplaySettingsPanel(display_area)
+            display_area.set_widget(panel)
+            display_window.layout.add(display_area, fill=True, expand=True)
+            display_window.set_size((440, 350))
+
+            def use_picker(button, changes):
+                checked_keys = set()
+                labels = {}
+
+                def edit_dialog(dialog):
+                    dialog.show()
+                    for index in range(dialog.controls.count()):
+                        item = dialog.controls.item(index)
+                        key = item.data(Qt.ItemDataRole.UserRole)
+                        labels[key] = item.text()
+                        if item.checkState() == Qt.CheckState.Checked:
+                            checked_keys.add(key)
+                        if key in changes:
+                            item.setCheckState(
+                                Qt.CheckState.Checked
+                                if changes[key]
+                                else Qt.CheckState.Unchecked
+                            )
+                    dialog.findChild(QDialogButtonBox).button(button).click()
+                    return dialog.result()
+
+                with patch.object(
+                    OptionalDisplayControlsDialog,
+                    "exec",
+                    new=edit_dialog,
+                ):
+                    window.page.optional_controls_button.widget().click()
+                self.application.processEvents()
+                return checked_keys, labels
+
+            try:
+                display_window.show()
+                window.show()
+                self.application.processEvents()
+                scanlines_row = panel._optional_rows[Option.SCANLINES]
+                scanlines_removed = Mock()
+                scanlines_row.destroyed.connect(scanlines_removed)
+                initial_height = panel.get_min_height()
+                initial_range = display_area.verticalScrollBar().maximum()
+                self.assertGreater(initial_range, 0)
+                saved, labels = use_picker(
+                    QDialogButtonBox.StandardButton.Ok, {}
+                )
+                self.assertEqual(saved, original_keys)
+                self.assertEqual(labels[Option.SCANLINES], "Render scan lines")
+                self.assertIn(Option.RTG_SCANLINES, labels)
+                self.assertTrue(
+                    {
+                        Option.BEZEL,
+                        Option.KEYBOARD_KEY_RALT,
+                        Option.QUICK_SETTINGS_OPTIONS,
+                        "future_display",
+                        "dosbox_sblaster_irq",
+                    }.isdisjoint(labels)
+                )
+                self.assertEqual(
+                    settings[Option.QUICK_SETTINGS_OPTIONS], stored
+                )
+                write_setting.assert_not_called()
+
+                use_picker(
+                    QDialogButtonBox.StandardButton.Cancel,
+                    {Option.RTG_SCANLINES: True},
+                )
+                self.assertEqual(
+                    settings[Option.QUICK_SETTINGS_OPTIONS], stored
+                )
+                write_setting.assert_not_called()
+
+                use_picker(
+                    QDialogButtonBox.StandardButton.Ok,
+                    {Option.RTG_SCANLINES: True, Option.WINDOW_BORDER: True},
+                )
+                added = f"{stored},rtg_scanlines,window_border"
+                write_setting.assert_called_once_with(
+                    Option.QUICK_SETTINGS_OPTIONS, added
+                )
+                self.assertIs(
+                    panel._optional_rows[Option.SCANLINES], scanlines_row
+                )
+                self.assertGreater(panel.get_min_height(), initial_height)
+                self.assertGreater(
+                    display_area.verticalScrollBar().maximum(), initial_range
+                )
+
+                write_setting.reset_mock()
+                saved, _ = use_picker(
+                    QDialogButtonBox.StandardButton.Ok,
+                    {Option.SMOOTHING: False},
+                )
+                self.assertEqual(
+                    saved,
+                    original_keys
+                    | {Option.RTG_SCANLINES, Option.WINDOW_BORDER},
+                )
+                write_setting.assert_called_once_with(
+                    Option.QUICK_SETTINGS_OPTIONS,
+                    added.replace(",smoothing", ""),
+                )
+                self.assertEqual(
+                    list(panel._optional_rows),
+                    [
+                        Option.SCANLINES,
+                        Option.WINDOW_MINIMIZED,
+                        Option.RTG_SCANLINES,
+                        Option.WINDOW_BORDER,
+                    ],
+                )
+                self.assertTrue(
+                    panel._optional_rows[Option.RTG_SCANLINES].is_visible()
+                )
+                self.assertLess(
+                    panel._optional_rows[Option.WINDOW_BORDER]
+                    .widget()
+                    .geometry()
+                    .bottom(),
+                    panel.monitor_choice.y(),
+                )
+
+                write_setting.reset_mock()
+                use_picker(
+                    QDialogButtonBox.StandardButton.Ok,
+                    {Option.SCANLINES: False},
+                )
+                write_setting.assert_called_once_with(
+                    Option.QUICK_SETTINGS_OPTIONS,
+                    "future_display[one,two],bezel,keyboard_key_ralt,"
+                    "quick_settings_options,dosbox_sblaster_irq,window_minimized,"
+                    "rtg_scanlines,window_border",
+                )
+                self.assertNotIn(Option.SCANLINES, panel._optional_rows)
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
+                scanlines_removed.assert_called_once_with()
+
+                reset_button = next(
+                    button
+                    for button in window.real_window().findChildren(
+                        QPushButton
+                    )
+                    if button.text().strip() == "Reset to Defaults"
+                )
+                reset_button.click()
+                self.application.processEvents()
+                self.assertEqual(settings[Option.QUICK_SETTINGS_OPTIONS], "")
+                self.assertEqual(settings[Option.QUICK_SETTINGS], "1")
+                self.assertEqual(panel._optional_rows, {})
+                self.assertLess(panel.get_min_height(), initial_height)
+                self.assertLess(
+                    display_area.verticalScrollBar().maximum(), initial_range
+                )
+                self.assertTrue(panel.monitor_choice.isVisible())
+                saved, labels = use_picker(
+                    QDialogButtonBox.StandardButton.Ok, {}
+                )
+                self.assertEqual(saved, set())
+                self.assertNotIn(Option.WINDOW_MINIMIZED, labels)
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                display_window.close()
+                display_window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
+
+    def test_scanline_percentages_keep_values_and_reset(self):
+        from fsbc.settings import Settings
+        from fsui.qt import QPushButton, Qt
+        from launcher.option import Option
+        from launcher.settings.settings_dialog import SettingsDialog
+        from qtpy.QtTest import QTest
+
+        settings = Settings()
+        settings._loaded = True
+        settings._atexit_registered = True
+        settings.values.update(
+            {
+                "last_settings_page": "Video",
+                Option.SCANLINES: "1",
+                Option.SCANLINES_DARK: "0",
+                Option.SCANLINES_LIGHT: "12.75",
+            }
+        )
+        with patch.object(Settings, "_instance", settings), patch.object(
+            settings, "set", wraps=settings.set
+        ) as write_setting, patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+        ):
+            window = SettingsDialog(None)
+            try:
+                window.set_size((940, 560))
+                window.show()
+                self.application.processEvents()
+                page = window.page
+                groups = {
+                    group.label.text(): group for group in page.option_groups
+                }
+                dark_group = groups["Scanline darkness:"]
+                light_group = groups["Other-line lightness:"]
+                darkness = dark_group.value_control.widget()
+                lightness = light_group.value_control.widget()
+                for control in (darkness, lightness):
+                    self.assertEqual(
+                        (control.minimum(), control.maximum()), (0, 100)
+                    )
+                    self.assertEqual(control.suffix(), "%")
+                    self.assertTrue(control.isEnabled())
+                    self.assertLess(
+                        control.geometry().right(),
+                        control.parentWidget().width(),
+                    )
+                self.assertFalse(dark_group.default_checkbox.is_checked())
+                self.assertEqual(darkness.value(), 0)
+                self.assertEqual(lightness.value(), 13)
+                self.assertIn("12.75", lightness.toolTip())
+                write_setting.assert_not_called()
+
+                scanlines = groups["Render scan lines:"].value_control
+                scanlines.set_index(scanlines.findText("Off"))
+                scanlines.set_index(scanlines.findText("On"))
+                self.assertEqual(settings[Option.SCANLINES_DARK], "0")
+                self.assertEqual(settings[Option.SCANLINES_LIGHT], "12.75")
+
+                page.scroll_area.ensureWidgetVisible(darkness)
+                darkness.setFocus(Qt.FocusReason.TabFocusReason)
+                QTest.keyClick(darkness, Qt.Key.Key_Up)
+                self.assertEqual(settings[Option.SCANLINES_DARK], "1")
+                QTest.keyClick(darkness, Qt.Key.Key_Down)
+                self.assertEqual(settings[Option.SCANLINES_DARK], "0")
+                QTest.keyClick(darkness, Qt.Key.Key_Down)
+                self.assertEqual(darkness.value(), 0)
+                self.assertEqual(settings[Option.SCANLINES_LIGHT], "12.75")
+
+                lightness.setValue(100)
+                QTest.keyClick(lightness, Qt.Key.Key_Up)
+                self.assertEqual(lightness.value(), 100)
+                self.assertEqual(settings[Option.SCANLINES_LIGHT], "100")
+                write_setting.reset_mock()
+                light_group.default_checkbox.click()
+                write_setting.assert_called_once_with(
+                    Option.SCANLINES_LIGHT, ""
+                )
+                self.assertEqual(lightness.value(), 5)
+                self.assertFalse(lightness.isEnabled())
+
+                reset_button = next(
+                    button
+                    for button in window.real_window().findChildren(
+                        QPushButton
+                    )
+                    if button.text().strip() == "Reset to Defaults"
+                )
+                reset_button.click()
+                self.assertEqual(settings[Option.SCANLINES_DARK], "")
+                self.assertTrue(dark_group.default_checkbox.is_checked())
+                self.assertEqual(darkness.value(), 10)
+                self.assertFalse(darkness.isEnabled())
+                self.assertEqual(settings[Option.SCANLINES_LIGHT], "")
+                self.assertTrue(light_group.default_checkbox.is_checked())
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
+
+    def test_per_game_percentages_round_like_the_video_page(self):
+        from fsbc.settings import Settings
+        from fsbc.signal import Signal
+        from fsui.qt import Qt
+        from launcher.launcher_config import LauncherConfig
+        from launcher.option import Option
+        from launcher.settings.option_ui import OptionUI
+        from qtpy.QtTest import QTest
+
+        key = Option.SCANLINES_LIGHT
+        settings = Settings()
+        settings._loaded = True
+        settings._atexit_registered = True
+        settings.verbose = False
+        base = {}
+        overrides = {}
+
+        def notify():
+            Signal("fsgs:config").notify("__game_override_context", "")
+
+        def set_override(name, value):
+            overrides[name] = value
+            notify()
+
+        def clear_override(name):
+            overrides.pop(name, None)
+            notify()
+
+        self.setup_dialog()
+        with patch.object(Settings, "_instance", settings), patch.multiple(
+            LauncherConfig,
+            get=lambda name: overrides.get(name, base.get(name, "")),
+            game_override_identity=lambda: ("variant_uuid", "game"),
+            game_overrides_available=lambda: True,
+            get_game_overrides=lambda: overrides.copy(),
+            get_game_base_value=lambda name: base.get(name, ""),
+            set_game_override=Mock(side_effect=set_override),
+            clear_game_override=Mock(side_effect=clear_override),
+        ):
+            write = LauncherConfig.set_game_override
+            for source, state, expected in (
+                ("inherited", settings.values, "Inherited"),
+                ("game config", base, "Game config"),
+                ("override", overrides, "Override"),
+            ):
+                with self.subTest(source=source):
+                    for values in (settings.values, base, overrides):
+                        values.pop(key, None)
+                    state[key] = "12.75"
+                    write.reset_mock()
+                    page = OptionUI.create_group(
+                        self.dialog, key, help_button=False
+                    )
+                    group = OptionUI.create_group(
+                        self.dialog, key, help_button=False, per_game=True
+                    )
+                    control = group.value_control.widget()
+                    self.assertEqual(group.game_state_label.text(), expected)
+                    self.assertEqual(control.value(), 13)
+                    self.assertIn("12.75", control.toolTip())
+                    self.assertIn("Per-game setting", control.toolTip())
+                    if source == "inherited":
+                        self.assertEqual(
+                            control.value(), page.value_control.get_value()
+                        )
+                    # Inherited values need Game Default unticked to edit.
+                    self.assertEqual(
+                        control.isEnabled(), source != "inherited"
+                    )
+                    notify()
+                    write.assert_not_called()
+                    self.assertEqual(state[key], "12.75")
+
+                    # An edit starts from the value shown.
+                    if source == "inherited":
+                        group.default_checkbox.check(False)
+                    QTest.keyClick(control, Qt.Key.Key_Up)
+                    write.assert_called_once_with(key, "14")
+                    self.assertEqual(control.value(), 14)
+                    self.assertNotIn("12.75", control.toolTip())
+
+                    # Game Default goes back to the value underneath.
+                    group.default_checkbox.check()
+                    self.assertEqual(
+                        control.value(), 5 if source == "override" else 13
+                    )
+
+            # A value that is not a number still shows the default.
+            base[key] = "bright"
+            notify()
+            self.assertEqual(control.value(), 5)
+        self.run_dialog()
+
+    def test_screenshot_settings_choose_reset_and_keep_unknown_mask(self):
+        from fsbc.settings import Settings
+        from fsui.qt import QPushButton
+        from launcher.option import Option
+        from launcher.settings.settings_dialog import SettingsDialog
+
+        settings = Settings()
+        settings._loaded = True
+        settings._atexit_registered = True
+        settings.values.update(
+            {
+                "last_settings_page": "FS-UAE",
+                Option.SCREENSHOTS_OUTPUT_DIR: "/shots/My Games",
+                Option.SCREENSHOTS_OUTPUT_MASK: "8",
+            }
+        )
+        with patch.object(Settings, "_instance", settings), patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+        ), patch("fsui.pick_directory", return_value="/new folder/shots"):
+            window = SettingsDialog(None)
+            try:
+                window.set_size((940, 560))
+                window.show()
+                self.application.processEvents()
+                page = window.page
+                group = page.screenshots_group
+                boxes = group.type_boxes
+                self.assertEqual(
+                    group.folder_label._widget.text(), "/shots/My Games"
+                )
+                # 8 is not a documented bit: all boxes show unchecked, the
+                # value stays saved and the note explains it.
+                self.assertEqual(
+                    [box.is_checked() for box in boxes.values()],
+                    [False, False, False],
+                )
+                self.assertIn("8", group.mask_note._widget.text())
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "8")
+
+                boxes[2].check(True)
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "2")
+                self.assertEqual(group.mask_note._widget.text(), "")
+                boxes[1].check(True)
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "3")
+                boxes[4].check(True)
+                # All three is the emulator default, so the key is cleared.
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "")
+
+                boxes[1].check(False)
+                boxes[2].check(False)
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "4")
+                # The last remaining type cannot be unchecked.
+                boxes[4].check(False)
+                self.assertTrue(boxes[4].is_checked())
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "4")
+                group.default_types_button.widget().click()
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "")
+                self.assertTrue(all(b.is_checked() for b in boxes.values()))
+
+                group.choose_button.widget().click()
+                self.assertEqual(
+                    settings[Option.SCREENSHOTS_OUTPUT_DIR],
+                    "/new folder/shots",
+                )
+                self.assertEqual(
+                    group.folder_label._widget.text(), "/new folder/shots"
+                )
+                group.automatic_button.widget().click()
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_DIR], "")
+                self.assertEqual(
+                    group.folder_label._widget.text(),
+                    "Automatic (FS-UAE saves to your desktop)",
+                )
+                self.assertFalse(group.automatic_button.widget().isEnabled())
+
+                # Reset to Defaults clears both keys.
+                settings[Option.SCREENSHOTS_OUTPUT_DIR] = "/x"
+                settings[Option.SCREENSHOTS_OUTPUT_MASK] = "1"
+                reset_button = next(
+                    button
+                    for button in window.real_window().findChildren(
+                        QPushButton
+                    )
+                    if button.text().strip() == "Reset to Defaults"
+                )
+                reset_button.click()
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_DIR], "")
+                self.assertEqual(settings[Option.SCREENSHOTS_OUTPUT_MASK], "")
+
+                # Compact size: the page scrolls and the group is reachable.
+                page.scroll_area.ensureWidgetVisible(
+                    group.default_types_button.widget()
+                )
+                self.assertIsNotNone(page.scroll_area)
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
+
+    def test_advanced_page_options_and_custom_list(self):
+        from fsbc.application import Application
+        from fsbc.settings import Settings
+        from fsui.qt import QPushButton
+        from launcher.launcher_settings import LauncherSettings
+        from launcher.option import Option
+        from launcher.settings.advanced_options import PICKER_OPTIONS
+        from launcher.settings.advanced_settings_page import _is_protected
+        from launcher.settings.settings_dialog import SettingsDialog
+
+        profile = {
+            "last_settings_page": "Advanced",
+            "effect": "crt",
+            "warp_mode": "yes",
+            "rtg_scanlines": "0",
+            "scanlines": "1",
+            "volume": "50",
+            "RTG-SCANLINES": "1",
+            "quick_settings": "1",
+            "custom_option": "<b>x</b>",
+        }
+        settings = Settings()
+        settings._atexit_registered = True
+        settings.set_provider(
+            Mock(
+                load=lambda settings, **options: settings.values.update(
+                    profile
+                )
+            )
+        )
+        application = Mock(settings=settings, qapplication=self.application)
+        with patch.object(Settings, "_instance", settings), patch.object(
+            Application, "_instance", application
+        ), patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+        ), patch(
+            "launcher.settings.fs_uae_settings_page.linux", True
+        ), patch(
+            "launcher.settings.cpu_performance_group.read_policies",
+            return_value=(),
+        ), patch.object(
+            settings, "set", wraps=settings.set
+        ) as write_setting:
+            window = SettingsDialog(None)
+            try:
+                window.set_size((940, 560))
+                window.show()
+                self.application.processEvents()
+                page = window.page
+                write_setting.assert_not_called()
+                self.assertFalse(hasattr(page, "text_area"))
+
+                # Every option is shown, with labels aligned like other pages.
+                groups = dict(zip(PICKER_OPTIONS, page.option_groups))
+                self.assertEqual(list(groups), list(PICKER_OPTIONS))
+                for group in groups.values():
+                    # fsui.Group is a layout, not a widget: check its label.
+                    self.assertTrue(group.label.isVisible())
+                # The first control after each label starts at the same x.
+                starts = set()
+                for group in groups.values():
+                    first = getattr(
+                        group, "default_checkbox", group.value_control
+                    )
+                    starts.add(first.mapToGlobal(first.rect().topLeft()).x())
+                self.assertEqual(len(starts), 1, starts)
+
+                # An unfamiliar saved value stays saved and is flagged.
+                warp = groups[Option.WARP_MODE].value_control
+                self.assertEqual(warp.currentText(), "Custom value")
+                self.assertIn(
+                    "yes", page.notes[Option.WARP_MODE]._widget.text()
+                )
+                self.assertEqual(settings[Option.WARP_MODE], "yes")
+
+                # A boolean saves On/Off and Default clears it.
+                warp.set_index(warp.findText("On"))
+                self.assertEqual(settings[Option.WARP_MODE], "1")
+                self.assertEqual(
+                    page.notes[Option.WARP_MODE]._widget.text(), ""
+                )
+                warp.set_index(0)
+                self.assertEqual(settings[Option.WARP_MODE], "")
+
+                # The integer starts at Default; 0 is an explicit value.
+                idle = groups[Option.CPU_IDLE]
+                self.assertTrue(idle.default_checkbox.is_checked())
+                idle.default_checkbox.click()
+                spin = idle.value_control.widget()
+                self.assertEqual(
+                    (spin.minimum(), spin.maximum(), spin.value()), (0, 10, 2)
+                )
+                spin.setValue(0)
+                self.assertEqual(settings[Option.CPU_IDLE], "0")
+                spin.setValue(10)
+                self.assertEqual(settings[Option.CPU_IDLE], "10")
+                idle.default_checkbox.click()
+                self.assertEqual(settings[Option.CPU_IDLE], "")
+
+                # Hand-entered options are listed read-only; keys with their
+                # own control are not, but stay saved.
+                self.assertEqual(
+                    list(page.custom_rows),
+                    [
+                        "RTG-SCANLINES",
+                        "custom_option",
+                        # FS-UAE does not read effect, so it has no control.
+                        "effect",
+                        "quick_settings",
+                    ],
+                )
+                row = page.custom_rows["custom_option"]
+                self.assertEqual(
+                    row.label._widget.text().splitlines()[0],
+                    "custom_option = <b>x</b>",
+                )
+                self.assertIn(
+                    "in Settings → Video",
+                    page.custom_rows["RTG-SCANLINES"].label._widget.text(),
+                )
+                self.assertEqual(settings["rtg_scanlines"], "0")
+                self.assertEqual(settings["volume"], "50")
+
+                page.custom_rows[
+                    "RTG-SCANLINES"
+                ].remove_button.widget().click()
+                self.assertNotIn("RTG-SCANLINES", settings.values)
+                self.assertNotIn("RTG-SCANLINES", page.custom_rows)
+                self.assertEqual(settings["rtg_scanlines"], "0")
+
+                # Reset to Defaults clears the options, not the custom list.
+                settings[Option.WARP_MODE] = "1"
+                reset_button = next(
+                    button
+                    for button in window.real_window().findChildren(
+                        QPushButton
+                    )
+                    if button.text().strip() == "Reset to Defaults"
+                )
+                reset_button.click()
+                self.assertEqual(settings[Option.WARP_MODE], "")
+                self.assertEqual(warp.currentText(), "Off (*)")
+                self.assertEqual(settings[Option.EFFECT], "crt")
+                self.assertEqual(settings["quick_settings"], "1")
+                self.assertEqual(settings["custom_option"], "<b>x</b>")
+
+                # Every key a Settings page controls is either hidden by
+                # default_settings or protected, so it never shows up in the
+                # custom list.
+                missing = {}
+                for index, item in enumerate(window.page_titles):
+                    window.list_view.set_index(index)
+                    self.application.processEvents()
+                    for key in getattr(window.page, "options_on_page", ()):
+                        if (
+                            key not in LauncherSettings.default_settings
+                            and not _is_protected(key)
+                        ):
+                            missing.setdefault(item["label"], []).append(key)
+                self.assertEqual(missing, {})
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
+
+    def _open_settings(self, values):
+        """Open the Settings dialog on synthetic settings and devices."""
+        from fsbc.application import Application
+        from fsbc.settings import Settings
+        from launcher.settings.settings_dialog import SettingsDialog
+
+        settings = Settings()
+        settings._loaded = True
+        settings._atexit_registered = True
+        settings.verbose = False
+        settings.values.update(values)
+        application = Mock(settings=settings, qapplication=self.application)
+        for patcher in (
+            patch.object(Settings, "_instance", settings),
+            patch.object(Application, "_instance", application),
+            patch(
+                "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+            ),
+            patch(
+                "launcher.devicemanager.DeviceManager.get_joystick_names",
+                return_value=[],
+            ),
+            patch(
+                "launcher.settings.cpu_performance_group.read_policies",
+                return_value=(),
+            ),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        window = SettingsDialog(None)
+
+        def close():
+            window.close()
+            window.real_window().deleteLater()
+            self.application.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+        self.addCleanup(close)
+        return window, settings
+
+    def test_settings_pages_scroll_and_align_in_small_windows(self):
+        from fsui.qt.qt import apply_launcher_theme
+
+        palette = self.application.palette()
+        stylesheet = self.application.styleSheet()
+        font = self.application.font()
+        state = fsui.theme, fsui.theme_variant, fsui.theme_skin
+
+        def restore():
+            from fsui.qt import modern_theme
+
+            modern_theme.apply_modern_theme(self.application, "modern")
+            self.application.setPalette(palette)
+            self.application.setStyleSheet(stylesheet)
+            self.application.setFont(font)
+            fsui.theme, fsui.theme_variant, fsui.theme_skin = state
+
+        self.addCleanup(restore)
+        apply_launcher_theme(self.application, "fusion-cyberpunk", "12")
+        window, _ = self._open_settings({})
+        window.show()
+        real_window = window.real_window()
+
+        def left_and_right(widget):
+            return (
+                widget.mapTo(real_window, widget.rect().topLeft()).x(),
+                widget.mapTo(real_window, widget.rect().topRight()).x(),
+            )
+
+        for size in ((992, 727), (800, 480), (640, 360)):
+            window.set_size(size)
+            for index, item in enumerate(window.page_titles):
+                with self.subTest(page=item["label"], size=size):
+                    window.list_view.set_index(index)
+                    self.application.processEvents()
+                    page = window.page
+                    area = page.scroll_area
+                    corner = area.mapTo(real_window, area.rect().bottomRight())
+                    self.assertLess(corner.x(), size[0])
+                    self.assertLess(corner.y(), size[1])
+
+                    # The scroll bars reach the end of the content.
+                    content = page.content_parent.widget()
+                    for bar, length, visible in (
+                        (
+                            area.verticalScrollBar(),
+                            content.height(),
+                            area.viewport().height(),
+                        ),
+                        (
+                            area.horizontalScrollBar(),
+                            content.width(),
+                            area.viewport().width(),
+                        ),
+                    ):
+                        self.assertEqual(
+                            bar.maximum(), max(0, length - visible)
+                        )
+                    self.assertGreaterEqual(
+                        content.height(), page.content_layout.get_min_height()
+                    )
+
+                    starts = set()
+                    help_ends = set()
+                    for group in page.option_groups:
+                        first = getattr(
+                            group, "default_checkbox", group.value_control
+                        )
+                        first = getattr(first, "_widget", first)
+                        starts.add(left_and_right(first)[0])
+                        help_ends.add(
+                            left_and_right(group.help_button.widget())[1]
+                        )
+                    self.assertLessEqual(len(starts), 1)
+                    self.assertLessEqual(len(help_ends), 1)
+
+        window.set_page_by_title("FS-UAE Launcher")
+        self.application.processEvents()
+        self.assertGreater(
+            window.page.scroll_area.verticalScrollBar().maximum(), 0
+        )
+        self.assertEqual(
+            left_and_right(window.page.launcher_monitor_choice),
+            left_and_right(window.page.theme_choice),
+        )
+
+    def test_wheel_scrolls_settings_instead_of_changing_them(self):
+        from fsui.qt import QPoint, QPointF, Qt
+        from qtpy.QtTest import QTest
+
+        window, settings = self._open_settings({"warp_mode": "0"})
+        window.set_size((940, 400))
+        window.show()
+        window.set_page_by_title("Advanced")
+        self.application.processEvents()
+        choice = window.page.option_groups[0].value_control
+        bar = window.page.scroll_area.verticalScrollBar()
+
+        before = choice.currentIndex()
+        # QTest sends it through the window, as the mouse does. An event sent
+        # straight to the control would not go on to its parents.
+        QTest.wheelEvent(
+            window.real_window().windowHandle(),
+            QPointF(
+                choice.mapTo(window.real_window(), choice.rect().center())
+            ),
+            QPoint(0, -120),
+        )
+        self.application.processEvents()
+        self.assertEqual(choice.currentIndex(), before)
+        self.assertEqual(settings["warp_mode"], "0")
+        self.assertGreater(bar.value(), 0)
+        self.assertEqual(choice.focusPolicy(), Qt.FocusPolicy.StrongFocus)
+
+    def test_settings_dialog_opens_no_larger_than_the_screen(self):
+        window, _ = self._open_settings({})
+        available = window.real_window().screen().availableGeometry()
+        width, height = window.get_size()
+        self.assertLessEqual(width, available.width())
+        self.assertLess(height, available.height())
+
+    def test_advanced_picker_rows_fit_in_every_theme(self):
+        from launcher.settings.advanced_options import PICKER_OPTIONS
+        from fsbc.application import Application
+        from fsbc.settings import Settings
+        from fsui.qt import modern_theme
+        from fsui.qt.qt import apply_launcher_theme
+        from launcher.settings.settings_dialog import SettingsDialog
+
+        settings = Settings()
+        settings._atexit_registered = True
+        settings.set_provider(
+            Mock(
+                load=lambda settings, **options: settings.values.update(
+                    {
+                        "last_settings_page": "Advanced",
+                        "warp_mode": "1",
+                        "cpu_idle": "3",
+                        "a_very_long_custom_option_name": "x" * 200,
+                    }
+                )
+            )
+        )
+        application = Mock(settings=settings, qapplication=self.application)
+        palette = self.application.palette()
+        stylesheet = self.application.styleSheet()
+        font = self.application.font()
+        state = fsui.theme, fsui.theme_variant, fsui.theme_skin
+        with patch.object(Settings, "_instance", settings), patch.object(
+            Application, "_instance", application
+        ), patch("launcher.settings.settings_dialog.LauncherSignal.broadcast"):
+            window = SettingsDialog(None)
+            try:
+                window.set_size((940, 560))
+                window.show()
+                for theme in [
+                    *("fusion-" + skin for skin in modern_theme.SKINS),
+                    "fusion-plain",
+                    "fusion-windows311",
+                    "fusion-workbench",
+                    "fusion-cyberpunk",
+                ]:
+                    with self.subTest(theme=theme):
+                        apply_launcher_theme(self.application, theme)
+                        self.application.processEvents()
+                        page = window.page
+                        page.on_theme_changed()
+                        for key, group in zip(
+                            PICKER_OPTIONS, page.option_groups
+                        ):
+                            page.scroll_area.ensureWidgetVisible(group.label)
+                            self.application.processEvents()
+                            control = group.value_control
+                            if hasattr(control, "widget"):
+                                control = control.widget()
+                            self.assertGreater(control.width(), 40, key)
+                            self.assertLess(
+                                control.geometry().right(),
+                                control.parentWidget().width(),
+                                key,
+                            )
+                            label = group.label
+                            self.assertGreaterEqual(
+                                label.width(),
+                                label.fontMetrics().horizontalAdvance(
+                                    label.text()
+                                ),
+                                key,
+                            )
+                            self.assertTrue(group.label.text().endswith(":"))
+                        for row in page.custom_rows.values():
+                            button = row.remove_button.widget()
+                            self.assertLessEqual(
+                                button.mapTo(
+                                    page.scroll_area.widget(),
+                                    button.rect().topRight(),
+                                ).x(),
+                                page.scroll_area.viewport().width(),
+                            )
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
+                modern_theme.apply_modern_theme(self.application, "modern")
+                self.application.setPalette(palette)
+                self.application.setStyleSheet(stylesheet)
+                self.application.setFont(font)
+                fsui.theme, fsui.theme_variant, fsui.theme_skin = state
 
     def test_display_settings_registered_in_configuration_book(self):
         from launcher.panels.displaysettingspanel import DisplaySettingsPanel
@@ -3217,10 +4144,13 @@ class TestDashboard(WidgetTestCase):
         self.assertEqual(calls, ["tool"])
 
     def test_play_tile_and_editor_toggle(self):
+        import fsgs
+        from fsui.qt import QPushButton
         from launcher.launcher_settings import LauncherSettings
+        from launcher.option import Option
+        from launcher.settings.settings_dialog import SettingsDialog
         from launcher.ui.book import Book
         from launcher.ui.dashboard import Dashboard
-        from launcher.ui.play_tile import EDITOR_SETTING
 
         settings = {
             "config_name": "Lotus Turbo Challenge 2",
@@ -3229,11 +4159,13 @@ class TestDashboard(WidgetTestCase):
         listeners = []
 
         def set_setting(key, value):
+            if settings.get(key, "") == value:
+                return
             settings[key] = value
             for listener in list(listeners):
                 listener.on_setting(key, value)
 
-        def make_owner():
+        def open_dashboard():
             owner = fsui.Window(None, title="Play tile")
             owner.gsc = object()
             owner.books = [None, Book(owner), Book(owner)]
@@ -3243,7 +4175,16 @@ class TestDashboard(WidgetTestCase):
                 owner.books[2].add_page(fsui.Panel(owner.books[2]))
             owner.status_bar = fsui.Panel(owner)
             owner.on_settings_button = Mock()
-            return owner
+            dashboard = Dashboard(owner)
+            owner.layout = fsui.VerticalLayout()
+            owner.layout.add(dashboard, fill=True, expand=True)
+            owner.show()
+            return owner, dashboard
+
+        def close_window(window):
+            window.close()
+            window.real_window().deleteLater()
+            self.application.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
         with patch.object(
             LauncherSettings,
@@ -3251,7 +4192,7 @@ class TestDashboard(WidgetTestCase):
             side_effect=lambda key: settings.get(key, ""),
         ), patch.object(
             LauncherSettings, "set", side_effect=set_setting
-        ), patch.object(
+        ) as write_setting, patch.object(
             LauncherSettings, "add_listener", side_effect=listeners.append
         ), patch.object(
             LauncherSettings, "remove_listener", side_effect=listeners.remove
@@ -3260,12 +4201,12 @@ class TestDashboard(WidgetTestCase):
         ), patch(
             "launcher.ui.behaviors.configbehavior.LauncherConfig.get",
             return_value="",
+        ), patch(
+            "launcher.ui.play_tile.ImageLoader"
+        ), patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
         ):
-            owner = make_owner()
-            dashboard = Dashboard(owner)
-            owner.layout = fsui.VerticalLayout()
-            owner.layout.add(dashboard, fill=True, expand=True)
-            owner.show()
+            owner, dashboard = open_dashboard()
             tile = dashboard.play_tile
             self.assertEqual(
                 tile.title.toolTip(), "<span>Lotus Turbo Challenge 2</span>"
@@ -3333,10 +4274,10 @@ class TestDashboard(WidgetTestCase):
 
             dashboard.edit_toggle.click()
             self.assertFalse(dashboard.editor.isHidden())
-            self.assertEqual(settings[EDITOR_SETTING], "1")
+            self.assertEqual(settings[Option.LAUNCHER_SHOW_EDITOR], "1")
             dashboard.edit_toggle.click()
             self.assertTrue(dashboard.editor.isHidden())
-            self.assertEqual(settings[EDITOR_SETTING], "0")
+            self.assertEqual(settings[Option.LAUNCHER_SHOW_EDITOR], "0")
 
             # Picking a configuration page from the rail reveals the editor.
             dashboard.nav_buttons[3].click()
@@ -3372,15 +4313,82 @@ class TestDashboard(WidgetTestCase):
             set_setting("parent_uuid", "")
             self.assertIn("saved configuration", tile.subtitle.full_text())
             set_setting("config_path", "")
-            owner.closed.emit()
+            close_window(owner)
             self.assertNotIn(tile, listeners)
+            self.assertNotIn(dashboard, listeners)
 
             # The remembered state is restored for the next window.
-            owner = make_owner()
-            dashboard = Dashboard(owner)
+            write_setting.reset_mock()
+            owner, dashboard = open_dashboard()
             self.assertTrue(dashboard.edit_toggle.isChecked())
             self.assertFalse(dashboard.editor.isHidden())
-            owner.closed.emit()
+            write_setting.assert_not_called()
+
+            settings_window = SettingsDialog(owner)
+            try:
+                settings_window.set_page_by_title(f"{fsgs.product} Launcher")
+                settings_window.show()
+                checkbox = settings_window.page.show_editor_checkbox
+                self.assertTrue(checkbox.is_checked())
+
+                write_setting.reset_mock()
+                checkbox.click()
+                self.assertFalse(dashboard.edit_toggle.isChecked())
+                self.assertTrue(dashboard.editor.isHidden())
+                write_setting.assert_called_once_with(
+                    Option.LAUNCHER_SHOW_EDITOR, "0"
+                )
+
+                write_setting.reset_mock()
+                dashboard.nav_buttons[3].click()
+                self.assertTrue(checkbox.is_checked())
+                self.assertTrue(dashboard.edit_toggle.isChecked())
+                self.assertFalse(dashboard.editor.isHidden())
+                write_setting.assert_called_once_with(
+                    Option.LAUNCHER_SHOW_EDITOR, "1"
+                )
+
+                write_setting.reset_mock()
+                dashboard.edit_toggle.click()
+                self.assertFalse(checkbox.is_checked())
+                write_setting.assert_called_once_with(
+                    Option.LAUNCHER_SHOW_EDITOR, "0"
+                )
+
+                checkbox.click()
+                self.assertFalse(dashboard.editor.isHidden())
+                write_setting.reset_mock()
+                reset_button = next(
+                    button
+                    for button in settings_window.real_window().findChildren(
+                        QPushButton
+                    )
+                    if button.text().strip() == "Reset to Defaults"
+                )
+                reset_button.click()
+                self.assertFalse(checkbox.is_checked())
+                self.assertFalse(dashboard.edit_toggle.isChecked())
+                self.assertTrue(dashboard.editor.isHidden())
+                self.assertEqual(settings[Option.LAUNCHER_SHOW_EDITOR], "")
+                self.assertEqual(
+                    [
+                        write
+                        for write in write_setting.call_args_list
+                        if write.args[0] == Option.LAUNCHER_SHOW_EDITOR
+                    ],
+                    [call(Option.LAUNCHER_SHOW_EDITOR, "")],
+                )
+            finally:
+                close_window(settings_window)
+
+            reopened_settings = SettingsDialog(owner)
+            try:
+                self.assertFalse(
+                    reopened_settings.page.show_editor_checkbox.is_checked()
+                )
+            finally:
+                close_window(reopened_settings)
+                close_window(owner)
 
     def test_play_tile_game_details_and_artwork(self):
         import tempfile
@@ -4179,6 +5187,8 @@ class TestDashboard(WidgetTestCase):
             ):
                 apply_launcher_theme(self.application, "fusion-cyberpunk", "")
                 page = LauncherSettingsPage(self.dialog)
+                # Fonts reach a scroll area's content once it is shown.
+                self.dialog.show()
                 self.assertEqual(fsui.theme_skin, "cyberpunk")
 
                 set_setting("launcher_font_size", "12")
@@ -4381,6 +5391,273 @@ class TestDashboard(WidgetTestCase):
                     portable_change=change_class.return_value
                 )
         self.run_dialog()
+
+    def test_advanced_settings_preserves_managed_and_custom_values(self):
+        for linux_enabled in (True, False):
+            with self.subTest(linux=linux_enabled):
+                self._check_advanced_settings_ownership(linux_enabled)
+
+    def _check_advanced_settings_ownership(self, linux_enabled):
+        import fsgs
+        from fsbc.application import Application
+        from fsbc.settings import Settings
+        from launcher.option import Option
+        from launcher.settings.settings_dialog import SettingsDialog
+
+        profile = {
+            "game_mode": "1",
+            "launcher_font_size": "13",
+            "launcher_show_editor": "1",
+            "GAME-MODE": "0",
+            "Launcher-Font-Size": "17",
+            "database_server": "https://old-openretro.example",
+            "quick_settings": "1",
+            "quick_settings_options": "scanlines",
+            "custom_option": "original=value",
+            "uae_chipmem_size": "4",
+            "last_settings_page": "Advanced",
+            "keyboard_key_ralt": "action_key_alt_left",
+            "modifier_key": "key_lsuper",
+            "scanlines_dark": "0",
+            "scanlines_light": "5",
+            "screenshots_output_mask": "3",
+        }
+        settings = Settings()
+        settings._atexit_registered = True
+        settings.set_provider(
+            Mock(
+                load=lambda settings, **options: settings.values.update(
+                    profile
+                )
+            )
+        )
+        application = Mock(settings=settings, qapplication=self.application)
+        with patch.object(Settings, "_instance", settings), patch.object(
+            Application, "_instance", application
+        ), patch(
+            "launcher.settings.fs_uae_settings_page.linux", linux_enabled
+        ), patch(
+            "launcher.settings.cpu_performance_group.read_policies",
+            return_value=(),
+        ) as read_policies, patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+        ):
+            window = SettingsDialog(None)
+            try:
+                window.show()
+                advanced = window.page
+                self.assertEqual(settings.values, profile)
+                # Only hand-entered keys and alternate spellings are listed.
+                self.assertEqual(
+                    list(advanced.custom_rows),
+                    [
+                        "GAME-MODE",
+                        "Launcher-Font-Size",
+                        "custom_option",
+                        "quick_settings",
+                        "uae_chipmem_size",
+                    ],
+                )
+                texts = {
+                    key: row.label._widget.text()
+                    for key, row in advanced.custom_rows.items()
+                }
+                self.assertIn(
+                    "Change GameMode in Settings", texts["GAME-MODE"]
+                )
+                self.assertIn(
+                    "Change Interface Font Size",
+                    texts["Launcher-Font-Size"],
+                )
+                self.assertIn("per game", texts["uae_chipmem_size"])
+
+                advanced.custom_rows[
+                    "GAME-MODE"
+                ].remove_button.widget().click()
+                advanced.custom_rows[
+                    "Launcher-Font-Size"
+                ].remove_button.widget().click()
+                advanced.custom_rows[
+                    "custom_option"
+                ].remove_button.widget().click()
+                self.assertEqual(
+                    settings.values,
+                    {
+                        key: value
+                        for key, value in profile.items()
+                        if key
+                        not in {
+                            "GAME-MODE",
+                            "Launcher-Font-Size",
+                            "custom_option",
+                        }
+                    },
+                )
+
+                window.set_page_by_title(f"{fsgs.product} Launcher")
+                self.assertEqual(window.page.ui_scale.spinbox.value(), 13)
+                window.set_page_by_title("FS-UAE")
+                self.assertEqual(
+                    Option.GAME_MODE in window.page.options_on_page,
+                    linux_enabled,
+                )
+                if linux_enabled:
+                    game_mode = window.page.option_groups[0]
+                    self.assertEqual(game_mode.widget.currentText(), "On")
+                    read_policies.assert_called_once_with()
+                else:
+                    read_policies.assert_not_called()
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
+
+    def test_keyboard_settings_preserve_custom_values_and_reset(self):
+        from fsui.qt import modern_theme
+
+        palette = self.application.palette()
+        stylesheet = self.application.styleSheet()
+        font = self.application.font()
+        active_skin = modern_theme.palette().name
+        try:
+            with patch.object(fsui, "theme_variant", "modern"), patch.object(
+                fsui, "theme_skin", "terminal"
+            ):
+                modern_theme.apply_modern_theme(self.application, "terminal")
+                self._check_keyboard_settings_preserve_custom_values_and_reset()
+        finally:
+            modern_theme.apply_modern_theme(self.application, active_skin)
+            self.application.setPalette(palette)
+            self.application.setStyleSheet(stylesheet)
+            self.application.setFont(font)
+
+    def _check_keyboard_settings_preserve_custom_values_and_reset(self):
+        from fsbc.settings import Settings
+        from fsui.qt import QPushButton, QRect
+        from launcher.option import Option
+        from launcher.settings.settings_dialog import SettingsDialog
+
+        settings = Settings()
+        settings._loaded = True
+        settings._atexit_registered = True
+        settings.values.update(
+            {
+                "last_settings_page": "Keyboard",
+                Option.KEYBOARD_KEY_RALT: "action_key_alt_left",
+                Option.MODIFIER_KEY: "0",
+            }
+        )
+        with patch.object(Settings, "_instance", settings), patch.object(
+            settings, "set", wraps=settings.set
+        ) as write_setting, patch(
+            "launcher.settings.settings_dialog.LauncherSignal.broadcast"
+        ):
+            window = SettingsDialog(None)
+            try:
+                # The test screen is smaller than the default size.
+                window.set_size((1000, 720))
+                window.show()
+                self.application.processEvents()
+                groups = {
+                    group.label.text(): group
+                    for group in window.page.option_groups
+                }
+                for key in (
+                    Option.KEYBOARD_INPUT_GRAB,
+                    Option.FULL_KEYBOARD,
+                    Option.SWAP_CTRL_KEYS,
+                    Option.RAW_INPUT,
+                ):
+                    self.assertIn(f"{Option.get(key)['description']}:", groups)
+                right_alt = groups["Right Alt:"].value_control
+                modifier = groups["Shortcut modifier:"].value_control
+                self.assertEqual(right_alt.currentText(), "Amiga Left Alt")
+                self.assertEqual(modifier.currentText(), "Custom value")
+                self.assertEqual(settings[Option.MODIFIER_KEY], "0")
+                write_setting.assert_not_called()
+
+                content = window.real_widget()
+                for label in ("Right Alt:", "Shortcut modifier:"):
+                    group = groups[label]
+                    self.assertGreater(group.value_control.width(), 60)
+                    for control in (
+                        group.value_control,
+                        group.help_button.widget(),
+                    ):
+                        top_left = control.mapTo(
+                            content, control.rect().topLeft()
+                        )
+                        self.assertTrue(control.isVisible())
+                        self.assertTrue(
+                            content.rect().contains(
+                                QRect(top_left, control.size())
+                            )
+                        )
+                self.assertEqual(
+                    groups["Right Alt:"].help_button.url,
+                    "https://fs-uae.net/docs/3/keyboard-mapping/",
+                )
+                self.assertEqual(
+                    groups["Shortcut modifier:"].help_button.url,
+                    "https://fs-uae.net/docs/3/options/modifier_key/",
+                )
+
+                right_alt.set_index(right_alt.findText("Amiga Right Alt"))
+                write_setting.assert_called_once_with(
+                    Option.KEYBOARD_KEY_RALT, "action_key_alt_right"
+                )
+                self.assertEqual(modifier.currentText(), "Custom value")
+                self.assertEqual(settings[Option.MODIFIER_KEY], "0")
+
+                modifier.set_index(modifier.findText("Left Alt"))
+                self.assertEqual(settings[Option.MODIFIER_KEY], "key_lalt")
+                self.assertEqual(modifier.findText("Custom value"), -1)
+                modifier.set_index(modifier.findText("Left Super / Command"))
+                self.assertEqual(settings[Option.MODIFIER_KEY], "key_lsuper")
+
+                settings[Option.KEYBOARD_KEY_RALT] = "action_key_ctrl"
+                self.assertEqual(right_alt.currentText(), "Custom value")
+                modifier.set_index(modifier.findText("System default"))
+                self.assertEqual(settings[Option.MODIFIER_KEY], "")
+                self.assertEqual(
+                    settings[Option.KEYBOARD_KEY_RALT], "action_key_ctrl"
+                )
+                modifier.set_index(modifier.findText("Left Alt"))
+
+                reset_button = next(
+                    button
+                    for button in window.real_window().findChildren(
+                        QPushButton
+                    )
+                    if button.text().strip() == "Reset to Defaults"
+                )
+                write_setting.reset_mock()
+                reset_button.click()
+                self.assertEqual(right_alt.currentText(), "System default")
+                self.assertEqual(right_alt.findText("Custom value"), -1)
+                self.assertEqual(modifier.currentText(), "System default")
+                self.assertCountEqual(
+                    [
+                        write
+                        for write in write_setting.call_args_list
+                        if write.args[0]
+                        in {Option.KEYBOARD_KEY_RALT, Option.MODIFIER_KEY}
+                    ],
+                    [
+                        call(Option.KEYBOARD_KEY_RALT, ""),
+                        call(Option.MODIFIER_KEY, ""),
+                    ],
+                )
+                self.assertEqual(settings[Option.KEYBOARD_KEY_RALT], "")
+                self.assertEqual(settings[Option.MODIFIER_KEY], "")
+            finally:
+                window.close()
+                window.real_window().deleteLater()
+                self.application.sendPostedEvents(
+                    None, QEvent.Type.DeferredDelete
+                )
 
     def test_workspace_settings_navigation(self):
         from fsui.qt.modern_theme import apply_modern_theme
@@ -4629,14 +5906,33 @@ class TestDashboard(WidgetTestCase):
         owner.on_net_play = Mock()
         owner.on_settings_button = Mock()
 
-        with patch("launcher.ui.play_tile.ConfigBehavior"):
-            # The dashboard reads settings only through the Play tile.
-            with patch("launcher.ui.play_tile.LauncherSettings") as settings:
-                settings.get.return_value = "Test configuration"
+        values = {"config_name": "Test configuration"}
+        settings_listeners = []
+
+        def set_setting(key, value):
+            values[key] = value
+            for listener in list(settings_listeners):
+                listener.on_setting(key, value)
+
+        settings = Mock()
+        settings.get.side_effect = lambda key: values.get(key, "")
+        settings.set.side_effect = set_setting
+        settings.add_listener.side_effect = settings_listeners.append
+        settings.remove_listener.side_effect = settings_listeners.remove
+
+        with patch("launcher.ui.play_tile.ConfigBehavior"), patch(
+            "launcher.ui.play_tile.ImageLoader"
+        ):
+            # Both widgets use the same settings and notifications for this window.
+            with patch(
+                "launcher.ui.play_tile.LauncherSettings", settings
+            ), patch("launcher.ui.dashboard.LauncherSettings", settings):
                 dashboard = Dashboard(owner)
                 owner.layout = fsui.VerticalLayout()
                 owner.layout.add(dashboard, fill=True, expand=True)
                 owner.show()
+                self.assertFalse(dashboard.edit_toggle.isChecked())
+                settings.set.assert_not_called()
                 for size in ((1920, 1080), (1280, 800), (1000, 720)):
                     owner.set_size(size)
                     self.application.processEvents()

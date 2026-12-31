@@ -146,20 +146,107 @@ flowchart LR
     LW --> SET["SettingsDialog<br/>(launcher/settings/*)"]
 ```
 
-The **Edit configuration** toggle below the Play tile shows or hides the
-editor and remembers its state. Selecting a configuration page in the navigation rail also
-reveals the editor. **Display settings** lives in that same editor book and
-combines scaling, aspect ratio, bezel, zoom, configurable extra options,
+The **Edit configuration** toggle below the Play tile and **Show configuration
+editor** on the FS-UAE Launcher settings page share the `launcher_show_editor`
+preference. Selecting a configuration page in the navigation rail also reveals
+the editor. Both controls reflect settings changes immediately, and a page
+reset hides the editor. The preference is stored in `Settings.ini` and the
+emulator config writer filters it out. **Display settings** lives in that same
+editor book and combines scaling, aspect ratio, bezel, zoom, configurable extra options,
 fullscreen mode, screen information, game monitor selection, and V-Sync.
 Per-game display overrides use stable game/config identities; the Settings
 dialog retains global defaults. Fullscreen remains a global default control.
 **Display settings** appears immediately above **Advanced** in the navigation rail.
+
+The Video page's **Optional display controls** picker writes
+`quick_settings_options` only when the user saves a changed selection. The
+[picker and Display panel](../launcher/settings/display_controls.py) share
+the option eligibility check. The picker offers display options and any
+eligible entries already in the profile. It preserves the stored order,
+bracket suffixes, and unrecognized entries when changing other selections.
+The Display panel reads the list on construction and listens for changes to
+it. It reuses retained rows, disposes of removed widgets, and recalculates
+the scrollable content height. Saving or resetting the list updates the
+panel immediately. Per-game overrides stay in the game override store.
+The emulator config writer filters the list key out.
+
+The Video page scrolls to keep its controls reachable in compact dialogs.
+It edits `scanlines_dark` and `scanlines_light` as bounded whole percentages
+using the shared integer control. A checked **Default** box clears the
+setting. An explicit `0` reaches the emulator, and existing fractional
+values stay in the profile until the corresponding field is edited or reset.
+The normal launch configuration overlay applies a game's value after the
+global value. [FS-UAE 3.1.66 video options](https://github.com/FrodeSolheim/fs-uae/blob/v3.1.66/libfsemu/src/emu/video_options.c#L282-L292).
+
+The FS-UAE page scrolls and holds a Screenshots group
+([screenshots_group.py](../launcher/settings/screenshots_group.py)) for
+`screenshots_output_dir` and `screenshots_output_mask`. Both reach the
+emulator config through the normal launch overlay, which reads Settings on
+every launch. FS-UAE 3.1.66 reads them in `update_texture()` in
+[render.c](https://github.com/FrodeSolheim/fs-uae/blob/v3.1.66/libfsemu/src/emu/render.c):
+an unset or missing folder means the desktop, and an unset mask means 7.
+The page therefore shows an empty folder as "Automatic (FS-UAE saves to
+your desktop)". The launcher's `FSGSDirectories.screenshots_output_dir()`
+is used only by the generic `GameDriver` path, not by Amiga launches.
+`LaunchHandler.prepare_screenshots_dir()` recreates a chosen absolute
+folder that has gone missing, on the launch task, and logs a warning if it
+cannot. The mask is a sum of bits 1 (full frame), 2 (cropped frame) and
+4 (OpenGL). All three is stored as an empty value. The page never saves 0:
+FS-UAE then writes no file but still reports "Saved screenshot". A saved
+value it cannot show (for example 8) stays until a checkbox is changed.
+
+Every Settings page scrolls. `SettingsPage` puts its content in a
+[SettingsScrollArea](../launcher/settings/settings_scroll_area.py), so create
+widgets on `content_parent` and add them to `content_layout`. The content is
+never narrower than its widest row, which keeps the controls and help buttons
+in columns, and a window too narrow for it scrolls sideways. The wheel scrolls
+the page and changes a control only when that control has the focus. Rows built
+without `add_option` join the label column through `align_labels_with`.
+
+The Advanced page shows every option in `PICKER_OPTIONS`
+([advanced_options.py](../launcher/settings/advanced_options.py)) through `SettingsPage.add_option`, so the
+controls align and reset like any other page. Saved keys that only the old
+text box could edit are listed read-only under Custom options, each with a
+Remove button; there is no free-text entry any more. Keys hidden by
+`default_settings`, the dedicated controls in `_DEDICATED_CONTROLS`, the
+picker options and the keys in `_PAGE_CONTROLS` (other pages' controls) are
+not listed. A saved alternate spelling of one of those keys is listed with a
+pointer to its owner. A Qt test checks `_PAGE_CONTROLS` against the real
+pages. A setting that gains its own Settings control should leave
+`PICKER_OPTIONS` and join `_PAGE_CONTROLS`. Add more options from the
+inventory in batches.
+
+[advanced-option-inventory.md](advanced-option-inventory.md) records where
+each documented FS-UAE option is edited, and which ones the Advanced picker
+may offer.
+
 The Play tile is the workspace's launch action. It loads artwork via
 [ImageLoader](../launcher/ui/ImageLoader.py) and
 [GamePaths](../launcher/game_paths.py), with lookup and decoding on the
 loader thread and widget updates on the Qt thread.
 During launch, its subtitle displays preparation/download progress and emulator
 status from `__progress`. When the launch ends, the game's source hint returns.
+
+### Advanced settings ownership
+
+The [Advanced settings page](../launcher/settings/advanced_settings_page.py)
+lists a saved key under Custom options only when nothing else edits it. It
+leaves out internal keys, keys in `LauncherSettings.default_settings` and keys
+that have their own control, such as GameMode and Interface Font Size. Case
+and hyphen variants of those keys are listed with a note naming the canonical
+setting, because they still reach the emulator. Each listed key can only be
+removed. This is independent of Display Quick Settings eligibility. Launch
+preparation applies custom settings as global defaults before overlaying game
+values. `LauncherSettings.old_keys` holds keys that nothing reads any more;
+`LauncherApp.load_settings()` clears them at startup.
+
+The Keyboard page edits `keyboard_key_ralt` and `modifier_key` through
+[OptionUI](../launcher/settings/option_ui.py). The choice control shows a
+temporary **Custom value** row for a saved value outside its listed choices.
+It refreshes from setting notifications, so page reset clears both overrides
+in the widgets and on the next launch. **System default** stores an empty
+value. The config writer omits empty values and forwards explicit choices
+through the normal global and per-game precedence rules.
 
 ## Theme engine
 

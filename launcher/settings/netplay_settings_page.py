@@ -13,8 +13,8 @@ class NetplaySettingsPage(SettingsPage):
 
         self.add_option("netplay_name")
         self.add_option("netplay_tag")
-        self.lobby_servers_group = LobbyServersGroup(self)
-        self.layout.add(
+        self.lobby_servers_group = LobbyServersGroup(self.content_parent)
+        self.content_layout.add(
             self.lobby_servers_group,
             fill=True,
             margin_top=10,
@@ -24,9 +24,10 @@ class NetplaySettingsPage(SettingsPage):
         self.add_section(gettext("Hosting on this computer"))
         self.add_option("netplay_public_address")
         self.add_option("netplay_host_port")
-        self.layout.add(
+        self.content_layout.add(
             fsui.Label(
-                self, gettext("Forward this TCP port to this computer.")
+                self.content_parent,
+                gettext("Forward this TCP port to this computer."),
             ),
             margin_bottom=10,
         )

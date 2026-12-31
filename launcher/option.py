@@ -326,10 +326,10 @@ options = {
         ],
     },
     Option.CPU_IDLE: {
-        "default": "",
-        "description": (
-            "Relax host CPU usage when using fastest-possible CPU"
-        ),
+        # FS-UAE documents 2 as the fastest-possible default. The option is
+        # not used for exact or approximate CPU speeds.
+        "default": "2",
+        "description": ("Relax host CPU at fastest-possible CPU speed"),
         "type": "integer",
         "min": 0,
         "max": 10,
@@ -457,6 +457,7 @@ options = {
             ("scale2x", "Scale2X"),
             ("crt", N_("CRT Emulation")),
         ],
+        "preserve_custom": True,
     },
     Option.EMULATOR_PID_FILE: {
         "default": "",
@@ -470,8 +471,19 @@ options = {
     },
     Option.FADE_IN_DURATION: {
         "default": "500",
-        "description": ("Fade-in Duration on Start"),
-        "type": "",
+        "description": N_("Fullscreen fade-in at start (ms)"),
+        "type": "integer",
+        "min": 0,
+        "max": 10000,
+        "help_url": "https://fs-uae.net/docs/3/options/fade_in_duration/",
+    },
+    Option.FADE_OUT_DURATION: {
+        "default": "125",
+        "description": N_("Fullscreen fade-out at exit (ms)"),
+        "type": "integer",
+        "min": 0,
+        "max": 10000,
+        "help_url": "https://fs-uae.net/docs/3/options/fade_out_duration/",
     },
     Option.FAST_MEMORY: {
         "default": "",
@@ -754,6 +766,18 @@ options = {
             ("action_key_equals", "Amiga Key Equals"),
         ],
     },
+    Option.KEYBOARD_KEY_RALT: {
+        "default": "",
+        "default_label": N_("System default"),
+        "description": N_("Right Alt"),
+        "type": "Choice",
+        "values": [
+            ("action_key_alt_left", N_("Amiga Left Alt")),
+            ("action_key_alt_right", N_("Amiga Right Alt")),
+        ],
+        "preserve_custom": True,
+        "help_url": "https://fs-uae.net/docs/3/keyboard-mapping/",
+    },
     Option.KICKSTART_SETUP: {
         "default": "1",
         "description": (
@@ -814,13 +838,17 @@ options = {
     },
     Option.LOG_BSDSOCKET: {
         "default": "0",
-        "description": "",
+        "description": N_("Log bsdsocket.library calls"),
         "type": "boolean",
+        "preserve_custom": True,
+        "help_url": "https://fs-uae.net/docs/3/options/log_bsdsocket/",
     },
     Option.LOG_FLUSH: {
-        "default": "",
-        "description": ("Flush log after each log line"),
+        "default": "0",
+        "description": N_("Flush log after each log line"),
         "type": "boolean",
+        "preserve_custom": True,
+        "help_url": "https://fs-uae.net/docs/3/options/log_flush/",
     },
     Option.LOG_INPUT: {
         "default": "0",
@@ -877,6 +905,13 @@ options = {
         "description": ("Mednafen temporal blur"),
         "type": "Boolean",
     },
+    Option.MENU_AUTO_PAUSE: {
+        "default": "0",
+        "description": N_("Pause emulation while the menu is open"),
+        "type": "boolean",
+        "preserve_custom": True,
+        "help_url": "https://fs-uae.net/docs/3/options/menu_auto_pause/",
+    },
     Option.MIDDLE_CLICK_UNGRAB: {
         "default": "1",
         "description": N_("Ungrab Input on Middle Mouse Button"),
@@ -891,6 +926,18 @@ options = {
         "default": "26",
         "description": ("First rendered line (PAL)"),
         "type": "",
+    },
+    Option.MODIFIER_KEY: {
+        "default": "",
+        "default_label": N_("System default"),
+        "description": N_("Shortcut modifier"),
+        "type": "Choice",
+        "values": [
+            ("key_lalt", N_("Left Alt")),
+            ("key_lsuper", N_("Left Super / Command")),
+        ],
+        "preserve_custom": True,
+        "help_url": "https://fs-uae.net/docs/3/options/modifier_key/",
     },
     Option.MONITOR: {
         "default": "primary",
@@ -1080,6 +1127,14 @@ options = {
         "description": ("Enable/disable use of the GameCube database"),
         "type": "Boolean",
     },
+    Option.NOTIFICATION_DURATION: {
+        "default": "10000",
+        "description": N_("On-screen message duration (ms)"),
+        "type": "integer",
+        "min": 0,
+        "max": 60000,
+        "help_url": "https://fs-uae.net/docs/3/options/notification_duration/",
+    },
     Option.OFFLINE_MODE: {
         "default": "0",
         "description": ("Offline mode"),
@@ -1192,6 +1247,13 @@ options = {
         "description": ("Save Disk"),
         "type": "Boolean",
     },
+    Option.SAVE_STATE_COMPRESSION: {
+        "default": "1",
+        "description": N_("Compress save states"),
+        "type": "boolean",
+        "preserve_custom": True,
+        "help_url": "https://fs-uae.net/docs/3/options/save_state_compression/",
+    },
     Option.SCALE: {
         "default": "1",
         "description": ("Scale"),
@@ -1207,6 +1269,24 @@ options = {
         "default": "0",
         "description": N_("Render scan lines"),
         "type": "boolean",
+    },
+    Option.SCANLINES_DARK: {
+        "default": "10",
+        "description": N_("Scanline darkness"),
+        "type": "Integer",
+        "min": 0,
+        "max": 100,
+        "suffix": "%",
+        "help_url": "https://fs-uae.net/docs/3/options/scanlines_dark/",
+    },
+    Option.SCANLINES_LIGHT: {
+        "default": "5",
+        "description": N_("Other-line lightness"),
+        "type": "Integer",
+        "min": 0,
+        "max": 100,
+        "suffix": "%",
+        "help_url": "https://fs-uae.net/docs/3/options/scanlines_light/",
     },
     Option.SGG_DATABASE: {
         "default": "0",
@@ -1631,6 +1711,7 @@ options = {
         "default": "0",
         "description": ("Start in warp mode"),
         "type": "Boolean",
+        "preserve_custom": True,
     },
     Option.WHDLOAD_BOOT_DIR: {
         "default": "",
@@ -1692,6 +1773,13 @@ options = {
         "default": "0",
         "description": ("Window is minimized on startup"),
         "type": "Boolean",
+    },
+    Option.WINDOW_RESIZABLE: {
+        "default": "1",
+        "description": N_("Allow resizing the emulator window"),
+        "type": "boolean",
+        "preserve_custom": True,
+        "help_url": "https://fs-uae.net/docs/3/options/window_resizable/",
     },
     Option.ZOOM: {
         "default": "692x540",

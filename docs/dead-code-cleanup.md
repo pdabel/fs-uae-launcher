@@ -36,7 +36,7 @@ Raised by the FIXME review but not accepted as cleanup. Each needs a concrete fa
 - **WHDLoad semicolons:** the game database uses `;` as a command separator, and no entry has a `;` inside a WHDLoad `CONFIG` value.
 - **Snapshots and game-change metadata:** feature proposals with no agreed UI or storage design.
 - **Scan-completion thread boundary:** verify how scan completion reaches the UI before changing it.
-- **Generic download timeouts:** review the streaming calls in [fsgs/download.py](../fsgs/download.py), independently of the artwork loader.
+- **Generic download timeouts:** add finite streaming timeouts and clean up incomplete writes in the [implementation plan](download-timeouts-cleanup-plan.md).
 - **Plural translation wrapper:** verify the argument order of [launcher/i18n.py's `ngettext`](../launcher/i18n.py#L139) before using it.
 
 ## Log

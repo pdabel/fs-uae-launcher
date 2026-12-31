@@ -18,22 +18,23 @@ class JoystickSettingsPage(SettingsPage):
         self.add_header(title)
 
         label = fsui.Label(
-            self, gettext("Double-click a controller to configure it:")
+            self.content_parent,
+            gettext("Double-click a controller to configure it:"),
         )
-        self.layout.add(label, margin_bottom=10)
+        self.content_layout.add(label, margin_bottom=10)
 
-        self.list_view = fsui.ListView(self)
+        self.list_view = fsui.ListView(self.content_parent)
         self.list_view.set_min_height(140)
         self.list_view.item_activated.connect(self.on_joystick_activated)
         image = fsui.Image("workspace:res/16x16/gamepad.png")
         for device_name in DeviceManager.get_joystick_names():
             if DeviceManager.is_joystick(device_name):
                 self.list_view.add_item(device_name, icon=image)
-        self.layout.add(self.list_view, fill=True, expand=True)
+        self.content_layout.add(self.list_view, fill=True, expand=True)
 
-        self.layout.add_spacer(20)
-        self.pref_group = PreferredJoysticksGroup(self)
-        self.layout.add(self.pref_group, fill=True)
+        self.content_layout.add_spacer(20)
+        self.pref_group = PreferredJoysticksGroup(self.content_parent)
+        self.content_layout.add(self.pref_group, fill=True)
 
         # For reset to defaults function
         self.options_on_page.add(Option.PRIMARY_JOYSTICK)
