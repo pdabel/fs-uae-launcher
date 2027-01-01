@@ -151,7 +151,8 @@ refuses to host it, and the activity log says so. In a source checkout,
    it.
 
 Each player uses joystick port 1 of their own Amiga. While a linked game
-runs, a `serial_port` option in the configuration is replaced.
+runs, the configuration's own [Serial Port](architecture.md#serial-port) is
+replaced. That option links two computers without a lobby.
 
 | Activity log | What to do |
 | --- | --- |

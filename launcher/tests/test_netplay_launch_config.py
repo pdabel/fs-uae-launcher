@@ -77,6 +77,15 @@ def test_other_games_keep_their_serial_port(monkeypatch):
     assert prepared["serial_port"] == "/dev/ttyS0"
 
 
+def test_players_who_share_one_amiga_have_no_serial_port(monkeypatch):
+    # Only one of them would hear what is plugged in there.
+    prepared = prepare(
+        monkeypatch,
+        {"serial_port": "/dev/ttyS0", "__netplay_game": "game-id"},
+    )
+    assert prepared["serial_port"] == ""
+
+
 @pytest.mark.parametrize("fails", [False, True])
 def test_the_cable_is_plugged_in_while_fs_uae_runs(fails):
     happened = []

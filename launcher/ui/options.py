@@ -50,11 +50,16 @@ class OptionWidgetFactory(object):
             expand=self.expand,
         )
         if self.expand and group.option_label is not None:
-            self.option_labels.append(group.option_label)
-            width = max(label.get_min_width() for label in self.option_labels)
-            for label in self.option_labels:
-                label.set_min_width(width)
+            self.align_label(group.option_label)
         return group
+
+    def align_label(self, label):
+        """Make it as wide as the other labels, so that the controls line
+        up."""
+        self.option_labels.append(label)
+        width = max(label.get_min_width() for label in self.option_labels)
+        for label in self.option_labels:
+            label.set_min_width(width)
 
 
 class OptionPanel(fsui.Panel):

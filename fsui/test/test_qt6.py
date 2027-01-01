@@ -4139,6 +4139,73 @@ class TestDashboard(WidgetTestCase):
                 self.application.setFont(font)
                 fsui.theme, fsui.theme_variant, fsui.theme_skin = state
 
+    def test_serial_port_option(self):
+        from launcher.launcher_config import LauncherConfig
+        from launcher.panels.additionalconfigpanel import AdditionalConfigPanel
+        from launcher.serial_port import default_serial_device
+
+        device = default_serial_device()
+        LauncherConfig.set("serial_port", "")
+        self.addCleanup(LauncherConfig.set, "serial_port", "")
+        self.setup_dialog()
+        self.dialog.layout = fsui.VerticalLayout()
+        group = AdditionalConfigPanel(self.dialog).serial_port_group
+
+        def shown():
+            self.application.processEvents()
+            return (
+                group.checkbox.is_checked(),
+                group.kind_choice.get_index(),
+                group.place_field.get_text(),
+                group.place_field.isEnabled(),
+            )
+
+        def saved():
+            self.application.processEvents()
+            return LauncherConfig.get("serial_port")
+
+        try:
+            self.assertEqual(shown(), (False, 0, device, False))
+            group.checkbox.click()
+            self.assertEqual(saved(), device)
+            self.assertEqual(shown(), (True, 0, device, True))
+
+            group.kind_choice.setCurrentIndex(1)
+            self.assertEqual(saved(), "tcp://0.0.0.0:1234")
+            group.kind_choice.setCurrentIndex(2)
+            self.assertEqual(saved(), "tcp-connect://")
+            self.assertEqual(shown(), (True, 2, "", True))
+            group.place_field.insert("amiga:5000")
+            self.assertEqual(saved(), "tcp-connect://amiga:5000")
+
+            # An emptied field stays as it is, to be typed in.
+            group.kind_choice.setCurrentIndex(0)
+            group.place_field.clear()
+            self.assertEqual(saved(), "")
+            self.assertEqual(shown(), (True, 0, "", True))
+            group.place_field.insert("/dev/ttyS1")
+            self.assertEqual(saved(), "/dev/ttyS1")
+
+            group.checkbox.click()
+            self.assertEqual(saved(), "")
+            self.assertEqual(shown(), (False, 0, "/dev/ttyS1", False))
+
+            # A configuration is loaded.
+            LauncherConfig.set("serial_port", "tcp://127.0.0.1:99/wait")
+            self.assertEqual(shown(), (True, 1, "127.0.0.1:99/wait", True))
+            self.assertEqual(saved(), "tcp://127.0.0.1:99/wait")
+            LauncherConfig.set("serial_port", "none")
+            self.assertFalse(shown()[0])
+            self.assertEqual(saved(), "none")
+
+            for platform, enabled in (("nes", False), ("cd32", True)):
+                LauncherConfig.set("platform", platform)
+                self.application.processEvents()
+                self.assertEqual(group.is_enabled(), enabled)
+        finally:
+            LauncherConfig.set("platform", "")
+            self.run_dialog()
+
     def test_display_settings_registered_in_configuration_book(self):
         from launcher.panels.displaysettingspanel import DisplaySettingsPanel
         from launcher.panels.additionalconfigpanel import AdditionalConfigPanel

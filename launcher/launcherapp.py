@@ -26,6 +26,7 @@ from launcher.i18n import gettext
 from launcher.launcher_config import LauncherConfig
 from launcher.launcher_settings import LauncherSettings
 from launcher.option import Option
+from launcher.serial_port import plug_in_serial_port
 from launcher.startup_scan import StartupScan
 from launcher.ui.behaviors.platformbehavior import AMIGA_PLATFORMS
 from launcher.ui.download import DownloadGameWindow, DownloadTermsDialog
@@ -482,6 +483,17 @@ class LauncherApp(ApplicationMixin, fsui.Application):
         prepared_config = cls.prepare_config(config)
         if link_cable is not None:
             cls.prepare_linked_config(prepared_config, link_cable.port)
+        else:
+            try:
+                link_cable = plug_in_serial_port(
+                    prepared_config,
+                    os.path.join(
+                        FSGSDirectories.get_logs_dir(), "fs-uae.log.txt"
+                    ),
+                )
+            except ValueError as e:
+                fsui.show_error(str(e))
+                return
 
         model = LauncherConfig.get("amiga_model")
         if model.startswith("CD32"):
@@ -615,6 +627,9 @@ class LauncherApp(ApplicationMixin, fsui.Application):
             for key in [x for x in config.keys() if x.startswith("uae_")]:
                 logger.debug(f"* removing option {key}")
                 del config[key]
+            # Only one player's Amiga would hear what is plugged in there,
+            # and from then on it would differ from the others.
+            config["serial_port"] = ""
 
         return config
 
