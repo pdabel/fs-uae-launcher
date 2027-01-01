@@ -125,7 +125,9 @@ def test_a_device_passes_bytes_as_they_are_while_fs_uae_runs(terminal):
 
     AmigaLaunchTask(SimpleNamespace(run_sequence=run_sequence), device).run()
     assert seen == [everything, everything]
-    assert termios.tcgetattr(port) == before
+    after = termios.tcgetattr(port)
+    after[3] &= ~termios.PENDIN  # macOS sets it as it goes back to lines
+    assert after == before
 
 
 @posix_only

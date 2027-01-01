@@ -1,5 +1,6 @@
 import fsui
 from fsgs.option import Option
+from fsui.qt import QComboBox
 from launcher.i18n import gettext
 from launcher.launcher_config import LauncherConfig
 from launcher.serial_port import (
@@ -48,6 +49,12 @@ class SerialPortGroup(fsui.Panel):
                 gettext("TCP: connect to another computer"),
             ],
         )
+        # Its texts are longer than other options'. In a narrow window they are
+        # cut off, rather than making this row wider than the others.
+        self.kind_choice.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.kind_choice.setMinimumContentsLength(8)
         row.add(self.kind_choice, expand=True)
 
         row = fsui.HorizontalLayout()
