@@ -1,0 +1,223 @@
+Write each run of serial bytes at once
+
+A picture is emulated in a burst and then the emulator sleeps until the next
+one is due. A packet that the Amiga sends across two pictures therefore left
+with a hole of up to 20 ms in it. Games with a null-modem link, such as Stunt
+Car Racer, give up on a packet after a few milliseconds.
+
+Bytes are now kept until the emulated line has been quiet for two words, or
+for two pictures if it never is, and written together. FS-UAE Launcher looks
+for the line that this logs: it then need not hold bytes back itself, which
+takes longer and cannot tell where a packet ends.
+
+Not tried on Windows.
+
+diff --git a/src/od-fs/parser.cpp b/src/od-fs/parser.cpp
+index f625d05c..daca7a6d 100644
+--- a/src/od-fs/parser.cpp
++++ b/src/od-fs/parser.cpp
+@@ -354,7 +354,7 @@ static HANDLE writeevent, readevent;
+ #else
+ static int ser_fd = -1;
+ #endif
+-#define SERIAL_WRITE_BUFFER 100
++#define SERIAL_WRITE_BUFFER 2048 /* more than SERIAL_RUN_SIZE */
+ #define SERIAL_READ_BUFFER 100
+ static uae_u8 outputbuffer[SERIAL_WRITE_BUFFER];
+ static uae_u8 outputbufferout[SERIAL_WRITE_BUFFER];
+@@ -390,8 +390,31 @@ static bool tcp_is_connected (void)
+ 	return serialconn != UAE_SOCKET_INVALID;
+ }
+ 
++/* What the Amiga has sent and is still to be written. A picture is emulated in
++ * a burst, and then the emulator sleeps until the next one is due. Written at
++ * once, a packet that the Amiga sends across two pictures would reach the other
++ * end with a hole of up to 20 ms in it, and games give up on such a packet. So
++ * a run of bytes is kept until the emulated line has been quiet for a while. */
++#define SERIAL_RUN_SIZE 1024
++static uae_u8 serial_run[SERIAL_RUN_SIZE];
++static int serial_run_length;
++static int serial_run_age; /* hsyncs since its first byte */
++static int serial_run_quiet; /* hsyncs since its last byte */
++/* A run that goes on for longer than two pictures is not kept any more: by then
++ * the other end has enough to read until the next picture. */
++static bool serial_run_streaming;
++
++static void serial_run_reset (void)
++{
++	serial_run_length = 0;
++	serial_run_age = 0;
++	serial_run_quiet = 0;
++	serial_run_streaming = false;
++}
++
+ static void tcp_disconnect (void)
+ {
++	serial_run_reset ();
+ 	if (serialconn == UAE_SOCKET_INVALID) {
+ 		return;
+ 	}
+@@ -431,6 +454,9 @@ static int opentcp (const TCHAR *sername)
+ 
+ int openser (const TCHAR *sername)
+ {
++	serial_run_reset ();
++	/* FS-UAE Launcher looks for this: it need not put runs together itself. */
++	write_log (_T("SERIAL: runs of bytes are written whole\n"));
+ 	if (_tcsnicmp(sername, _T("tcp:"), 4) == 0) {
+ 		return opentcp(sername);
+ 	}
+@@ -456,6 +482,8 @@ static bool valid_serial_handle(void)
+ 
+ void closeser (void)
+ {
++	writeser_flush ();
++	serial_run_reset ();
+ 	if (tcpserial) {
+ 		closetcp ();
+ 		tcpserial = FALSE;
+@@ -486,47 +514,82 @@ static void outser (void)
+ }
+ #endif
+ 
+-void writeser_flush(void)
+-{
+-
+-}
+-
+-void writeser (int c)
++static void writeser_now (const uae_u8 *data, int length)
+ {
+ 	if (tcpserial) {
+ 		if (tcp_is_connected ()) {
+-			char buf[1];
+-			buf[0] = (char)c;
+-			if (uae_socket_write(serialconn, buf, 1) != 1) {
++			if (uae_socket_write(serialconn, data, length) != length) {
+ 				tcp_disconnect ();
+ 			}
+ 		}
+-#ifdef WITH_MIDI
+-	} else if (midi_ready) {
+-		BYTE outchar = (BYTE)c;
+-		Midi_Parse (midi_output, &outchar);
+-#endif
+ 	} else {
+ 		if (!valid_serial_handle() || !currprefs.use_serial)
+ 			return;
+ #ifdef _WIN32
+-		if (datainoutput + 1 < sizeof (outputbuffer)) {
+-			outputbuffer[datainoutput++] = c;
+-		} else {
+-			write_log (_T("serial output buffer overflow, data will be lost\n"));
+-			datainoutput = 0;
++		for (int i = 0; i < length; i++) {
++			if (datainoutput + 1 < sizeof (outputbuffer)) {
++				outputbuffer[datainoutput++] = data[i];
++			} else {
++				write_log (_T("serial output buffer overflow, data will be lost\n"));
++				datainoutput = 0;
++			}
+ 		}
+ 		outser ();
+ #else
+-		char b = (char)c;
+-		if (write(ser_fd, &b, 1) != 1) {
+-			write_log("WARNING: writeser - 1 byte was not written (errno %d)\n",
+-				  errno);
++		if (write(ser_fd, data, length) != length) {
++			write_log("WARNING: writeser - %d bytes were not all written (errno %d)\n",
++				  length, errno);
+ 		}
+ #endif
+ 	}
+ }
+ 
++void writeser_flush(void)
++{
++	int length = serial_run_length;
++	serial_run_length = 0;
++	if (length > 0) {
++		writeser_now (serial_run, length);
++	}
++}
++
++/* Called for every hsync. word_hsyncs is how many of them a word takes. */
++void writeser_hsync (int word_hsyncs)
++{
++	if (serial_run_length == 0 && !serial_run_streaming)
++		return;
++	serial_run_age++;
++	serial_run_quiet++;
++	/* The next word of the same run is due after one word's time. */
++	if (serial_run_quiet > 2 * word_hsyncs + 4) {
++		writeser_flush ();
++		serial_run_reset ();
++	} else if (!serial_run_streaming && serial_run_age > 2 * 313) {
++		writeser_flush ();
++		serial_run_streaming = true;
++	}
++}
++
++void writeser (int c)
++{
++#ifdef WITH_MIDI
++	if (!tcpserial && midi_ready) {
++		BYTE outchar = (BYTE)c;
++		Midi_Parse (midi_output, &outchar);
++		return;
++	}
++#endif
++	serial_run_quiet = 0;
++	if (serial_run_length == SERIAL_RUN_SIZE) {
++		writeser_flush ();
++		serial_run_streaming = true;
++	}
++	serial_run[serial_run_length++] = (uae_u8) c;
++	if (serial_run_streaming) {
++		writeser_flush ();
++	}
++}
++
+ int checkserwrite(int spaceneeded)
+ {
+ 	if (!valid_serial_handle() || !currprefs.use_serial)
+diff --git a/src/od-win32/parser.h b/src/od-win32/parser.h
+index f09e908a..7167d9e8 100644
+--- a/src/od-win32/parser.h
++++ b/src/od-win32/parser.h
+@@ -16,6 +16,7 @@ int readser (int *buffer);
+ int readseravail (void);
+ void writeser(int c);
+ void writeser_flush(void);
++void writeser_hsync(int word_hsyncs);
+ int openser (const TCHAR *sername);
+ void closeser (void);
+ void doserout (void);
+diff --git a/src/od-win32/serial_win32.cpp b/src/od-win32/serial_win32.cpp
+index 0f89779f..5d167306 100644
+--- a/src/od-win32/serial_win32.cpp
++++ b/src/od-win32/serial_win32.cpp
+@@ -439,7 +439,11 @@ static void checksend(void)
+ 
+ static bool checkshiftempty(void)
+ {
++#ifdef FSUAE
++	/* writeser_hsync() decides when. */
++#else
+ 	writeser_flush();
++#endif
+ 	checksend();
+ 	if (data_in_sershift == 3) {
+ 		data_in_sershift = 0;
+@@ -533,6 +537,10 @@ void serial_hsynchandler (void)
+ 	}
+ #endif
+ 
++#ifdef FSUAE
++	writeser_hsync(serial_period_hsyncs);
++#endif
++
+ 	if (lastbitcycle_active_hsyncs > 0)
+ 		lastbitcycle_active_hsyncs--;
+ #ifdef SERIAL_MAP

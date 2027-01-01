@@ -1,0 +1,60 @@
+Give serial words their full length in cycle exact mode
+
+sersend_ce() ends each word when it is due. serial_hsynchandler() ended it as
+well, on a schedule of its own, so words went out after 1 to 13 lines instead
+of 16. Two that came within a line of each other made a game miss the
+interrupt for the next: Stunt Car Racer then sent the rest of its packet only
+at the next vertical blank, and the other end gave up on it. FS-UAE 2.6 left
+it to sersend_ce(); 2.8 to 3.2.35 do not.
+
+Words were also received a little faster than they are sent, so that the
+receiver ran out in the middle of a long transfer. Now the two are the same.
+
+diff --git a/src/od-win32/serial_win32.cpp b/src/od-win32/serial_win32.cpp
+index e03787fe..0f89779f 100644
+--- a/src/od-win32/serial_win32.cpp
++++ b/src/od-win32/serial_win32.cpp
+@@ -171,6 +171,7 @@ static uae_u16 serdatshift_masked; /* stop bit masked */
+ static int ovrun;
+ static int dtr;
+ static int serial_period_hsyncs, serial_period_hsync_counter;
++static int serial_period_ccks, serial_receive_cck_counter;
+ static int ninebit;
+ static int lastbitcycle_active_hsyncs;
+ static bool gotlogwrite;
+@@ -218,7 +219,9 @@ void SERPER (uae_u16 w)
+ 		i++;
+ 	baud = allowed_baudrates[i];
+ 
+-	serial_period_hsyncs = (((serper & 0x7fff) + 1) * (1 + 8 + ninebit + 1 - 1)) / maxhpos;
++	serial_period_ccks = ((serper & 0x7fff) + 1) * (1 + 8 + ninebit + 1 - 1);
++	serial_receive_cck_counter = 0;
++	serial_period_hsyncs = serial_period_ccks / maxhpos;
+ 	if (serial_period_hsyncs <= 0)
+ 		serial_period_hsyncs = 1;
+ 
+@@ -547,11 +550,21 @@ void serial_hsynchandler (void)
+ 	if (serial_period_hsyncs == 0)
+ 		return;
+ 	serial_period_hsync_counter++;
+-	if (serial_period_hsyncs == 1 || (serial_period_hsync_counter % (serial_period_hsyncs - 1)) == 0) {
++	/* As fast as sersend_ce() sends, and no faster: what has arrived early must
++	 * last until the other emulator sends more. */
++	serial_receive_cck_counter += maxhpos;
++	if (serial_period_hsyncs == 1 || serial_receive_cck_counter >= serial_period_ccks) {
++		serial_receive_cck_counter %= serial_period_ccks;
+ 		checkreceive_serial();
+ 		checkreceive_enet();
+-		checkshiftempty();
+-	} else if ((serial_period_hsync_counter % serial_period_hsyncs) == 0 && !currprefs.cpu_cycle_exact) {
++	}
++	/* In cycle exact mode sersend_ce() ends each word when it is due. Ended here
++	 * as well, words went out early and at odd intervals, and games missed the
++	 * interrupt for the next one. */
++	if (currprefs.cpu_cycle_exact && !currprefs.serial_direct)
++		return;
++	if (serial_period_hsyncs == 1 || (serial_period_hsync_counter % (serial_period_hsyncs - 1)) == 0
++			|| (serial_period_hsync_counter % serial_period_hsyncs) == 0) {
+ 		checkshiftempty();
+ 	}
+ }

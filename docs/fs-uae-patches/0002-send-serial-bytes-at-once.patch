@@ -1,0 +1,37 @@
+Send each byte of a TCP serial port at once
+
+The emulated port writes one byte at a time. Without TCP_NODELAY the system
+holds each back until the last one is acknowledged, which can take 40 ms. In a
+test of packets sent to and fro between two emulators on one computer, this
+made them four times as fast. On Linux the launcher gets round it with
+TCP_QUICKACK. Windows and macOS have no such option.
+
+diff --git a/src/support/socket.cpp b/src/support/socket.cpp
+index 34e15878..849c4be5 100644
+--- a/src/support/socket.cpp
++++ b/src/support/socket.cpp
+@@ -11,6 +11,8 @@
+ #include <sys/ioctl.h>
+ #include <sys/socket.h>
+ #include <sys/select.h>
++#include <netinet/in.h>
++#include <netinet/tcp.h>
+ #include <netdb.h>
+ #endif
+ 
+@@ -167,6 +169,15 @@ uae_socket uae_socket_accept(uae_socket s)
+ 	socklen_t sa_len = sizeof(SOCKADDR_INET);
+ 	char socketaddr[sizeof(SOCKADDR_INET)];
+ 	uae_socket result = accept(s, (struct sockaddr*) socketaddr, &sa_len);
++	if (result != UAE_SOCKET_INVALID) {
++		/* The emulated ports write one byte at a time. Without this, the
++		 * system holds each back until the last one is acknowledged, which
++		 * can take 40 ms or more. */
++		const int o = 1;
++		if (setsockopt(result, IPPROTO_TCP, TCP_NODELAY, (const char *) &o, sizeof(o)) < 0) {
++			write_log(_T("TCP: setsockopt(TCP_NODELAY) failed: %d\n"), uae_socket_error());
++		}
++	}
+ 	return result;
+ }
+ 

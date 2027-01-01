@@ -15,6 +15,7 @@ Links are repository-root-relative so they resolve from this file and from its c
 | Captured-session fixtures | [docs/netplay-fixtures/README.md](/docs/netplay-fixtures/README.md) |
 | Python/dependency TODO | [docs/python-dependency-modernization.md](/docs/python-dependency-modernization.md) |
 | Building and packaging | [docs/compiling.md](/docs/compiling.md) |
+| Patches for FS-UAE, building and forking it | [docs/fs-uae-fork.md](/docs/fs-uae-fork.md) |
 | FS-UAE options | <https://fs-uae.net/docs/options/> |
 | FSNP client (source of truth) | `fs-uae/libfsemu/src/emu/netplay.c` at tag `v3.1.66` (branch `fs-uae-3.1`) |
 | Qt for Python | <https://doc.qt.io/qtforpython-6/> |
@@ -75,7 +76,7 @@ Use `venv/bin/python -m pytest`, not `pipenv run pytest`: `pipenv run` can re-lo
 
 ## Key Invariants
 
-- **FSNP is pinned to `fs-uae v3.1.66`.** Hardcode its command numbering, not fs-uae master's (master renumbered without a protocol bump). Never send `READY`, `SET_PLAYER_TAG`, `PROTOCOL_VERSION`, `EMULATION_VERSION` or `HALT` to a v1 client -- it disconnects. Socket writes stay capped at 1,400 bytes (client bug C1). This repo does not modify fs-uae's C source.
+- **FSNP is pinned to `fs-uae v3.1.66`.** Hardcode its command numbering, not that of fs-uae v3.2.35 (renumbered without a protocol bump). Never send `READY`, `SET_PLAYER_TAG`, `PROTOCOL_VERSION`, `EMULATION_VERSION` or `HALT` to a v1 client -- it disconnects. Socket writes stay capped at 1,400 bytes (client bug C1). This repo does not hold fs-uae's C source; changes to it are patches in `docs/fs-uae-patches/`.
 - **Protocol quirks are tested, not "fixed".** Sender echo of input events, checksums attributed to the previous frame, the 3-byte session key, 100-word auto-flush, `PING`/`PONG` -- each has a golden test. Changing one is a protocol change.
 - **One config hash, two implementations.** Python `LauncherConfig.checksum_config()` and Go `game.ConfigHash` must agree. `fsnp-server/internal/game/testdata/config-hash.json` is the only fixture and both suites read it. Change both sides and the fixture in the same commit.
 - **Python owns the key vocabulary.** `build_cfg()` in `launcher/launcher_config.py` defines which keys are `sync`/`checksum`. The Go server treats keys as opaque strings handed to it; it must not grow an Amiga-config vocabulary.
