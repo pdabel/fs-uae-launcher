@@ -61,6 +61,8 @@ def build_cfg():
         ("floppy_drive_speed", "", "checksum", "sync"),
         ("cdrom_drive_count", "", "checksum", "sync"),
         ("dongle_type", "", "checksum", "sync"),
+        # A device or an address, which are this computer's own.
+        (Option.SERIAL_PORT, ""),
         ("__netplay_game", "", "checksum", "sync"),
         ("__netplay_password", "", "checksum", "sync"),
         ("__netplay_players", "", "checksum", "sync"),

@@ -4,6 +4,7 @@ from launcher.option import Option
 from launcher.ui.IconButton import IconButton
 from launcher.ui.config.configpanel import ConfigPanel
 from launcher.ui.config.configdialog import ConfigDialog
+from launcher.ui.config.serialport import SerialPortGroup
 
 
 class AdditionalConfigPanel(ConfigPanel):
@@ -31,6 +32,12 @@ class AdditionalConfigPanel(ConfigPanel):
         )
         self.add_amiga_option(Option.FREEZER_CARTRIDGE, parent=amiga_panel)
         self.add_amiga_option(Option.DONGLE_TYPE, parent=amiga_panel)
+        self.serial_port_group = SerialPortGroup(
+            amiga_panel, self.config_widget_factory
+        )
+        amiga_panel.layout.add(
+            self.serial_port_group, fill=True, margin=10, margin_bottom=0
+        )
 
 
 class CustomConfigButton(IconButton):

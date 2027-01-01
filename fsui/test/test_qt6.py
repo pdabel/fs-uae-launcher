@@ -2266,6 +2266,15 @@ class TestLaunchAndNetplay(WidgetTestCase):
                             "players": 2,
                             "joined": 1,
                         },
+                        {
+                            "id": "g5",
+                            "title": "Nitro 2027",
+                            "host": "Sam",
+                            "state": "created",
+                            "players": 3,
+                            "joined": 1,
+                            "link": "controls",
+                        },
                     ],
                 }
             )
@@ -2284,7 +2293,7 @@ class TestLaunchAndNetplay(WidgetTestCase):
                 [
                     ("● This computer", "no games"),
                     ("Online: Dave, Paul (you)", ""),
-                    ("● Amiga Friday (netplay.example.net)", "4 games"),
+                    ("● Amiga Friday (netplay.example.net)", "5 games"),
                     ("○ old.example.org", "can't reach it, retrying in 40 s"),
                     ("○ gone.example", "doesn't list games (older server?)"),
                 ],
@@ -2302,19 +2311,27 @@ class TestLaunchAndNetplay(WidgetTestCase):
                 [[row.text(c) for c in range(5)] for row in rows],
                 [
                     ["<b>Bold</b>", "Eve", "1 of 2", "Amiga Friday", ""],
+                    [
+                        "Nitro 2027",
+                        "Sam",
+                        "1 of 3, linked Amigas",
+                        "Amiga Friday",
+                        "",
+                    ],
                     ["Sensible Soccer", "Kim", "1 of 2", "Amiga Friday", ""],
                     ["Speedball 2", "Lee", "2 of 2", "Amiga Friday", "full"],
                     ["Turrican II", "Ash", "running", "Amiga Friday", ""],
                 ],
             )
             self.assertEqual(
-                [row.isDisabled() for row in rows], [False, False, True, True]
+                [row.isDisabled() for row in rows],
+                [False, False, False, True, True],
             )
             self.assertEqual(
                 [games.itemWidget(row, 4) is not None for row in rows],
-                [True, True, False, False],
+                [True, True, True, False, False],
             )
-            games.itemWidget(rows[1], 4).click()
+            games.itemWidget(rows[2], 4).click()
             netplay.join_game.assert_called_once_with(
                 "netplay.example.net",
                 25101,
@@ -2477,10 +2494,11 @@ class TestLaunchAndNetplay(WidgetTestCase):
                 )
                 ask = "launcher.netplay.lobby_browser_panel.HostGameDialog.get"
                 with patch(
-                    ask, return_value=("club.example", 3, False)
+                    ask, return_value=("club.example", 3, False, None)
                 ) as get:
                     panel.host_button.click()
-                title, choices, last = get.call_args.args[1:]
+                title, choices, last, link = get.call_args.args[1:]
+                self.assertIsNone(link)
                 self.assertEqual(title, "Sensible Soccer")
                 self.assertEqual(
                     choices,
@@ -2491,19 +2509,62 @@ class TestLaunchAndNetplay(WidgetTestCase):
                 )
                 self.assertEqual(last, "club.example")
                 netplay.host_game.assert_called_once_with(
-                    "club.example", 3, False
+                    "club.example", 3, False, None
                 )
+
+                # Link Amigas asks the same, with a serial cable chosen.
+                netplay.host_game.reset_mock()
+                with patch(
+                    ask, return_value=("club.example", 2, True, "serial")
+                ) as get:
+                    panel.link_button.click()
+                self.assertEqual(get.call_args.args[4], "serial")
+                netplay.host_game.assert_called_once_with(
+                    "club.example", 2, True, "serial"
+                )
+                dialog = HostGameDialog(panel, "X", choices, None, "serial")
+                self.assertEqual(dialog.answer(), (LOCAL, 2, True, "serial"))
+                self.assertEqual(dialog.players.count(), 1)
+                self.assertIn("null-modem cable", dialog.note.text())
+                dialog.deleteLater()
 
                 # The dialog itself: the last server, 2 players, listed.
                 dialog = HostGameDialog(
                     panel, "Sensible Soccer", choices, "club.example"
                 )
-                self.assertEqual(dialog.answer(), ("club.example", 2, True))
+                self.assertEqual(
+                    dialog.answer(), ("club.example", 2, True, None)
+                )
                 self.assertEqual(dialog.windowTitle(), "Host Sensible Soccer")
                 dialog.players.setCurrentIndex(2)
                 dialog.listed.setChecked(False)
-                self.assertEqual(dialog.answer(), ("club.example", 4, False))
+                self.assertEqual(
+                    dialog.answer(), ("club.example", 4, False, None)
+                )
+                # Shared controls are for 2 or 3 players.
+                dialog.type.setCurrentIndex(2)
+                self.assertEqual(
+                    dialog.type.currentText(), "Linked Amigas: shared controls"
+                )
+                self.assertEqual(dialog.players.count(), 2)
+                self.assertIn("own Amiga and screen", dialog.note.text())
+                dialog.players.setCurrentIndex(1)
+                self.assertEqual(
+                    dialog.answer(), ("club.example", 3, False, "controls")
+                )
+                dialog.type.setCurrentIndex(0)
+                self.assertEqual(dialog.players.count(), 5)
+                self.assertEqual(
+                    dialog.answer(), ("club.example", 3, False, None)
+                )
                 dialog.deleteLater()
+                settings.set("netplay_linked_amigas", "0")
+                self.assertTrue(panel.link_button.isHidden())
+                dialog = HostGameDialog(panel, "X", choices)
+                self.assertEqual(dialog.type.count(), 1)
+                dialog.deleteLater()
+                settings.set("netplay_linked_amigas", "")
+                self.assertFalse(panel.link_button.isHidden())
                 dialog = HostGameDialog(panel, "X", choices, "gone.example")
                 self.assertEqual(dialog.answer()[0], LOCAL)
                 dialog.deleteLater()
@@ -2655,6 +2716,7 @@ class TestLaunchAndNetplay(WidgetTestCase):
                     {
                         "netplay_name",
                         "netplay_tag",
+                        "netplay_linked_amigas",
                         "netplay_public_address",
                         "netplay_host_port",
                     },
@@ -4076,6 +4138,73 @@ class TestDashboard(WidgetTestCase):
                 self.application.setStyleSheet(stylesheet)
                 self.application.setFont(font)
                 fsui.theme, fsui.theme_variant, fsui.theme_skin = state
+
+    def test_serial_port_option(self):
+        from launcher.launcher_config import LauncherConfig
+        from launcher.panels.additionalconfigpanel import AdditionalConfigPanel
+        from launcher.serial_port import default_serial_device
+
+        device = default_serial_device()
+        LauncherConfig.set("serial_port", "")
+        self.addCleanup(LauncherConfig.set, "serial_port", "")
+        self.setup_dialog()
+        self.dialog.layout = fsui.VerticalLayout()
+        group = AdditionalConfigPanel(self.dialog).serial_port_group
+
+        def shown():
+            self.application.processEvents()
+            return (
+                group.checkbox.is_checked(),
+                group.kind_choice.get_index(),
+                group.place_field.get_text(),
+                group.place_field.isEnabled(),
+            )
+
+        def saved():
+            self.application.processEvents()
+            return LauncherConfig.get("serial_port")
+
+        try:
+            self.assertEqual(shown(), (False, 0, device, False))
+            group.checkbox.click()
+            self.assertEqual(saved(), device)
+            self.assertEqual(shown(), (True, 0, device, True))
+
+            group.kind_choice.setCurrentIndex(1)
+            self.assertEqual(saved(), "tcp://0.0.0.0:1234")
+            group.kind_choice.setCurrentIndex(2)
+            self.assertEqual(saved(), "tcp-connect://")
+            self.assertEqual(shown(), (True, 2, "", True))
+            group.place_field.insert("amiga:5000")
+            self.assertEqual(saved(), "tcp-connect://amiga:5000")
+
+            # An emptied field stays as it is, to be typed in.
+            group.kind_choice.setCurrentIndex(0)
+            group.place_field.clear()
+            self.assertEqual(saved(), "")
+            self.assertEqual(shown(), (True, 0, "", True))
+            group.place_field.insert("/dev/ttyS1")
+            self.assertEqual(saved(), "/dev/ttyS1")
+
+            group.checkbox.click()
+            self.assertEqual(saved(), "")
+            self.assertEqual(shown(), (False, 0, "/dev/ttyS1", False))
+
+            # A configuration is loaded.
+            LauncherConfig.set("serial_port", "tcp://127.0.0.1:99/wait")
+            self.assertEqual(shown(), (True, 1, "127.0.0.1:99/wait", True))
+            self.assertEqual(saved(), "tcp://127.0.0.1:99/wait")
+            LauncherConfig.set("serial_port", "none")
+            self.assertFalse(shown()[0])
+            self.assertEqual(saved(), "none")
+
+            for platform, enabled in (("nes", False), ("cd32", True)):
+                LauncherConfig.set("platform", platform)
+                self.application.processEvents()
+                self.assertEqual(group.is_enabled(), enabled)
+        finally:
+            LauncherConfig.set("platform", "")
+            self.run_dialog()
 
     def test_display_settings_registered_in_configuration_book(self):
         from launcher.panels.displaysettingspanel import DisplaySettingsPanel

@@ -19,8 +19,9 @@ The launcher starts a local lobby when you host on **This computer**.
 5. [Design details](#design-details)
 6. [Launcher integration](#launcher-integration)
 7. [Session configuration](#session-configuration)
-8. [Repository layout](#repository-layout)
-9. [Rollout](#rollout)
+8. [Linked Amigas](#linked-amigas)
+9. [Repository layout](#repository-layout)
+10. [Rollout](#rollout)
 
 ## Summary
 
@@ -30,8 +31,8 @@ deadline loop. The lobby negotiates configuration and readiness over HTTP
 before starting the FSNP game.
 
 The legacy Python server ran one game per process. It matched v3.1.66's
-wire numbering, which the Go server preserves. The master-branch
-renumbering at `fd6fa3656` uses the same protocol version byte, so changing
+wire numbering, which the Go server preserves. The renumbering at
+`fd6fa3656`, which v3.2.35 was released with, uses the same protocol version byte, so changing
 the command table requires deliberate compatibility work. See
 [the client analysis](#what-the-c-client-actually-does).
 
@@ -388,6 +389,195 @@ Lobby slots identify launchers for authorization and readiness. FSNP
 assigns its player numbers when the emulators connect. The game handshake
 carries no lobby slot identifier, so the two numbers are independent.
 
+## Linked Amigas
+
+Some games join several Amigas, each with its own screen. In a linked game
+every player runs their own FS-UAE, and the lobby carries what the Amigas
+say to each other over their serial ports. FSNP is not involved and does
+not change. The [plan](netplay-linked-amigas-plan.md) has the background,
+the measurements and the launcher's side.
+
+One kind of link is **shared controls** (`"link": "controls"`), for 2 or 3 players: one byte per player per picture. Every Amiga runs the whole
+game and uses the same controls for the same picture, a few pictures late,
+which hides the network. The other is a **serial cable** (`"serial"`), for
+2 players and old null-modem games: it carries the bytes as they are, and
+cannot hide the network from the game.
+
+### In the lobby
+
+A game's `link` is chosen when it is created and never changes. Absent, it
+is an FSNP game, as before. Creating, config sync, readiness, auto-start,
+listing and ending are the same for both. What starts at `running` is a link
+in place of an FSNP game.
+
+- A launcher that joins says which kind of link it can run. Without the
+  game's own kind it is refused, since it would start FS-UAE as an FSNP
+  client.
+- A linked game has a password like every other, because the config document
+  carries one, but the FSNP router never finds the game by it.
+- Launchers connect after the session reaches `running`.
+
+### The link connection
+
+The first four bytes, `FSLK`, tell the lobby's sniffer that a connection is
+for a link:
+
+| Bytes | Field |
+| ---: | --- |
+| 4 | `FSLK` |
+| 1 | version, `1` |
+| 1 | slot, from 0 |
+| 36 | game ID, ASCII |
+| 32 | that slot's player token, ASCII |
+
+The server answers with one byte: `0` accepted, `1` unsupported version, `2`
+refused. The version is checked before the rest is read, as another version
+may have another layout. An unknown game, a game that is not running or not
+linked, and a wrong slot or token all get `2`, so the answer says nothing
+about which games exist.
+
+A second connection for a slot replaces the first, so that a launcher can
+come back before the server has noticed that its old connection is dead.
+
+### Shared-controls messages
+
+Each message is one byte for its type and a fixed number of bytes after it.
+Numbers are big-endian. A type the receiver does not know ends the
+connection, since its length is unknown too.
+
+| Type | From | Message | Holds |
+| ---: | --- | --- | --- |
+| `0x01` | launcher | Look | Nothing. The Amiga is looking for the others |
+| `0x02` | launcher | Stop looking | Nothing |
+| `0x03` | launcher | Controls | round (1), this player's byte for the next picture (1) |
+| `0x04` | launcher | Step | round (1), this player's byte for the next setup exchange (1), which is never late |
+| `0x05` | launcher | Leave | round (1). The Amiga has closed the link |
+| `0x06` | launcher | Pong | number (1), the one the ping had |
+| `0x81` | server | Linked | round (1), your slot (1), players (1) |
+| `0x82` | server | Controls | another player's slot (1), their next byte (1) |
+| `0x83` | server | Step | another player's slot (1), their next byte (1) |
+| `0x84` | server | Late | pictures (4), lateness (1) |
+| `0x85` | server | Left | slot (1). That player has gone |
+| `0x86` | server | Ping | number (1), the last measured round trip in ms (2), 0 before there is one |
+
+**Rounds.** Players can close the link in the game and link again without
+leaving the lobby game. Each time all of them are looking, a new round
+begins and slot 0, the host, is player 1. The round's number, which wraps
+at 256, lets the server ignore a message that crossed with the start of the
+next one. A player who leaves is reported to the others at once. The others'
+bytes are still passed on, so that they all reach the same last picture.
+
+**Relaying.** The server passes each byte to the others at once, and never
+back to its sender. It does not interpret it. A player's bytes arrive in the
+order they were sent, but bytes of different players may arrive in a
+different order at different launchers, which does not matter: each player's
+byte is counted separately.
+
+**How far ahead.** To give the controls of a picture, a player needs
+everyone's from at most 9 pictures before the last one. So nobody can be more
+than 10 ahead of a player whose Amiga is paused. A launcher that receives more
+ends its connection to the lobby, and it keeps only the last 20 bytes of each
+player, as no picture can need an earlier one. So another player cannot fill
+its memory. Steps have the same limit.
+
+**Lateness.** *Late* always follows *Linked*, and a launcher answers no
+picture before it has it. It says that controls are used so many pictures
+late *from here on*, in order with the bytes. `pictures` is the most that
+the server has from any one player. No launcher can have answered a picture
+that uses the controls of that picture or a later one, because it would have
+needed bytes that the server has not sent. So all keep the old lateness for
+pictures whose controls come from before it, and use the new one after. The
+server sets the lateness once a round. The message allows changing it during
+one.
+
+**Choosing it.** The server pings each launcher every 250 ms and times the
+answer with its own clock. A round waits until it has five from everyone.
+A byte takes half of its sender's ping plus half of its receiver's. For each
+player the server uses the second slowest of the last 20, which allows for an
+uneven connection but not for a single hiccup. The two slowest players' halves
+plus 10 ms are rounded up to whole pictures of 40 ms, from 1 to 9. Two players
+with 50 ms each get 2.
+
+### Serial cable messages
+
+They have the same form as the others, and the server's pings are the same.
+Any message of the other kind ends the connection.
+
+| Type | From | Message | Holds |
+| ---: | --- | --- | --- |
+| `0x06` | launcher | Pong | number (1), the one the ping had |
+| `0x07` | launcher | Bytes | length (1), 1 to 255, and that many bytes from the Amiga |
+| `0x86` | server | Ping | as above |
+| `0x87` | server | Bytes | length (1), 1 to 255, and that many bytes from the other Amiga |
+| `0x88` | server | Cable | 1 (1) once the other end is connected, 0 once it isn't |
+
+- The server passes bytes on at once and never interprets them. They arrive
+  unchanged and in order, but may be divided into other messages.
+- Bytes sent while the other end isn't connected are dropped, as on a real
+  cable. Nothing is kept for a player who connects later.
+- The messages around the bytes are there for the pings: an Amiga may send
+  nothing for minutes, and a connection that has died looks the same.
+
+**Keeping packets whole.** FS-UAE emulates a picture in a burst and then
+sleeps, so a packet that a game sends across two pictures leaves it in two
+parts up to 20 ms apart. *Stunt Car Racer* gives up on a packet with a gap of
+about 3 ms. Only FS-UAE can tell where a packet ends, as it has the Amiga's
+own clock. So there are two cases, and the sending launcher tells them apart by
+FS-UAE's log:
+
+| FS-UAE | What the sending launcher does |
+| --- | --- |
+| [With patch 0005](fs-uae-fork.md#the-patches) | Passes bytes on at once. FS-UAE writes each packet whole |
+| Any other | Keeps bytes for 25 ms from the first that arrives, then sends all of them together |
+
+The receiving launcher gives FS-UAE what arrives at once, and FS-UAE feeds it
+to the Amiga at the port's own speed.
+
+**An FS-UAE that stops reading.** While FS-UAE is paused, what arrives waits in
+the system's socket buffers: about 2.6 MB on Linux, which is over two hours of
+*Stunt Car Racer* but four minutes at 115200 baud. Once they are full, the
+launcher closes its connection to FS-UAE, tells the player and connects again,
+so that nothing follows a packet that was cut short. FS-UAE only takes the new
+connection after it has read all that had waited, at the port's own speed, so
+restarting the game is often quicker.
+
+The 25 ms are enough for a game that waits for an answer to each packet: none of
+a test program's were divided at pings of 1 to 75 ms. They are not enough for
+one that sends packets one after the other, as a wait that began in one packet
+may end in the next. Of those of *Stunt Car Racer*, between 36% and 49% were cut. The
+game sends most of them again, but when the last answer of an exchange is lost
+both Amigas wait for ever. This happened once in two games through the lobby. A
+longer wait is no way out: an answer that takes more than about 100 ms can be
+taken for one to the next question.
+
+Measured with *Stunt Car Racer* between two emulators on one computer:
+
+| | Three patches, 25 ms | Five patches, nothing kept |
+| --- | --- | --- |
+| Packets that leave FS-UAE in one piece | about 1% | about 99% |
+| Updates a second in a race, no delay | 4.4 | 5.8 to 6.3 |
+| The same at a ping of 60 ms | not measured | 5.2 |
+| The same at a ping of 100 ms | not measured | 4.9 |
+
+### Limits
+
+| | |
+| --- | --- |
+| Handshake | 5 seconds, as for FSNP |
+| Received | 16 KiB/s for each connection, or 80 KiB/s on a serial cable. Faster than that, the server reads more slowly |
+| Sent | 1,024 messages may wait for each connection. One that falls further behind is dropped |
+| Silence | 10 seconds. A launcher answers every ping, so it is gone |
+| A write | 5 seconds |
+| Never all connected | The link ends after the game launch timeout |
+| Nobody connected | The link ends after 30 seconds, once all have been connected |
+
+The link also ends when the host ends the game or the lobby stops. All
+connections are then closed, which a launcher treats as everyone having left.
+
+Each link is one goroutine that owns its state, with a reader and a writer
+for each connection, as for an [FSNP game](#go-server-design). Logs have byte
+counts, pings and connection times, never contents or tokens.
+
 ## Repository layout
 
 | Path | Responsibility |
@@ -395,6 +585,7 @@ carries no lobby slot identifier, so the two numbers are independent.
 | [cmd/fsnp-server](../fsnp-server/cmd/fsnp-server) | Server flags, startup and readiness reporting. |
 | [internal/fsnp](../fsnp-server/internal/fsnp) | FSNP v1 codec and canonical captured-session fixtures. |
 | [internal/game](../fsnp-server/internal/game) | Game loop, emulator connections, checksums and replay tests. |
+| [internal/link](../fsnp-server/internal/link) | Linked games: shared controls or a serial cable between the players' own Amigas. |
 | [internal/lobby](../fsnp-server/internal/lobby) | Listener, registry, session API, listing and presence. |
 | [launcher/server](../launcher/server) | Spawns and supervises the local server. |
 | [launcher/netplay](../launcher/netplay) | Lobby browsing, config application and launcher-side session state. |
@@ -420,6 +611,13 @@ for local builds and tests.
   [Issue #188](https://github.com/pdabel/fs-uae-launcher/issues/188) tracks
   measuring whether the client can process a frame backlog faster than
   real time.
+- **Linked Amigas, built.** The lobby can host games with
+  [shared controls](#linked-amigas) or a
+  [serial cable](#serial-cable-messages), and the launcher hosts and joins
+  them. The cable carries *Stunt Car Racer* between two FS-UAE on one computer
+  with [our patches](fs-uae-fork.md). Shared controls are tested with simulated
+  Amigas only. Neither has been tried between two computers; the
+  [plan](netplay-linked-amigas-plan.md#phases) has what is left.
 
 ## Risks
 

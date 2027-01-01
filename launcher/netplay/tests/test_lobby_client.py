@@ -264,3 +264,37 @@ def test_create_game_unlisted_keeps_its_title():
     c.create_game(2, "", "HST", ["a"], ["a"], title="Speedball 2")
     body = s.requests[0]["json"]
     assert body["title"] == "Speedball 2" and "listed" not in body
+
+
+def test_create_and_join_a_linked_game():
+    c, s = client(
+        FakeResponse(201, {"id": "g1"}),
+        FakeResponse(201, {"slot": 1}),
+        FakeResponse(201, {"slot": 2}),
+    )
+    c.create_game(2, "", "HST", ["a"], ["a"], link="controls")
+    c.join("g1", "PL2", link="controls")
+    c.join("g1", "PL3")
+    assert [r["json"].get("link") for r in s.requests] == [
+        "controls",
+        "controls",
+        None,
+    ]
+    # An older lobby refuses even an empty one.
+    assert "link" not in s.requests[2]["json"]
+
+
+def test_a_linked_game_never_falls_back_to_a_shared_one():
+    # Which field an old lobby names depends on the order they are sent in.
+    for field in ("listed", "link"):
+        c, s = client(
+            FakeResponse(
+                400,
+                {"error": f'invalid JSON body: json: unknown field "{field}"'},
+            )
+        )
+        with pytest.raises(LobbyError, match="too old for linked Amigas"):
+            c.create_game(
+                2, "", "HST", ["a"], ["a"], listed=True, link="controls"
+            )
+        assert len(s.requests) == 1

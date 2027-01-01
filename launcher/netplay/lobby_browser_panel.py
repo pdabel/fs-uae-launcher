@@ -39,6 +39,11 @@ from qtpy.QtWidgets import (
 )
 from launcher.i18n import gettext
 from launcher.launcher_settings import LauncherSettings
+from launcher.netplay.link_cable import (
+    LINK_CONTROLS,
+    LINK_PLAYERS,
+    LINK_SERIAL,
+)
 from launcher.netplay.lobby_browser import (
     CONNECTING,
     LOCAL,
@@ -103,8 +108,12 @@ def server_status(server, now):
 
 def game_players(game):
     if game.running:
-        return gettext("running")
-    return gettext("{0} of {1}").format(game.joined, game.players)
+        text = gettext("running")
+    else:
+        text = gettext("{0} of {1}").format(game.joined, game.players)
+    if game.link:
+        text = gettext("{0}, linked Amigas").format(text)
+    return text
 
 
 def game_action(game):
@@ -226,6 +235,11 @@ class LobbyBrowserPanel(QFrame):
         self.host_button = QPushButton()
         self.host_button.clicked.connect(self.on_host)
         buttons.addWidget(self.host_button)
+        # The same dialog, opened at a serial link: a player who looks for one
+        # shouldn't have to know that it is a type of game to host.
+        self.link_button = QPushButton(gettext("Link Amigas\u2026"))
+        self.link_button.clicked.connect(self.on_link)
+        buttons.addWidget(self.link_button)
         self.join_by_id_button = QPushButton(gettext("Join by ID\u2026"))
         self.join_by_id_button.setToolTip(
             gettext("Join a game that isn't listed, with the ID its host gave")
@@ -355,10 +369,20 @@ class LobbyBrowserPanel(QFrame):
         LauncherSettings.remove_listener(self)
 
     def on_setting(self, key, value):
-        if key in GAME_SETTINGS:
+        if key in GAME_SETTINGS or key == Option.NETPLAY_LINKED_AMIGAS:
             self.update_host_button()
 
     def update_host_button(self):
+        self.link_button.setVisible(LauncherSettings.linked_amigas_enabled())
+        self.link_button.setEnabled(has_game())
+        self.link_button.setToolTip(
+            gettext(
+                "Host this game with a serial link: each player has their "
+                "own Amiga"
+            )
+            if has_game()
+            else gettext("Choose a game first")
+        )
         if has_game():
             title = LauncherSettings.get(Option.CONFIG_NAME).strip()
             metrics = self.host_button.fontMetrics()
@@ -606,6 +630,13 @@ class LobbyBrowserPanel(QFrame):
         self.netplay.join_game(host, port, game_id, server=label)
 
     def on_host(self):
+        self.ask_to_host()
+
+    def on_link(self):
+        self.ask_to_host(LINK_SERIAL)
+
+    def ask_to_host(self, link=None):
+        """Show the dialog, with that kind of link chosen in it."""
         if not has_game():
             return
         browser = self.netplay.browser
@@ -620,11 +651,11 @@ class LobbyBrowserPanel(QFrame):
         ]
         last = LauncherSettings.get(LAST_HOST_SERVER)
         title = LauncherSettings.get(Option.CONFIG_NAME).strip()
-        answer = HostGameDialog.get(self, title, choices, last)
+        answer = HostGameDialog.get(self, title, choices, last, link)
         if answer is None:
             return
-        server, players, listed = answer
-        self.netplay.host_game(server, players, listed)
+        server, players, listed, link = answer
+        self.netplay.host_game(server, players, listed, link)
 
     def on_copy_address(self):
         address = self.netplay.local_lobby_address()
@@ -714,7 +745,7 @@ class JoinByIdDialog(QDialog):
 class HostGameDialog(QDialog):
     """Where to host the loaded game, for how many, and whether to list it."""
 
-    def __init__(self, parent, title, servers, last=None):
+    def __init__(self, parent, title, servers, last=None, link=None):
         super().__init__(parent)
         self.setWindowTitle(gettext("Host {0}").format(title))
         layout = QFormLayout(self)
@@ -724,9 +755,19 @@ class HostGameDialog(QDialog):
         index = self.server.findData(last)
         self.server.setCurrentIndex(max(index, 0))
         layout.addRow(gettext("Server:"), self.server)
+        self.type = QComboBox()
+        self.type.addItem(gettext("Same screen (Net Play)"), None)
+        if LauncherSettings.linked_amigas_enabled():
+            self.type.addItem(
+                gettext("Linked Amigas: null-modem cable"), LINK_SERIAL
+            )
+            self.type.addItem(
+                gettext("Linked Amigas: shared controls"), LINK_CONTROLS
+            )
+        self.type.setCurrentIndex(max(self.type.findData(link), 0))
+        self.type.currentIndexChanged.connect(self.update_type)
+        layout.addRow(gettext("Type:"), self.type)
         self.players = QComboBox()
-        for n in range(MIN_PLAYERS, MAX_PLAYERS + 1):
-            self.players.addItem(str(n), n)
         layout.addRow(gettext("Players:"), self.players)
         self.listed = QCheckBox(gettext("List this game"))
         self.listed.setChecked(True)
@@ -737,10 +778,10 @@ class HostGameDialog(QDialog):
             )
         )
         layout.addRow(self.listed)
-        note = plain_label(
-            gettext("Starts when every player has joined and is ready.")
-        )
-        layout.addRow(note)
+        self.note = plain_label()
+        self.note.setWordWrap(True)
+        layout.addRow(self.note)
+        self.update_type()
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok
             | QDialogButtonBox.StandardButton.Cancel
@@ -752,17 +793,48 @@ class HostGameDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addRow(buttons)
 
+    def update_type(self, _index=None):
+        """Offer the players that this type of game can have, keeping the
+        number that was chosen if it can."""
+        link = self.type.currentData()
+        chosen = self.players.currentData()
+        fewest, most = MIN_PLAYERS, MAX_PLAYERS
+        note = gettext("Starts when every player has joined and is ready.")
+        if link:
+            fewest, most = LINK_PLAYERS[link]
+            note += " " + gettext(
+                "Each player has their own Amiga and screen, and turns the "
+                "link on in the game's own menu."
+            )
+        if link == LINK_SERIAL:
+            note += " " + gettext(
+                "For games that link two Amigas by a null-modem cable. Some, "
+                "such as Stunt Car Racer, need an FS-UAE with the 9-bit "
+                "serial fix."
+            )
+        elif link == LINK_CONTROLS:
+            note += " " + gettext(
+                "Only for games made for this link, such as Nitro 2027's "
+                "serial version."
+            )
+        self.players.clear()
+        for count in range(fewest, most + 1):
+            self.players.addItem(str(count), count)
+        self.players.setCurrentIndex(max(self.players.findData(chosen), 0))
+        self.note.setText(note)
+
     def answer(self):
         return (
             self.server.currentData(),
             self.players.currentData(),
             self.listed.isChecked(),
+            self.type.currentData(),
         )
 
     @staticmethod
-    def get(parent, title, servers, last=None):
-        """(server key, players, listed), or None if cancelled."""
-        dialog = HostGameDialog(parent, title, servers, last)
+    def get(parent, title, servers, last=None, link=None):
+        """(server key, players, listed, link), or None if cancelled."""
+        dialog = HostGameDialog(parent, title, servers, last, link)
         try:
             if dialog.exec():
                 return dialog.answer()

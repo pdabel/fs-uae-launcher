@@ -1,9 +1,12 @@
 # Linked Amigas: a lobby game type for two or three separate Amigas
 
-**Status:** proposed, 2026-12-31. Nothing is built in this repository. A prototype on
-one computer runs at full speed with a 100 ms round trip, so the suggestion is to go
-ahead with [shared controls](#two-kinds-of-link) once the
-[remaining checks](#phase-0-is-it-playable) pass.
+**Status:** started, 2026-12-31. [Both kinds of link](#two-kinds-of-link) are built in the
+server and the launcher, and [described for players](netplay-rooms-design.md#linked-amigas).
+Shared controls are tested with simulated Amigas. The serial cable carries *Stunt Car Racer*
+between two FS-UAE on one computer, [with our patches](fs-uae-fork.md). A prototype of
+shared controls on one computer runs at full speed with a 100 ms round trip.
+Some of the [first checks](#phase-0-is-it-playable) are still to be made, two computers
+above all.
 
 Some games join several Amigas, each with its own screen. This plan adds that type of
 game to `fsnp-server --lobby`: each player runs their own FS-UAE, and the lobby
@@ -19,7 +22,7 @@ carries what the Amigas say to each other.
 | Players | 2 or 3 | 2 |
 | Delay | Hidden: controls are used a few pictures late, and the game keeps its speed | Up to the game. Most wait for each other, so it slows down |
 | FS-UAE | Works unmodified | 9-bit games need a [fixed FS-UAE](#the-fs-uae-fix) |
-| Tried with delay | Yes, 100 ms | No |
+| Tried with delay | Yes, 100 ms | Yes, 100 ms, with *Stunt Car Racer* |
 
 **Shared controls come first.** They are proven further, need no change to FS-UAE,
 and are the only one that can hide the network. It is the idea Net Play itself uses:
@@ -70,34 +73,27 @@ Tried on one computer with FS-UAE 3.2.35 and *Stunt Car Racer*.
 | --- | --- | --- |
 | FS-UAE discards all 9-bit serial data on x86 | `readser()` in `src/od-fs/parser.cpp` returns a signed `char`, so marker `0xA8` never equals `0xA8`. The log had 37,713 `9-bit serial emulation sync lost` lines. The same code is in v3.1.66 and v3.2.35 | *Stunt Car Racer* (`SERPER = $8174`, 9-bit) needs a [fixed FS-UAE](#the-fs-uae-fix) |
 | With that fixed, the game links | Two Amigas linked with a two-byte patch to a copy of the program, and one session ran for about three minutes through a relay | The approach works locally |
-| Linking was not reliable | The first attempt stopped at "please wait"; it worked after both Amigas were restarted. Cause unknown | [Phase 5](#phase-5-serial-cable) measures it first |
-| The game times out quickly | Its [disassembly](https://github.com/Vesuri/stuntcarracer) allows about 3 ms between the bytes of a setup packet | Uneven delivery may break setup. Holding packets until complete may help; not proven |
-| It waits for the other player during a race | Same source, `handleNetworkProtocol` | Delay will probably lower the frame rate. How much is unknown |
+| Linking was not reliable | The first attempt stopped at "please wait"; it worked after both Amigas were restarted | Confirmed with the game: the next two findings |
+| The game times out quickly | Its [disassembly](https://github.com/Vesuri/stuntcarracer) allows about 3 ms between the bytes of a setup packet | Packets must arrive whole |
+| FS-UAE divides packets | A test program between two FS-UAE: with a ping of 37 ms, over a quarter of the packets had a gap of more than 3 ms. Kept for 25 ms, none had, but of *Stunt Car Racer*'s own packets four in ten still did | FS-UAE must [send them whole](netplay-go-server-design.md#serial-cable-messages). The launcher keeps them for 25 ms only if it does not |
+| FS-UAE ends words early | In cycle exact mode they left after 1 to 13 lines instead of 16. The game missed an interrupt and sent the rest of its packet at the next vertical blank | [Patch 0004](fs-uae-fork.md#the-patches) |
+| The bug can be recognised | Only it makes FS-UAE log `FFFFFFA8 != A8` | The launcher looks for that, and tells the player |
+| It waits for the other player during a race | Same source, `handleNetworkProtocol` | Delay lowers the frame rate: 5.8 to 6.3 a second without any, 5.2 at a ping of 60 ms and 4.9 at 100 ms |
 | `parallel_port = tcp://` is output only | `doprinter()` writes to the socket and nothing reads it | It cannot link two Amigas |
 | CTS, DSR and CD always read as off over TCP | `getserstat()` returns early without a serial device | A game that waits for them will not link |
 
-**Not tried:** any network delay, two computers, Windows, macOS, or any other game.
+**Not tried:** two computers, a race to the end, Windows, macOS, or any other game.
 
 ### The FS-UAE fix
 
-In `readser()`, for both the TCP and the device path:
+`readser()` reads each byte as a signed `char`. [A patched FS-UAE](fs-uae-fork.md) has the
+patch, how to build FS-UAE with it, and how to keep it in a fork. This repository does not
+hold FS-UAE's source. From the source, 8-bit serial games are not affected by the bug, and
+Nitro 2027 confirms it.
 
-```diff
--				*buffer = buf[0];
-+				*buffer = (uae_u8) buf[0];
-```
-
-```diff
--		*buffer = b;
-+		*buffer = (uae_u8) b;
-```
-
-This repository does not modify FS-UAE's source, so the fix goes to
-[FS-UAE](https://github.com/FrodeSolheim/fs-uae), branch `fs-uae-3.1`. From the
-source, 8-bit serial games are not affected by the bug, and Nitro 2027 confirms it.
-
-Worth sending at the same time: `TCP_NODELAY` on the serial port's connection, which
-would make `TCP_QUICKACK` unnecessary on every system.
+The other patches there keep the game's packets whole. One of them sets `TCP_NODELAY` on the serial port's connection, which makes
+`TCP_QUICKACK` unnecessary. Without either, packets between two emulators on one computer went
+to and fro a quarter as fast.
 
 ## Design
 
@@ -112,111 +108,36 @@ with shared controls it answers its Amiga itself, and with a cable it only passe
 bytes on. Players reach the lobby on its existing port. Nobody has to forward a port except
 whoever hosts the lobby, as now.
 
-### Lobby API
+### Server
 
-| Call | Change |
-| --- | --- |
-| `POST /game` | Optional `"link"`: `"controls"` with 2 or 3 `players`, or later `"serial"` with 2. Absent means an FSNP game, as before. Anything else is `400` |
-| `POST /game/{id}/players` | Optional `"link"`: the kind this launcher can run. Joining a linked game without the same kind is `409`, "needs a newer launcher" |
-| `GET /game/{id}` | `link`, omitted for FSNP games |
-| `POST /lobby` | `link` on each game, omitted for FSNP games |
-
-Creating, config sync, ready reports, auto-start, listing and ending are reused.
-Both sides update separately, so two cases need care:
-
-- **New launcher, old lobby.** The lobby answers `400 unknown field`.
-  `LobbyClient.create_game` now retries without the optional fields; it must not do
-  that for `link`, or it would silently create an FSNP game. Say that the lobby is
-  too old instead.
-- **Old launcher, new lobby.** It lists the game and offers **Join**. The `409` above
-  stops it before it can start FS-UAE as an FSNP client.
-
-### The link connection
-
-`sniff.go` picks the protocol from the first four bytes. `FSLK` is new:
-
-| Bytes | Field |
-| ---: | --- |
-| 4 | `FSLK` |
-| 1 | version, `1` |
-| 1 | slot, from 0 |
-| 36 | game ID, ASCII |
-| 32 | that slot's player token, ASCII |
-
-The server answers with one byte: `0` accepted, `1` unsupported version, `2`
-refused. An unknown game and a wrong token both get `2`. What follows depends on the
-game's `link`. For both kinds:
-
-- `TCP_NODELAY` on both sides, small bounded buffers, a write deadline and a rate cap.
-- The link ends when the host ends the game, or when the players have not all
-  connected within the game launch timeout.
-- Logs have byte counts, timings and connection times, never contents or tokens.
-
-This lives in a new package, `fsnp-server/internal/link`. In the lobby, `entry.g`
-now also means "has started"; that becomes a small interface which both
-`game.Game` and the link satisfy. The FSNP router must not find a linked game by
-password hash.
-
-#### Shared controls
-
-Each launcher sends its player's byte for each picture, and the server passes it on to
-the others at once. The launcher answers its Amiga from the bytes that have arrived and
-its own player's, which never leave the computer. (Sending complete sets back to all
-would be simpler, but each player would then wait for their own byte's round trip.)
-
-| Message | From | Holds |
-| --- | --- | --- |
-| Controls | launcher | This player's byte for the next picture |
-| Step | launcher | This player's byte for the next setup exchange, which is never late |
-| Byte | server | Controls or step: another player's slot and next byte |
-| Late | server | How many pictures late controls are used from here on |
-| Left | server | A player has gone, so the game shows `LINK LOST` at once |
-| Ping | both | To measure each player's round trip |
-
-- **The Amiga is answered at once by its own launcher**, which only waits if another
-  player's byte has not arrived. This is what keeps the speed.
-- **Every launcher must use the bytes of the same picture for the same picture**, also
-  when the lateness changes. A *late* message is sent in order with the bytes, and holds
-  the most pictures that the server has from any player. No launcher can have answered
-  one that uses a later picture, so the change starts with the first that does.
-- **The server picks the lateness** when the game starts. A byte takes half of its
-  sender's ping plus half of its receiver's. The slowest pair, plus a margin for
-  unevenness, is rounded up to whole pictures of 40 ms, and is at least 1. Two players
-  with 50 ms each to the server get 2. The first version keeps it for the whole game;
-  the message allows changing it later.
-- The server never interprets the bytes. The game itself checks that its races are
-  still the same.
-- A dropped connection ends the link in the first version. The game goes back to its
-  settings screen, and the players can link again from there.
+The lobby API, the link connection and the shared-controls messages are in the
+[server design](netplay-go-server-design.md#linked-amigas), and what that means for older
+launchers and lobbies in the [lobby browser guide](netplay-rooms-design.md#linked-amigas).
 
 The messages between the Amiga and the launcher are those of `src/serlink.s`. Any game
 that speaks them can use this kind of link, not only Nitro 2027.
 
 #### Serial cable
 
-Everything after the `0`, in both directions, is the raw contents of the cable.
-
-- The server never interprets the bytes.
-- Bytes sent while the other end is not connected are dropped, as on a real cable.
-- A second connection for a slot replaces the first, so a launcher can reconnect.
-- The link also ends when neither end has been connected for 30 seconds.
-- The rate cap is well above MIDI speed (about 6 KB/s with markers).
+The [server design](netplay-go-server-design.md#serial-cable-messages) has the messages. The
+first proposal was to send the cable's bytes with nothing around them. They are in messages
+instead, so that pings can find a connection that has died, and measure it for the player.
 
 ### Launcher
 
-1. The session snapshot says the game is a linked one. The launcher keeps this in a
-   local key, `__netplay_link`, which is neither `sync` nor `checksum`. The config
-   hash and its fixture do not change.
-2. `prepare_config` then leaves out every `netplay_*` option and sets
+1. The session snapshot says the game is a linked one. `Netplay` then makes a
+   `LinkCable` and passes it to `LauncherApp.start_local_game`. No config key says so,
+   and the config hash and its fixture do not change.
+2. `prepare_linked_config` leaves out every `netplay_*` option and sets
    `serial_port = tcp://127.0.0.1:PORT`, on a free port, replacing any the user set.
-3. A new `launcher/netplay/link_cable.py` connects to the lobby and to FS-UAE on a
-   worker thread and works until FS-UAE exits. For shared controls it takes over the
+3. `launcher/netplay/link_cable.py` connects to the lobby and to FS-UAE on a
+   worker thread and works until FS-UAE exits. For shared controls it has the
    Amiga's side of the prototype's `tools/serial_hub.py`; for a cable it passes bytes
-   both ways and reconnects to the lobby if the connection drops.
+   both ways. It reconnects to the lobby if the connection drops.
 4. The activity log says when each Amiga is linked, the ping and the lateness. If a
    game runs slowly, it says whether pictures waited for the network or the computer
-   could not keep up. For a cable it warns if FS-UAE's log contains `9-bit serial
-   emulation sync lost`, which means its FS-UAE lacks the fix.
+   could not keep up. For a cable it warns if FS-UAE's log contains `FFFFFFA8 != A8`, which
+   means its FS-UAE lacks the fix.
 
 `/wait` is left out on purpose: with it, a cable that fails to connect leaves a black
 screen with no explanation. Without it, the Amiga boots with the cable unplugged.
@@ -229,8 +150,11 @@ Each player controls their own Amiga, so both use joystick port 1.
 
 ### User interface
 
-- **Host game** gets a *Type* choice: *Same screen (Net Play)* or *Linked Amigas*, with
-  *Linked Amigas (serial cable)* added in phase 5. It limits the number of players.
+- **Settings → Net Play** has *Link Amigas by serial port*, on by default.
+- **Host game** has a *Type* choice: *Same screen (Net Play)*, *Linked Amigas: null-modem
+  cable* or *Linked Amigas: shared controls*. It limits the number of players.
+- **Link Amigas…**, beside it, opens the same dialog with the cable chosen, for players who
+  look for a serial link and not for a type of game to host.
 - The Games table marks linked games.
 - A note in the dialog: the game itself must support this link, and each player
   chooses it in the game's own menu.
@@ -267,11 +191,14 @@ server's part. They are a first draft of phases 3 and 2, with their messages and
 
 ### Phase 1: design record
 
-Move the agreed design into
-[netplay-go-server-design.md](netplay-go-server-design.md) and
-[netplay-rooms-design.md](netplay-rooms-design.md), with rollout entries.
+**Done.** The server's part is in [netplay-go-server-design.md](netplay-go-server-design.md#linked-amigas)
+and [netplay-rooms-design.md](netplay-rooms-design.md#linked-amigas). It adds to the
+first proposal what linking again needs: rounds, and messages to look, stop looking and
+leave.
 
 ### Phase 2: server
+
+**Done** for shared controls, with synthetic players. It has not carried a real game yet.
 
 | File | Change |
 | --- | --- |
@@ -289,41 +216,49 @@ a linked game; shutdown closes links; requests without `link` behave exactly as 
 
 ### Phase 3: launcher
 
+**Built, except for the check on Windows and macOS.** Two and three simulated Amigas
+play through real links and a real `fsnp-server`, and the prototype's real Amiga driver,
+on an emulated 68000, passes its tests against the launcher's end. On Linux an answer
+took 0.42 ms (median) and 0.73 ms at most, at 25 pictures/s.
+
 | File | Change |
 | --- | --- |
 | `launcher/netplay/lobby_client.py` | `link` on create and join, no fallback |
 | `launcher/netplay/link_cable.py` (new) | Answers the Amiga, and talks to the lobby |
-| `launcher/netplay/netplay.py`, `launcher/launcher_config.py`, `launcher/launcherapp.py` | Start and stop the link; `__netplay_link`; FS-UAE options |
+| `launcher/netplay/netplay.py`, `launcher/launcherapp.py` | Start and stop the link; FS-UAE options |
 
 Tests: the link against fake FS-UAE and lobby sockets, including damaged and repeated
 questions from the Amiga and a drop; prepared config has `serial_port` and no
 `netplay_*`; an FSNP game's prepared config is unchanged; a contract test with two
 Python links through a real `fsnp-server`.
 
-**Check Windows and macOS here**, before the user interface: without `TCP_QUICKACK`
+**Windows and macOS are still to be checked**, before a release: without `TCP_QUICKACK`
 each picture may wait about 40 ms or more for FS-UAE's bytes. If it does, the answers
 are `TCP_NODELAY` in FS-UAE, or a question from the Amiga that fits in one byte.
 
 ### Phase 4: user interface and release
 
-`launcher/netplay/lobby_browser_panel.py` and `lobby_browser.py`, Qt tests in every
-theme, and user documentation with a list of games that have been tried. Then play a
-full race between two homes.
+**Built:** the setting, the *Type* choice, the mark in the Games table, their Qt tests
+and the [player's guide](netplay-rooms-design.md#linked-amigas).
+
+**Left:** play Nitro 2027 through the launcher, first on one computer, then a full race
+between two homes. Then list the games that have been tried in the guide.
 
 ### Phase 5: serial cable
 
-First, with the fixed FS-UAE and a local relay that can add delay:
+**Built** in the server and the launcher, and tried with *Stunt Car Racer* and five patches
+to FS-UAE, on one computer with a relay that adds delay:
 
-| Check | Go ahead if |
+| Check | Result |
 | --- | --- |
-| Link *Stunt Car Racer*, from a fresh start, 10 times with plain forwarding | 10 of 10. If not, repeat with packets held until complete, and use whichever is reliable |
-| A full race at 30, 60 and 100 ms round trip, with some jitter | Still enjoyable at 60 ms or more |
+| Link *Stunt Car Racer*, from a fresh start, 10 times | 10 of 10 |
+| Menus at 0, 30, 60 and 100 ms round trip | In step, for 42 to 138 choices each |
+| A race at 0, 60 and 100 ms | In step for its first 15 to 40 seconds. Driven by a script, so no lap was finished |
+| The unfixed FS-UAE | Stays at "Linking", and the launcher says why |
 
-If 60 ms is not playable, stop: old games would then be for one home network only.
-Otherwise add `"serial"` to the server, with tests that bytes arrive unchanged and in
-order both ways, unplugged bytes are dropped and reconnecting works; then to the
-launcher and the *Type* choice. 9-bit games will not work for players until they have
-a fixed FS-UAE.
+**Left:** a full race by two people, between two homes. Only they can say whether it is
+enjoyable at their ping. 9-bit games will not work for players until they have a fixed
+FS-UAE.
 
 ### Not planned: the parallel port
 
@@ -341,4 +276,4 @@ a fixed FS-UAE.
 | What should the feature be called? | *Linked Amigas* |
 | Who chooses the lateness? | The server, from the players' pings, with no setting in the first version |
 | Which FS-UAE versions must work? | The launcher's v3.1.66 and the installed 3.2.35 |
-| How do players get a fixed FS-UAE, for phase 5? | Wait for an official release; until then, say in the dialog that some games need it |
+| How do players get a fixed FS-UAE, for phase 5? | From [a fork](fs-uae-fork.md), which has the patches until an official release does. The dialog says that some games need it |

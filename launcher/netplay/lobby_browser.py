@@ -253,6 +253,8 @@ class BrowsedGame:
         self.state = game.get("state")
         self.players = int(game.get("players") or 0)
         self.joined = int(game.get("joined") or 0)
+        # The kind of link between separate Amigas; None for a shared one.
+        self.link = game.get("link") or None
         self.server = server
 
     @property

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/pdabel/fs-uae-launcher/fsnp-server/internal/game"
+	"github.com/pdabel/fs-uae-launcher/fsnp-server/internal/link"
 )
 
 // State is a game's place in its lifecycle, as GET /game/{id} reports it.
@@ -19,7 +20,7 @@ const (
 	StateCreated     State = "created"     // no config yet
 	StateConfiguring State = "configuring" // config set, not every slot ready
 	StateReady       State = "ready"       // every slot claimed and ready: start is allowed
-	StateRunning     State = "running"     // FSNP game routed and running: launch fs-uae
+	StateRunning     State = "running"     // FSNP game or link running: launch fs-uae
 	StateEnded       State = "ended"
 )
 
@@ -67,6 +68,7 @@ var (
 	errNotReady   = errors.New("not every slot is claimed and ready")
 	errHostSlot   = errors.New("slot 0 is the host's; end the game instead")
 	errNoSuchSlot = errors.New("no such slot")
+	errNeedsLink  = errors.New("this game links separate Amigas and needs a newer launcher")
 )
 
 // invalidError is a request the server won't accept as sent (400).
@@ -86,6 +88,12 @@ type KeyLists struct {
 	Checksum []string `json:"checksum"`
 }
 
+// runner is what a started game runs: a game.Game, or a link.Link for a
+// linked game.
+type runner interface {
+	Run(ctx context.Context) error
+}
+
 // entry is one live game: its address in the router, and, for a game
 // created with POST /game, its session. Everything mutable is guarded by
 // Lobby.mu.
@@ -98,7 +106,7 @@ type entry struct {
 	created  time.Time
 
 	// Set by startLocked; nil until the game runs.
-	g        *game.Game
+	running  runner
 	stopGame context.CancelFunc
 
 	ended bool
@@ -113,9 +121,10 @@ type entry struct {
 	configVersion uint64
 	configHash    string
 	slots         []slot
-	listed        bool   // in POST /lobby's listing
-	title         string // display only, for the listing
-	autoStart     bool   // start on reaching StateReady, without the host's call
+	link          link.Kind // empty for an FSNP game; set at create
+	listed        bool      // in POST /lobby's listing
+	title         string    // display only, for the listing
+	autoStart     bool      // start on reaching StateReady, without the host's call
 
 	// revision counts every change a poller could see; changed is closed
 	// and replaced on each one, to wake long-polls.
@@ -186,7 +195,7 @@ func (e *entry) stateLocked() State {
 	switch {
 	case e.ended:
 		return StateEnded
-	case e.g != nil:
+	case e.running != nil:
 		return StateRunning
 	case e.config == nil:
 		return StateCreated
@@ -251,6 +260,7 @@ type Snapshot struct {
 	Title         string            `json:"title,omitempty"`
 	Listed        bool              `json:"listed"`
 	AutoStart     bool              `json:"auto_start"`
+	Link          link.Kind         `json:"link,omitempty"` // absent for an FSNP game
 }
 
 // SlotSnapshot is one slot in a Snapshot.
@@ -280,6 +290,7 @@ func (e *entry) snapshotLocked() Snapshot {
 		Title:         e.title,
 		Listed:        e.listed,
 		AutoStart:     e.autoStart,
+		Link:          e.link,
 	}
 	for i, sl := range e.slots {
 		ss := SlotSnapshot{Slot: i, Status: e.slotStatusLocked(sl), Tag: sl.tag}
@@ -303,6 +314,9 @@ type CreateRequest struct {
 	// AutoStart starts the game when every slot is claimed and ready;
 	// absent, the host calls start, as before.
 	AutoStart bool `json:"auto_start"`
+	// Link makes it a linked game, where each player has their own Amiga;
+	// absent, it is an FSNP game, as before.
+	Link link.Kind `json:"link"`
 }
 
 // Created is POST /game's response. The host holds slot 0.
@@ -339,6 +353,24 @@ func validateKeys(k KeyLists) (map[string]bool, error) {
 	return set, nil
 }
 
+// validateLink checks the kind of link a new game asks for, and that it can
+// join that many players. FSNP games have their own limit.
+func validateLink(kind link.Kind, players int) error {
+	if kind == "" {
+		return nil
+	}
+	fewest, most, known := kind.Players()
+	switch {
+	case !known:
+		return invalid("this lobby does not have that kind of link")
+	case players >= fewest && players <= most:
+		return nil
+	case fewest == most:
+		return invalid("a %s link is for %d players", kind, most)
+	}
+	return invalid("a %s link is for %d to %d players", kind, fewest, most)
+}
+
 // createSession reserves a game with a session, the host in slot 0. port
 // and addresses are what players are told, decided by the HTTP layer.
 func (l *Lobby) createSession(req CreateRequest, port string, addresses []string) (Created, error) {
@@ -347,6 +379,9 @@ func (l *Lobby) createSession(req CreateRequest, port string, addresses []string
 	}
 	if len(req.Title) > maxTitleLength {
 		return Created{}, invalid("title longer than %d bytes", maxTitleLength)
+	}
+	if err := validateLink(req.Link, req.Players); err != nil {
+		return Created{}, err
 	}
 	syncSet, err := validateKeys(req.Keys)
 	if err != nil {
@@ -368,6 +403,7 @@ func (l *Lobby) createSession(req CreateRequest, port string, addresses []string
 	e.title = req.Title
 	e.listed = req.Listed
 	e.autoStart = req.AutoStart
+	e.link = req.Link
 	if e.listed {
 		l.listingChangedLocked()
 	}
@@ -375,7 +411,7 @@ func (l *Lobby) createSession(req CreateRequest, port string, addresses []string
 	go l.reap(e)
 
 	l.log.Info("session game created", "game", e.id, "players", e.players,
-		"listed", e.listed, "title", e.title, "auto_start", e.autoStart,
+		"listed", e.listed, "title", e.title, "auto_start", e.autoStart, "link", string(e.link),
 		"password_generated", req.Password == "", "sync_keys", len(req.Keys.Sync),
 		"checksum_keys", len(req.Keys.Checksum), "games", len(l.byID))
 	return Created{
@@ -401,8 +437,10 @@ func (l *Lobby) sessionLocked(id string) (*entry, error) {
 	return e, nil
 }
 
-// joinSession claims the lowest free slot.
-func (l *Lobby) joinSession(id, tag string) (slotIndex int, token string, err error) {
+// joinSession claims the lowest free slot. kind is the kind of link that the
+// player's launcher can run, if any. A linked game needs its own: a launcher
+// that doesn't know linked games would start its emulator as an FSNP client.
+func (l *Lobby) joinSession(id, tag string, kind link.Kind) (slotIndex int, token string, err error) {
 	if len(tag) > maxTagLength {
 		return 0, "", invalid("tag longer than %d bytes", maxTagLength)
 	}
@@ -412,8 +450,11 @@ func (l *Lobby) joinSession(id, tag string) (slotIndex int, token string, err er
 	if err != nil {
 		return 0, "", err
 	}
-	if e.hostToken == "" || e.g != nil {
+	if e.hostToken == "" || e.running != nil {
 		return 0, "", errStarted
+	}
+	if e.link != "" && kind != e.link {
+		return 0, "", errNeedsLink
 	}
 	for i := range e.slots {
 		if !e.slots[i].claimed {
@@ -443,7 +484,7 @@ func (l *Lobby) leaveSession(id string, n int, token string) error {
 	if n == 0 {
 		return errHostSlot
 	}
-	if e.g != nil {
+	if e.running != nil {
 		return errStarted
 	}
 	e.slots[n] = slot{}
@@ -465,7 +506,7 @@ func (l *Lobby) setConfig(id, token string, doc map[string]string) (version uint
 	if !e.isHostLocked(token) {
 		return 0, "", errForbidden
 	}
-	if e.g != nil {
+	if e.running != nil {
 		return 0, "", errStarted
 	}
 	if len(doc) > maxKeys {
@@ -538,7 +579,7 @@ func (l *Lobby) reportReady(id string, n int, token string, req ReadyRequest) er
 	if !tokenMatches(e.slots[n].token, token) {
 		return errForbidden
 	}
-	if e.g != nil {
+	if e.running != nil {
 		return errStarted
 	}
 	if e.config == nil {
@@ -579,7 +620,7 @@ func (l *Lobby) startSession(id, token string) (Snapshot, error) {
 	if !e.isHostLocked(token) {
 		return Snapshot{}, errForbidden
 	}
-	if e.g != nil {
+	if e.running != nil {
 		return Snapshot{}, errStarted
 	}
 	if e.stateLocked() != StateReady {

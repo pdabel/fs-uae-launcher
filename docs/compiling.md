@@ -24,7 +24,7 @@ changing Python minor versions.
 
 For an emulation launch, the launcher must find an FS-UAE executable. A
 development checkout can use a built `../fs-uae/fs-uae` from a sibling
-project. Other lookup locations include the base directory's `System`
+project; [a patched FS-UAE](fs-uae-fork.md) has the steps. Other lookup locations include the base directory's `System`
 plugins and binaries beside the launcher. The
 [executable finder](../fsgs/plugins/pluginexecutablefinder.py) lists the
 complete lookup order. For hosting netplay from source, build the local

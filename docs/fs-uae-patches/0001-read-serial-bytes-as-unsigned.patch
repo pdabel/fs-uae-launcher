@@ -1,0 +1,33 @@
+Read the serial port's bytes as unsigned
+
+readser() gave bytes from 0x80 up as negative numbers where char is signed,
+as on x86. The 9-bit emulation in serial_win32.cpp puts a marker of 0xa8 or
+0xa9 before each byte and looks for it as it receives. It never found one, so
+9-bit games, such as Stunt Car Racer, received nothing at all:
+
+  SERIAL: 9-bit serial emulation sync lost, FFFFFFA8 != A8
+
+Upstream's main branch has fixed this in its own way.
+
+diff --git a/src/od-fs/parser.cpp b/src/od-fs/parser.cpp
+index 7b6cf1b6..f625d05c 100644
+--- a/src/od-fs/parser.cpp
++++ b/src/od-fs/parser.cpp
+@@ -605,7 +605,7 @@ int readser (int *buffer)
+ 			buf[0] = 0;
+ 			int err = uae_socket_read(serialconn, buf, 1);
+ 			if (err == 1) {
+-				*buffer = buf[0];
++				*buffer = (uae_u8) buf[0];
+ 				//write_log(_T(" %02X "), buf[0]);
+ 				return 1;
+ 			} else {
+@@ -662,7 +662,7 @@ int readser (int *buffer)
+ 		char b;
+ 		int num = read(ser_fd, &b, 1);
+ 		if (num == 1) {
+-			*buffer = b;
++			*buffer = (uae_u8) b;
+ 			return 1;
+ 		} else {
+ 			return 0;

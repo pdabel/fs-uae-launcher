@@ -1,0 +1,26 @@
+Report version 3.1.66
+
+A build from git reports 0.0.0. Net Play sends the version to the server,
+which refuses players whose versions differ, so such a build could not play
+with the released 3.1.66. Keep it to three numbers: configure.ac reads
+3.1.66.1 as 3.66.1.
+
+diff --git a/configure.ac b/configure.ac
+index da2e7c59..7450a22b 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -3,10 +3,10 @@
+ 
+ AC_PREREQ([2.67])
+ 
+-m4_define([fsbuild_version], [0.0.0])
+-m4_define([fsbuild_version_major], [0])
+-m4_define([fsbuild_version_minor], [0])
+-m4_define([fsbuild_version_revision], [0])
++m4_define([fsbuild_version], [3.1.66])
++m4_define([fsbuild_version_major], [3])
++m4_define([fsbuild_version_minor], [1])
++m4_define([fsbuild_version_revision], [66])
+ m4_define([fsbuild_commit], [])
+ 
+ AC_INIT([FS-UAE], [fsbuild_version],

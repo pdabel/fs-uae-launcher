@@ -330,6 +330,55 @@ existing `~/FS-UAE` is used; otherwise the root is `documents_dir()/FS-UAE`
 (typically `~/Documents/FS-UAE`, depending on the desktop's Documents setting).
 Custom portable directory mappings can also change the subfolders shown above.
 
+### Serial port
+
+**Advanced → Serial Port** plugs the emulated serial port into something, for
+one configuration. It is off unless ticked.
+
+| Choice | `serial_port` | What happens |
+| --- | --- | --- |
+| Serial port of this computer | `/dev/ttyUSB0` | FS-UAE opens the device. The launcher sets it up first. |
+| TCP: wait for a connection | `tcp://0.0.0.0:1234` | FS-UAE waits for a connection at that address. |
+| TCP: connect to another computer | `tcp-connect://192.168.1.20:1234` | The launcher connects there. |
+
+To link two computers over TCP, one waits and the other connects to it. Either
+may start first. To link two launchers on one computer, use `127.0.0.1:1234`
+for both. With a serial port, each computer uses its own end of a null-modem
+cable. Then turn the link on in the game's own menu.
+
+- **TCP has no password and no encryption.** With `0.0.0.0`, anyone who can
+  reach the port can connect. Use it on a network you trust. Over the
+  internet, [link Amigas through a lobby](netplay-rooms-design.md#linked-amigas).
+- **Serial ports of this computer do not work on Windows**, because FS-UAE
+  only implements them for POSIX systems. The launcher says so at launch.
+- **On Linux your user needs access to the port**, usually by being in the
+  group `dialout` or `uucp`.
+- **Some null-modem games need [a patched FS-UAE](fs-uae-fork.md)**, such as
+  *Stunt Car Racer*, which uses 9-bit serial mode. FS-UAE sends 9-bit data in
+  an encoding of its own, so those games can link to another FS-UAE but not to
+  a real Amiga.
+- **Net Play replaces the option.** Linked Amigas use the lobby's link. Players
+  who share one Amiga get no serial port, because only one of them would hear
+  what is plugged in, and the game would go out of step.
+
+[launcher/serial_port.py](../launcher/serial_port.py) does the work, for as
+long as FS-UAE runs:
+
+- FS-UAE can only wait for TCP connections. To connect, `SerialConnection`
+  has FS-UAE wait on a free local port and joins that to the other computer.
+  It keeps trying until FS-UAE exits, and logs when it connects. Unless
+  FS-UAE's log says that it sends packets whole, it holds what arrives for
+  25 ms in both directions, as [the lobby's
+  link](netplay-go-server-design.md#serial-cable-messages) does. It can only
+  see the log of this computer's FS-UAE, so both should be the same build.
+- FS-UAE sets only the speed of a device. A port that is still set up for a
+  terminal echoes and changes bytes, so `SerialDevice` makes it raw, turns
+  RTS/CTS off, keeps it open and restores it afterwards.
+
+The value is neither synced nor hashed in Net Play, since it only makes sense
+on one computer. FS-UAE does not know `tcp-connect://`, so a configuration
+that uses it has to be started from the launcher.
+
 ## Tests
 
 | Suite | Command | Platform |

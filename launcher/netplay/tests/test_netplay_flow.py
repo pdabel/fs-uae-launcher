@@ -12,11 +12,19 @@ import time
 import pytest
 
 from fsgs.context import fsgs
+from fsgs.FSGSDirectories import FSGSDirectories
 from launcher.launcher_settings import LauncherSettings
 from launcher.netplay import netplay as netplay_module
+from launcher.netplay.link_cable import LINK_CONTROLS, LINK_SERIAL, LinkCable
 from launcher.netplay.lobby_browser import LOCAL
 from launcher.netplay.lobby_client import LobbyClient, LobbyError
-from launcher.netplay.netplay import Netplay, format_lobby, parse_lobby
+from launcher.netplay.netplay import (
+    CannotJoin,
+    Netplay,
+    format_lobby,
+    join_lobby_game,
+    parse_lobby,
+)
 from launcher.option import Option
 from launcher.server import Server as server_module
 
@@ -81,14 +89,22 @@ def settings(monkeypatch):
 
 
 @pytest.fixture
-def launchers(monkeypatch, settings):
+def launchers(monkeypatch, settings, tmp_path):
     made = []
+    # Where a cable looks for FS-UAE's log.
+    monkeypatch.setattr(
+        FSGSDirectories, "get_logs_dir", classmethod(lambda cls: str(tmp_path))
+    )
 
     def make():
         n = Netplay()
         launched: list = []
         setattr(n, "launched", launched)  # read back as host.launched
-        monkeypatch.setattr(n, "do_start_game", lambda: launched.append(1))
+        monkeypatch.setattr(
+            n,
+            "do_start_game",
+            lambda link_cable=None: launched.append(link_cable or 1),
+        )
         made.append(n)
         return n
 
@@ -194,6 +210,78 @@ def test_host_and_player_start_together(lobby_port, ui, launchers, settings):
     assert warnings(host) + warnings(player) == [
         "the game server's address is not verified yet; trying 127.0.0.1"
     ]
+
+
+def host_linked(host, ui, lobby_port, link=LINK_CONTROLS):
+    """Host a game that links two Amigas; returns its id."""
+    lobby = format_lobby("127.0.0.1", lobby_port)
+    assert host.host_game(lobby, 2, link=link)
+    ui.pump_until(lambda: host.session is not None)
+    return host.session.game_id
+
+
+@pytest.mark.parametrize("link", [LINK_CONTROLS, LINK_SERIAL])
+def test_linked_amigas_start_with_a_cable_each(
+    lobby_port, ui, launchers, link
+):
+    host, player = launchers(), launchers()
+    game_id = host_linked(host, ui, lobby_port, link)
+    assert said(host, "hosting Sensible Soccer for 2 linked Amigas (listed)")
+    # By ID or from the list, joining finds out by itself that it's linked.
+    player.join_game("127.0.0.1", lobby_port, game_id)
+    ui.pump_until(lambda: host.launched and player.launched)
+
+    (first,), (second,) = host.launched, player.launched
+    assert isinstance(first, LinkCable) and isinstance(second, LinkCable)
+    assert first.port != second.port
+    assert first.kind == second.kind == link
+    # No address of the game's is verified: the lobby is where it is.
+    assert not warnings(host) and not warnings(player)
+
+    # And they are let in, each to its own slot.
+    first.start()
+    second.start()
+    text = "serial link connected to the lobby"
+    try:
+        ui.pump_until(
+            lambda: all(
+                any(line.startswith(text) for _, line, _ in n.activity_log)
+                for n in (host, player)
+            )
+        )
+    finally:
+        first.stop()
+        second.stop()
+
+
+def test_a_linked_game_is_not_joined_when_turned_off(
+    lobby_port, ui, launchers, settings
+):
+    host, player = launchers(), launchers()
+    game_id = host_linked(host, ui, lobby_port)
+    settings[Option.NETPLAY_LINKED_AMIGAS] = "0"
+    player.join_game("127.0.0.1", lobby_port, game_id)
+    ui.pump_until(lambda: warnings(player))
+    assert "turned off in Settings" in warnings(player)[0]
+    assert player.session is None and player.joining is None
+    assert claimed_slots(lobby_port, game_id) == [0]
+
+
+def test_a_link_this_launcher_does_not_know_is_not_joined():
+    class NewerLobby:
+        def game(self, game_id):
+            return {"link": "midi"}
+
+    with pytest.raises(CannotJoin, match="newer launcher"):
+        join_lobby_game(NewerLobby(), "g1", "PL2", True)
+
+
+@pytest.mark.parametrize(
+    "value, enabled", [("", True), ("1", True), ("0", False)]
+)
+def test_linked_amigas_are_on_unless_turned_off(settings, value, enabled):
+    settings[Option.NETPLAY_LINKED_AMIGAS] = value
+    assert LauncherSettings.linked_amigas_enabled() == enabled
 
 
 def test_start_while_in_a_game_says_what_it_waits_for(

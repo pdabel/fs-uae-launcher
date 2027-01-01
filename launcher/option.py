@@ -1096,6 +1096,11 @@ options = {
         "min": 1024,
         "max": 65535,
     },
+    Option.NETPLAY_LINKED_AMIGAS: {
+        "default": "1",
+        "description": N_("Link Amigas by serial port"),
+        "type": "boolean",
+    },
     Option.NETPLAY_NAME: {
         "default": "",
         "description": N_("Netplay name"),

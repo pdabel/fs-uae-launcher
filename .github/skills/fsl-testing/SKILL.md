@@ -35,6 +35,7 @@ CI runs both Python commands through `pipenv run`, on Linux and macOS, with Pyth
 | Qt widgets, themes, launch UI, Net Play tab | `fsui/test/` (`WidgetTestCase`, `test_qt6.py`, `test_button.py`, `test_text_field.py`) | unittest under pytest; needs a display, or `QT_QPA_PLATFORM=offscreen` on a headless machine |
 | FSNP codec | `fsnp-server/internal/fsnp/*_test.go` | Golden tests against `testdata/` |
 | Game | `fsnp-server/internal/game/*_test.go` | `net.Pipe()` clients, fake `Clock`, replays the captured session |
+| Link | `fsnp-server/internal/link/*_test.go` | Loopback TCP, a manual `Clock`, and simulated launchers against the link's state |
 | Lobby | `fsnp-server/internal/lobby/*_test.go` | Loopback TCP |
 | CLI | `fsnp-server/cmd/fsnp-server/main_test.go` | `run()` with injected args and stdio |
 

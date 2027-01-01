@@ -63,6 +63,8 @@ def base_url(host, port):
 
 class LobbyClient:
     def __init__(self, host, port, session=None, timeout=DEFAULT_TIMEOUT):
+        self.host = host
+        self.port = port
         self.url = base_url(host, port)
         self.session = session or requests.Session()
         self.timeout = timeout
@@ -77,6 +79,7 @@ class LobbyClient:
         listed=False,
         title="",
         auto_start=False,
+        link=None,
     ):
         """Create a game, the caller in slot 0.
 
@@ -85,7 +88,9 @@ class LobbyClient:
         player_token. checksum_keys is used as given, order and duplicates
         included, since the hash runs over it. listed puts the game in the
         lobby's listing; title names it there and to whoever joins by ID;
-        auto_start starts it once every slot is ready.
+        auto_start starts it once every slot is ready. link makes it a
+        game of that kind between separate Amigas, rather than one Amiga
+        that everyone shares.
         """
         body = {
             "players": players,
@@ -103,6 +108,8 @@ class LobbyClient:
             extras["title"] = title
         if auto_start:
             extras["auto_start"] = True
+        if link:
+            extras["link"] = link
         try:
             return self._request("POST", "/game", body={**body, **extras})
         except LobbyError as e:
@@ -115,6 +122,11 @@ class LobbyClient:
                 or "unknown field" not in e.message
             ):
                 raise
+            if link:
+                # Without the field it would be another type of game.
+                raise LobbyError(
+                    e.status, "this lobby is too old for linked Amigas"
+                ) from e
         return self._request("POST", "/game", body=body)
 
     def game(self, game_id, since=None):
@@ -127,11 +139,14 @@ class LobbyClient:
             timeout=POLL_TIMEOUT,
         )
 
-    def join(self, game_id, tag):
-        """Claim the lowest free slot: returns slot and player_token."""
-        return self._request(
-            "POST", f"/game/{game_id}/players", body={"tag": tag}
-        )
+    def join(self, game_id, tag, link=None):
+        """Claim the lowest free slot: returns slot and player_token. link
+        is the game's kind of link, for a game that has one: it says that
+        this launcher can run it."""
+        body = {"tag": tag}
+        if link:
+            body["link"] = link
+        return self._request("POST", f"/game/{game_id}/players", body=body)
 
     def leave(self, game_id, slot, token):
         self._request("DELETE", f"/game/{game_id}/players/{slot}", token)

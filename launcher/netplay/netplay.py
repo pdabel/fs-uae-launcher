@@ -6,14 +6,17 @@ UI thread with call_after. The Net Play tab shows all of it through the
 listener lists.
 """
 
+import os
 import threading
 import time
 
 from fsgs.context import fsgs
+from fsgs.FSGSDirectories import FSGSDirectories
 from launcher.i18n import gettext
 
 from .config_apply import apply_document
 from .connection_tester import ConnectionTester
+from .link_cable import LINK_KINDS, LinkCable
 from .lobby_browser import LOCAL, LOCAL_HOST, LobbyBrowser
 from .lobby_client import STATE_ENDED, STATE_RUNNING, LobbyClient, LobbyError
 from .lobby_servers import format_lobby, parse_lobby, split_servers
@@ -37,6 +40,26 @@ HOSTING = "(hosting)"
 
 # Where the Host dialog defaults to: the server last hosted on.
 LAST_HOST_SERVER = "netplay_last_host_server"
+
+
+class CannotJoin(Exception):
+    """Why this launcher can't join a game, for the player to read."""
+
+
+def join_lobby_game(client, game_id, tag, links_enabled):
+    """Claim a slot, off the UI thread. The game says itself whether it links
+    separate Amigas, since a player who joins by ID can't know."""
+    link = client.game(game_id).get("link")
+    if link and link not in LINK_KINDS:
+        raise CannotJoin(gettext("this game needs a newer launcher"))
+    if link and not links_enabled:
+        raise CannotJoin(
+            gettext(
+                "it links separate Amigas, and that is turned off in "
+                "Settings → Net Play"
+            )
+        )
+    return client.join(game_id, tag, link=link)
 
 
 def call_after(function, *args):
@@ -313,6 +336,10 @@ class Netplay:
         self.activity(text, warning)
 
     def launch_session_game(self, snapshot):
+        if snapshot.get("link"):
+            cable = self.make_link_cable(self.session, snapshot["link"])
+            self.do_start_game(cable)
+            return
         listed = snapshot["config"].get("__netplay_addresses", "")
         addresses = [a.strip() for a in listed.split(",") if a.strip()]
         if LauncherConfig.get("__netplay_host") not in addresses:
@@ -327,7 +354,27 @@ class Netplay:
             LauncherConfig.set("__netplay_host", first)
         self.do_start_game()
 
-    def do_start_game(self):
+    def make_link_cable(self, session, kind):
+        """What joins this player's Amiga to the others. It reaches the
+        lobby as the session does, so there is no address to verify."""
+
+        def say(text, warning):
+            call_after(self.activity, text, warning)
+
+        return LinkCable(
+            session.client.host,
+            session.client.port,
+            session.game_id,
+            session.slot,
+            session.player_token,
+            on_message=say,
+            kind=kind,
+            emulator_log=os.path.join(
+                FSGSDirectories.get_logs_dir(), "fs-uae.log.txt"
+            ),
+        )
+
+    def do_start_game(self, link_cable=None):
         self.game_info("starting game!")
 
         # we now reset __netplay_addresses so that the ConnectionTester
@@ -335,7 +382,7 @@ class Netplay:
         LauncherConfig.set("__netplay_addresses", "")
         from ..launcherapp import LauncherApp
 
-        LauncherApp.start_local_game()
+        LauncherApp.start_local_game(link_cable)
 
         # game done, resetting config as the same game server cannot be
         # used again
@@ -367,10 +414,14 @@ class Netplay:
         if tag is None:
             tag = LauncherSettings.get_netplay_name()
         tag = truncate_utf8(tag, MAX_TAG_LENGTH)
+        links_enabled = LauncherSettings.linked_amigas_enabled()
 
         def join():
             try:
-                joined, error = client.join(game_id, tag), None
+                joined, error = (
+                    join_lobby_game(client, game_id, tag, links_enabled),
+                    None,
+                )
             except Exception as e:
                 joined, error = None, e
             call_after(joined_game, joined, error)
@@ -449,10 +500,11 @@ class Netplay:
             sync_keys=LauncherConfig.sync_keys_list,
         )
 
-    def host_game(self, server, players, listed=True):
+    def host_game(self, server, players, listed=True, link=None):
         """Host game: the loaded config, for players, on server — LOCAL for
         this computer's lobby, or a list entry. The game starts by itself
-        once every player is ready.
+        once every player is ready. With link, each player has their own
+        Amiga, joined to the others by that kind of link.
 
         The lobby call runs off the UI thread, as a join does. Returns
         False if it couldn't get that far, having said why.
@@ -499,6 +551,7 @@ class Netplay:
                         listed=listed,
                         title=title,
                         auto_start=True,
+                        link=link,
                     ),
                     None,
                 )
@@ -523,8 +576,9 @@ class Netplay:
             self.session_server = label
             self.session_listed = listed
             self.session_hosted = server == LOCAL
+            what = "linked Amigas" if link else "players"
             self.game_info(
-                f"hosting {title} for {players} players "
+                f"hosting {title} for {players} {what} "
                 f"({'listed' if listed else 'unlisted'})"
             )
             self.notify_session()
