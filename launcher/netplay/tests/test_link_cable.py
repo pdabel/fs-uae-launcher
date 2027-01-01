@@ -26,6 +26,8 @@ from launcher.netplay.link_cable import (
     LINKED,
     LINK_SERIAL,
     LOST,
+    MAX_AHEAD,
+    MAX_LATENESS,
     OTHER_BYTES,
     OTHER_CONTROLS,
     OTHER_STEP,
@@ -290,17 +292,66 @@ def test_a_lateness_change_is_the_same_for_all():
         for current in (first, second):
             current.change_lateness(0, 2)
         given = 0
+        settled: list[list[int]] = [[], []]
         for _ in range(10):
-            given += chance.randrange(1, 20)
+            given += chance.randrange(1, MAX_AHEAD)
             lateness = chance.randrange(1, 10)
-            for current in (first, second):
+            for current, sources in zip((first, second), settled):
                 # It has settled any number of pictures that it could.
                 while chance.random() < 0.9 and current.next_source() < given:
                     current.sources.append(current.next_source())
                 current.change_lateness(given, lateness)
-        shortest = min(len(first.sources), len(second.sources))
-        assert first.sources[:shortest] == second.sources[:shortest]
+                sources.extend(
+                    current.sources.value(picture)
+                    for picture in range(len(sources), current.sources.count)
+                )
+        shortest = min(len(sources) for sources in settled)
+        assert settled[0][:shortest] == settled[1][:shortest]
         assert first.next_source() >= given - 9
+
+
+@pytest.mark.parametrize(
+    "ask, other", [(ASK_PICTURE, OTHER_CONTROLS), (ASK_STEP, OTHER_STEP)]
+)
+def test_nobody_gets_far_ahead_of_a_paused_amiga(bench, ask, other):
+    bench.link(players=3, lateness=MAX_LATENESS)
+    for number in range(5):
+        bench.ask(ask, number)
+        bench.deliver(other, 1, number)
+        bench.deliver(other, 2, number)
+    # The Amiga asks nothing more. The others can go on for as long as they
+    # need nothing from it, but no longer.
+    for _ in range(MAX_AHEAD):
+        bench.deliver(other, 1, 0)
+    for _ in range(2):
+        with pytest.raises(LinkProtocolError, match="slot 1 is too far"):
+            bench.deliver(other, 1, 0)
+    bench.deliver(other, 2, 0)  # each is counted separately
+    bench.ask(ask, 0)
+    bench.deliver(other, 1, 0)
+
+
+@pytest.mark.parametrize("ahead", [0, MAX_AHEAD])
+def test_a_long_round_keeps_only_what_is_needed(bench, ahead):
+    """With the others as far behind or ahead as they can be."""
+    bench.link(lateness=MAX_LATENESS)
+    pictures = 2000
+    for number in range(ahead):
+        bench.deliver(OTHER_CONTROLS, 1, number % 251)
+    for number in range(pictures):
+        source = number - MAX_LATENESS
+        expected = [source % 256, source % 251] if source >= 0 else [0, 0]
+        answers = bench.ask(ASK_PICTURE, number % 256)
+        if not ahead and source >= 0:
+            assert answers == []
+            answers = bench.deliver(OTHER_CONTROLS, 1, source % 251)
+        elif ahead:
+            bench.deliver(OTHER_CONTROLS, 1, (number + ahead) % 251)
+        assert answers == [[2, *expected, 0]]
+    current = bench.end.round
+    for values in (*current.controls, current.sources):
+        assert values.count >= pictures - MAX_LATENESS
+        assert len(values._kept) <= link_cable.KEPT_BYTES
 
 
 # --- LinkCable with a real lobby ----------------------------------------------

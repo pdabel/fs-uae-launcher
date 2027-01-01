@@ -473,6 +473,13 @@ order they were sent, but bytes of different players may arrive in a
 different order at different launchers, which does not matter: each player's
 byte is counted separately.
 
+**How far ahead.** To give the controls of a picture, a player needs
+everyone's from at most 9 pictures before the last one. So nobody can be more
+than 10 ahead of a player whose Amiga is paused. A launcher that receives more
+ends its connection to the lobby, and it keeps only the last 20 bytes of each
+player, as no picture can need an earlier one. So another player cannot fill
+its memory. Steps have the same limit.
+
 **Lateness.** *Late* always follows *Linked*, and a launcher answers no
 picture before it has it. It says that controls are used so many pictures
 late *from here on*, in order with the bytes. `pictures` is the most that

@@ -29,6 +29,7 @@ It is never logged or shown, and nor is the player's token. This module has no
 launcher dependencies, so it can be tested on its own.
 """
 
+import collections
 import contextlib
 import logging
 import select
@@ -89,9 +90,15 @@ ANSWER_UNSUPPORTED = 1
 
 MAX_LATENESS = 9
 
-# The lobby can't be further ahead of this Amiga than this; a message that
-# says so is nonsense, and working it out would take forever.
-MAX_PICTURES_AHEAD = 1000
+# How many more bytes of a kind another player can have given than this Amiga.
+# To give one they need everyone's from at most MAX_LATENESS before the last,
+# so a launcher that is further ahead isn't playing the game. Without a limit
+# it could fill this computer's memory while FS-UAE is paused.
+MAX_AHEAD = MAX_LATENESS + 1
+
+# How many of each player's latest bytes are kept. This Amiga never needs one
+# from before its last MAX_AHEAD, and the others are at most MAX_AHEAD further.
+KEPT_BYTES = 2 * MAX_AHEAD
 
 # An Amiga asks every picture while it looks for the others. One that has
 # stopped was reset, or left the menu.
@@ -160,9 +167,29 @@ def free_local_port():
         return probe.getsockname()[1]
 
 
+class LatestValues:
+    """A list that only grows, of which only the end is kept. Values keep the
+    number that they had in the whole list."""
+
+    def __init__(self):
+        self._kept: collections.deque[int] = collections.deque(
+            maxlen=KEPT_BYTES
+        )
+        self.count = 0  # with those that aren't kept any more
+
+    def append(self, value):
+        self._kept.append(value)
+        self.count += 1
+
+    def value(self, number):
+        # Counted from the end, so one that is gone raises IndexError.
+        assert number < self.count
+        return self._kept[number - self.count]
+
+
 class LinkedRound:
     """From when the Amigas are linked until one of them leaves: every
-    player's bytes that have arrived."""
+    player's latest bytes that have arrived."""
 
     def __init__(self, number, slot, players):
         self.number = number
@@ -170,21 +197,22 @@ class LinkedRound:
         self.players = players
         self.lateness: int | None = None  # until the lobby says
         self.gone: set[int] = set()  # slots
-        self.steps: list[list[int]] = [[] for _ in range(players)]
-        self.controls: list[list[int]] = [[] for _ in range(players)]
+        self.steps = [LatestValues() for _ in range(players)]
+        self.controls = [LatestValues() for _ in range(players)]
         # For each picture that is settled, the one whose controls it uses.
-        self.sources: list[int] = []
+        self.sources = LatestValues()
 
     def next_source(self):
         """For the first picture that isn't settled: lateness pictures ago.
         More lateness repeats a picture's controls, and less never goes back
         to earlier ones."""
-        previous = self.sources[-1] if self.sources else -1
-        return max(previous, len(self.sources) - (self.lateness or 0))
+        settled = self.sources.count
+        previous = self.sources.value(settled - 1) if settled else -1
+        return max(previous, settled - (self.lateness or 0))
 
     def source(self, picture):
-        if picture < len(self.sources):
-            return self.sources[picture]
+        if picture < self.sources.count:
+            return self.sources.value(picture)
         return self.next_source()
 
     def change_lateness(self, pictures, lateness):
@@ -203,11 +231,11 @@ class LinkedRound:
         if number < 0:
             return [0] * self.players  # before there were any
         missing = {
-            slot for slot, values in enumerate(given) if len(values) <= number
+            slot for slot, values in enumerate(given) if values.count <= number
         }
         if missing:
             return LOST if missing & self.gone else None
-        return [values[number] for values in given]
+        return [values.value(number) for values in given]
 
 
 class RoundStats:
@@ -324,7 +352,7 @@ class AmigaEnd:
         picture = kind == ASK_PICTURE
         own = (current.controls if picture else current.steps)[current.slot]
         own.append(value)
-        self._answered, self._asked = None, (kind, len(own) - 1, now)
+        self._answered, self._asked = None, (kind, own.count - 1, now)
         self._tell(
             bytes([CONTROLS if picture else STEP, current.number, value])
         )
@@ -403,7 +431,7 @@ class AmigaEnd:
     def _change_lateness(self, current, pictures, lateness, now):
         if (
             lateness > MAX_LATENESS
-            or pictures > len(current.sources) + MAX_PICTURES_AHEAD
+            or pictures > current.controls[current.slot].count + MAX_AHEAD
         ):
             raise LinkProtocolError(f"late {lateness} from {pictures}")
         first = current.lateness is None
@@ -425,10 +453,13 @@ class AmigaEnd:
         if kind == LEFT:
             current.gone.add(slot)
             self._say(f"player {slot + 1} has left the link", True)
-        elif kind == OTHER_CONTROLS:
-            current.controls[slot].append(data[1])
         else:
-            current.steps[slot].append(data[1])
+            given = (
+                current.controls if kind == OTHER_CONTROLS else current.steps
+            )
+            if given[slot].count >= given[current.slot].count + MAX_AHEAD:
+                raise LinkProtocolError(f"slot {slot} is too far ahead")
+            given[slot].append(data[1])
         self._settle(now)
 
     def lobby_connected(self):
@@ -464,7 +495,7 @@ class AmigaEnd:
             self._give_answer(LOST)
             return
         if kind == ASK_PICTURE:
-            if number == len(current.sources):
+            if number == current.sources.count:
                 current.sources.append(current.next_source())
             self._stats.add(now - since)
         self._give_answer(self._status(current), found)
