@@ -6,10 +6,12 @@ UI thread with call_after. The Net Play tab shows all of it through the
 listener lists.
 """
 
+import os
 import threading
 import time
 
 from fsgs.context import fsgs
+from fsgs.FSGSDirectories import FSGSDirectories
 from launcher.i18n import gettext
 
 from .config_apply import apply_document
@@ -335,7 +337,8 @@ class Netplay:
 
     def launch_session_game(self, snapshot):
         if snapshot.get("link"):
-            self.do_start_game(self.make_link_cable(self.session))
+            cable = self.make_link_cable(self.session, snapshot["link"])
+            self.do_start_game(cable)
             return
         listed = snapshot["config"].get("__netplay_addresses", "")
         addresses = [a.strip() for a in listed.split(",") if a.strip()]
@@ -351,7 +354,7 @@ class Netplay:
             LauncherConfig.set("__netplay_host", first)
         self.do_start_game()
 
-    def make_link_cable(self, session):
+    def make_link_cable(self, session, kind):
         """What joins this player's Amiga to the others. It reaches the
         lobby as the session does, so there is no address to verify."""
 
@@ -365,6 +368,10 @@ class Netplay:
             session.slot,
             session.player_token,
             on_message=say,
+            kind=kind,
+            emulator_log=os.path.join(
+                FSGSDirectories.get_logs_dir(), "fs-uae.log.txt"
+            ),
         )
 
     def do_start_game(self, link_cable=None):

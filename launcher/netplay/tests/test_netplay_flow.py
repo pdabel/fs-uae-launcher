@@ -12,9 +12,10 @@ import time
 import pytest
 
 from fsgs.context import fsgs
+from fsgs.FSGSDirectories import FSGSDirectories
 from launcher.launcher_settings import LauncherSettings
 from launcher.netplay import netplay as netplay_module
-from launcher.netplay.link_cable import LINK_CONTROLS, LinkCable
+from launcher.netplay.link_cable import LINK_CONTROLS, LINK_SERIAL, LinkCable
 from launcher.netplay.lobby_browser import LOCAL
 from launcher.netplay.lobby_client import LobbyClient, LobbyError
 from launcher.netplay.netplay import (
@@ -88,8 +89,12 @@ def settings(monkeypatch):
 
 
 @pytest.fixture
-def launchers(monkeypatch, settings):
+def launchers(monkeypatch, settings, tmp_path):
     made = []
+    # Where a cable looks for FS-UAE's log.
+    monkeypatch.setattr(
+        FSGSDirectories, "get_logs_dir", classmethod(lambda cls: str(tmp_path))
+    )
 
     def make():
         n = Netplay()
@@ -207,17 +212,20 @@ def test_host_and_player_start_together(lobby_port, ui, launchers, settings):
     ]
 
 
-def host_linked(host, ui, lobby_port):
+def host_linked(host, ui, lobby_port, link=LINK_CONTROLS):
     """Host a game that links two Amigas; returns its id."""
     lobby = format_lobby("127.0.0.1", lobby_port)
-    assert host.host_game(lobby, 2, link=LINK_CONTROLS)
+    assert host.host_game(lobby, 2, link=link)
     ui.pump_until(lambda: host.session is not None)
     return host.session.game_id
 
 
-def test_linked_amigas_start_with_a_cable_each(lobby_port, ui, launchers):
+@pytest.mark.parametrize("link", [LINK_CONTROLS, LINK_SERIAL])
+def test_linked_amigas_start_with_a_cable_each(
+    lobby_port, ui, launchers, link
+):
     host, player = launchers(), launchers()
-    game_id = host_linked(host, ui, lobby_port)
+    game_id = host_linked(host, ui, lobby_port, link)
     assert said(host, "hosting Sensible Soccer for 2 linked Amigas (listed)")
     # By ID or from the list, joining finds out by itself that it's linked.
     player.join_game("127.0.0.1", lobby_port, game_id)
@@ -226,6 +234,7 @@ def test_linked_amigas_start_with_a_cable_each(lobby_port, ui, launchers):
     (first,), (second,) = host.launched, player.launched
     assert isinstance(first, LinkCable) and isinstance(second, LinkCable)
     assert first.port != second.port
+    assert first.kind == second.kind == link
     # No address of the game's is verified: the lobby is where it is.
     assert not warnings(host) and not warnings(player)
 

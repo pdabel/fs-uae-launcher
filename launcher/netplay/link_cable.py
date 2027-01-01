@@ -3,7 +3,10 @@ the others through the lobby.
 
 FS-UAE listens for its serial port on this computer (serial_port =
 tcp://127.0.0.1:PORT). LinkCable connects to that port and to the lobby, on
-a thread of its own, until FS-UAE has exited.
+a thread of its own, until FS-UAE has exited. There are two kinds of link.
+
+A serial cable is for old null-modem games. CableEnd passes on what the two
+Amigas send, as it is.
 
 With shared controls the Amiga asks for every picture, giving its player's
 controls, and is told everyone's from some pictures ago. AmigaEnd answers it
@@ -21,8 +24,8 @@ the same answer again and counts once. A check is the sum of the bytes before
 it + 0x5a. The status has the players in bits 0-1 and the slot in bits 2-3; it
 is 0 while the others aren't there yet and LOST once they have gone.
 
-What the players press is only ever passed on to the emulated serial port. It
-is never logged or shown, and nor is the player's token. This module has no
+What the other players send is only ever passed on to the emulated serial port.
+It is never logged or shown, and nor is the player's token. This module has no
 launcher dependencies, so it can be tested on its own.
 """
 
@@ -37,12 +40,15 @@ import time
 logger = logging.getLogger(__name__)
 
 # The kinds of link this launcher can run, as the lobby names them.
-LINK_CONTROLS = "controls"
-LINK_KINDS = (LINK_CONTROLS,)
+LINK_CONTROLS = "controls"  # shared controls, for games made for it
+LINK_SERIAL = "serial"  # a null-modem cable, for old games
 
-# How many players a link can have.
-MIN_LINK_PLAYERS = 2
-MAX_LINK_PLAYERS = 3
+# The fewest and the most players that each kind can have.
+LINK_PLAYERS = {LINK_CONTROLS: (2, 3), LINK_SERIAL: (2, 2)}
+LINK_KINDS = tuple(LINK_PLAYERS)
+
+# Shared controls: the three bytes of an answer to the Amiga set the most.
+MIN_LINK_PLAYERS, MAX_LINK_PLAYERS = LINK_PLAYERS[LINK_CONTROLS]
 
 # Between the Amiga and AmigaEnd: the kinds of question, and the answers.
 ASK_HELLO = 0x80  # is everyone there?
@@ -55,29 +61,26 @@ HELLO_VERSION = 1
 LOST = 0x80
 CHECK = 0x5A
 
-# To the lobby; see "Shared-controls messages" in the design.
+# To the lobby; see "Shared-controls messages" and "Serial cable messages" in
+# the design.
 LOOK = 0x01
 STOP_LOOKING = 0x02
 CONTROLS = 0x03
 STEP = 0x04
 LEAVE = 0x05
 PONG = 0x06
+BYTES = 0x07
 
-# From the lobby, and how many bytes follow each type.
+# From the lobby.
 LINKED = 0x81
 OTHER_CONTROLS = 0x82
 OTHER_STEP = 0x83
 LATE = 0x84
 LEFT = 0x85
 PING = 0x86
-MESSAGE_SIZES = {
-    LINKED: 3,
-    OTHER_CONTROLS: 2,
-    OTHER_STEP: 2,
-    LATE: 5,
-    LEFT: 1,
-    PING: 3,
-}
+OTHER_BYTES = 0x87  # a length, and that many bytes
+CABLE = 0x88
+MAX_BYTES = 255  # in one message
 
 HANDSHAKE_MAGIC = b"FSLK"
 HANDSHAKE_VERSION = 1
@@ -111,6 +114,25 @@ LOBBY_SILENCE_SECONDS = 5.0
 
 # The longest the thread waits before it looks whether it should stop.
 POLL_SECONDS = 0.25
+
+# How long what an Amiga sends over a serial cable is kept, so that a packet
+# goes on its way whole. FS-UAE emulates a picture in a burst and then sleeps,
+# so a packet that is sent across two pictures comes out of it in two parts up
+# to 20 ms apart, and games give up on a packet with such a gap in it. This
+# only works for games that pause between packets: of those that Stunt Car
+# Racer sends one after the other, it still cuts four in ten.
+HOLD_SECONDS = 0.025
+
+# What an FS-UAE with our patch logs as it opens the serial port. It knows
+# where a packet ends, as it has the Amiga's own clock, and sends each of them
+# whole, so nothing is kept here. See docs/fs-uae-fork.md.
+WHOLE_RUNS = b"SERIAL: runs of bytes are written whole"
+
+# What FS-UAE logs for every 9-bit word it receives, if it reads bytes as
+# signed: it then never finds the markers that it puts between them itself.
+NINE_BIT_BUG = b"FFFFFFA8 != A8"
+LOG_CHECK_SECONDS = 2.0
+LOG_READ_SIZE = 1 << 20
 
 
 class LinkProtocolError(Exception):
@@ -233,9 +255,19 @@ class RoundStats:
 
 
 class AmigaEnd:
-    """Answers one Amiga. It has no sockets or clock of its own: answer(data)
+    """Answers one Amiga, with shared controls. It has no sockets or clock of its own: answer(data)
     passes bytes to the Amiga, tell(data) a message to the lobby, and
     say(text, warning) something to the player."""
+
+    # The messages that the lobby sends, and how many bytes follow each type.
+    message_sizes = {
+        LINKED: 3,
+        OTHER_CONTROLS: 2,
+        OTHER_STEP: 2,
+        LATE: 5,
+        LEFT: 1,
+        PING: 3,
+    }
 
     def __init__(self, answer, tell, say):
         self._answer = answer
@@ -463,11 +495,135 @@ class AmigaEnd:
                 True,
             )
 
+    def wait(self, now):
+        """How long until the next tick, if nothing arrives."""
+        return POLL_SECONDS
+
     def close(self, now):
         """FS-UAE has gone."""
         self.leave(now)
         self._received = b""
         self._question = self._answered = None
+
+
+class CableEnd:
+    """One end of a serial cable between two Amigas. It has the same calls as
+    AmigaEnd, and no sockets or clock either."""
+
+    message_sizes = {PING: 3, CABLE: 1, OTHER_BYTES: 1}
+
+    def __init__(self, answer, tell, say):
+        self._answer = answer
+        self._tell = tell
+        self._say = say
+        self.hold_seconds = HOLD_SECONDS  # 0 if FS-UAE sends packets whole
+        self._other_end = False  # whether the other Amiga is plugged in
+        self._pings = 0  # from the lobby, since it was connected
+        self._announced = False
+        self._held = b""  # from the Amiga, until _release_at
+        self._release_at = 0.0
+        self.round_trip_ms = 0  # to the lobby, as the lobby measured it
+
+    def receive(self, data, now):
+        """From the Amiga. With nobody at the other end it is lost, as on a
+        real cable."""
+        if not self._other_end:
+            return
+        if not self._held:
+            self._release_at = now + self.hold_seconds
+        self._held += data
+        self.tick(now)
+
+    def deliver(self, kind, data, now):
+        """From the lobby."""
+        if kind == PING:
+            number, self.round_trip_ms = struct.unpack(">BH", data)
+            self._pings += 1
+            self._tell(bytes([PONG, number]))
+            self._announce()
+        elif kind == CABLE:
+            self._set_other_end(bool(data[0]))
+        else:
+            self._answer(data)
+
+    def _set_other_end(self, plugged_in):
+        if self._announced and not plugged_in:
+            self._say("the other Amiga has been unplugged", True)
+            self._announced = False
+        self._other_end = plugged_in
+        self._announce()
+
+    def _announce(self):
+        # The first ping can't say how long one takes.
+        if self._other_end and not self._announced and self._pings > 1:
+            self._announced = True
+            self._say(
+                "serial cable plugged into both Amigas, ping "
+                f"{self.round_trip_ms} ms",
+                False,
+            )
+
+    def lobby_connected(self):
+        self._pings = 0
+
+    def lobby_lost(self, now):
+        # That the connection is lost is said already.
+        self._other_end = self._announced = False
+        self._held = b""
+
+    def tick(self, now):
+        if self._held and now >= self._release_at:
+            held, self._held = self._held, b""
+            parts = [
+                held[i : i + MAX_BYTES] for i in range(0, len(held), MAX_BYTES)
+            ]
+            self._tell(b"".join(bytes([BYTES, len(p)]) + p for p in parts))
+
+    def wait(self, now):
+        if not self._held:
+            return POLL_SECONDS
+        return min(max(self._release_at - now, 0), POLL_SECONDS)
+
+    def close(self, now):
+        """FS-UAE has gone."""
+        self._held = b""
+
+
+class NineBitBugWatch:
+    """Looks in FS-UAE's log for the bug that keeps 9-bit games from linking.
+    Nothing else shows it: the bytes reach FS-UAE, and it drops them."""
+
+    def __init__(self, log_path):
+        self._path = log_path
+        self._position = 0
+        self._check_at = 0.0
+        self._found = log_path is None
+
+    def found_now(self, now):
+        """Whether it is there. True once."""
+        if self._found or now < self._check_at:
+            return False
+        self._check_at = now + LOG_CHECK_SECONDS
+        try:
+            with open(self._path, "rb") as log:
+                log.seek(self._position)
+                text = log.read(LOG_READ_SIZE)
+        except OSError:
+            return False
+        # Again next time, in case the end has only the beginning of it.
+        self._position += max(len(text) - len(NINE_BIT_BUG), 0)
+        self._found = NINE_BIT_BUG in text
+        return self._found
+
+
+def writes_whole_runs(log_path):
+    """Whether the FS-UAE that logs there sends packets whole. Only to be asked
+    once it has been connected to: until then the log is the last game's."""
+    try:
+        with open(log_path, "rb") as log:
+            return WHOLE_RUNS in log.read(LOG_READ_SIZE)
+    except OSError:
+        return False
 
 
 def send_at_once(connection):
@@ -489,13 +645,24 @@ def acknowledge_at_once(connection):
 class LinkCable(threading.Thread):
     """Joins the FS-UAE on this computer to its lobby game.
 
-    port is where FS-UAE must listen; it is chosen here, before FS-UAE is
-    configured. on_message(text, warning) is called on this thread:
-    marshalling onto the UI thread is the caller's job.
+    kind is the game's kind of link. emulator_log is where FS-UAE logs, if a
+    serial cable is to look there for what this FS-UAE can do. port is where
+    FS-UAE must listen; it is chosen here, before FS-UAE is configured.
+    on_message(text, warning) is called on this thread: marshalling onto the UI
+    thread is the caller's job.
     """
 
     def __init__(
-        self, host, lobby_port, game_id, slot, token, on_message, port=None
+        self,
+        host,
+        lobby_port,
+        game_id,
+        slot,
+        token,
+        on_message,
+        port=None,
+        kind=LINK_CONTROLS,
+        emulator_log=None,
     ):
         super().__init__(name=f"link-{game_id[:8]}", daemon=True)
         self.port = port or free_local_port()
@@ -511,7 +678,13 @@ class LinkCable(threading.Thread):
         self._lobby_heard = 0.0
         self._was_connected = False
         self._loss_reported = False
-        self.end = AmigaEnd(self._to_amiga, self._to_lobby, on_message)
+        self.kind = kind
+        end = CableEnd if kind == LINK_SERIAL else AmigaEnd
+        self.end: AmigaEnd | CableEnd = end(
+            self._to_amiga, self._to_lobby, on_message
+        )
+        self._emulator_log = emulator_log if kind == LINK_SERIAL else None
+        self._bug_watch = NineBitBugWatch(self._emulator_log)
 
     def stop(self, timeout=2.0):
         """Unplug it. It is a daemon thread, so one that is still busy trying
@@ -552,11 +725,21 @@ class LinkCable(threading.Thread):
         ):
             self._lose_lobby(now)
         self.end.tick(now)
+        # Only once FS-UAE runs: until then the log is that of the last game.
+        if self._amiga is not None and self._bug_watch.found_now(now):
+            self._on_message(
+                "this FS-UAE has a bug that loses everything this game "
+                "receives over the serial port. The game needs an FS-UAE "
+                "with the 9-bit serial fix to link",
+                True,
+            )
         connections = [c for c in (self._amiga, self._lobby) if c is not None]
         if not connections:
             self._stopped.wait(POLL_SECONDS)
             return
-        ready, _, _ = select.select(connections, [], [], POLL_SECONDS)
+        ready, _, _ = select.select(
+            connections, [], [], self.end.wait(time.monotonic())
+        )
         # The lobby first: it may have just what the Amiga is about to ask.
         for connection in reversed(connections):
             if connection not in ready:
@@ -580,6 +763,10 @@ class LinkCable(threading.Thread):
         acknowledge_at_once(connection)
         self._amiga = connection
         logger.info("connected to FS-UAE's serial port")
+        if isinstance(self.end, CableEnd) and self._emulator_log:
+            whole = writes_whole_runs(self._emulator_log)
+            self.end.hold_seconds = 0 if whole else HOLD_SECONDS
+            logger.info(f"FS-UAE sends packets whole: {whole}")
 
     def _to_amiga(self, data):
         if self._amiga is not None:
@@ -698,13 +885,18 @@ class LinkCable(threading.Thread):
     def _deliver_messages(self, now):
         while self._lobby_received:
             kind = self._lobby_received[0]
-            size = MESSAGE_SIZES.get(kind)
+            size = self.end.message_sizes.get(kind)
             if size is None:
                 raise LinkProtocolError(f"type 0x{kind:02x}")
             if len(self._lobby_received) <= size:
                 return
-            data = self._lobby_received[1 : 1 + size]
-            self._lobby_received = self._lobby_received[1 + size :]
+            start = 1
+            if kind == OTHER_BYTES:  # what follows is how many there are
+                start, size = 2, self._lobby_received[1]
+                if len(self._lobby_received) < start + size:
+                    return
+            data = self._lobby_received[start : start + size]
+            self._lobby_received = self._lobby_received[start + size :]
             self.end.deliver(kind, data, now)
 
     def _lose_lobby(self, now):

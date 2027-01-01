@@ -21,6 +21,10 @@ IRC was removed in [PR #164](https://github.com/pdabel/fs-uae-launcher/pull/164)
 5. FS-UAE starts once all slots are filled and all players are ready for
    the same configuration.
 
+Shared-screen games need FS-UAE 3.1.66. FS-UAE 3.2 numbers its netplay messages
+differently, and leaves the game at once. See
+[which FS-UAE to use](fs-uae-fork.md#which-fs-uae-to-start-from).
+
 ## Host a game
 
 Choose a game or saved configuration, open **Net Play**, and select
@@ -97,10 +101,29 @@ response details.
 Some games join two or three Amigas, each with its own screen. The launcher
 can link them through a lobby, with one FS-UAE for each player.
 
-**The game must support this link.** It is made for games that exchange
-their players' controls as [Nitro 2027's serial version](netplay-linked-amigas-plan.md#what-is-known)
-does. Old null-modem games, such as *Stunt Car Racer*, do not work with it
-yet.
+**The game must have a link of its own.** There are two kinds:
+
+| Type | For | Players |
+| --- | --- | --- |
+| Linked Amigas: null-modem cable | Old games with a null-modem or serial link between two Amigas, such as *Stunt Car Racer* | 2 |
+| Linked Amigas: shared controls | Games made for it: [Nitro 2027's serial version](netplay-linked-amigas-plan.md#what-is-known) | 2 or 3 |
+
+**Some null-modem games need a fixed FS-UAE.** FS-UAE 3.1.66 and 3.2.35 on
+PCs lose everything that a game receives in 9-bit serial mode.
+*Stunt Car Racer* uses it, so every player needs
+[a patched FS-UAE](fs-uae-fork.md). The launcher cannot work around this, but
+the activity log says so when it happens. 8-bit games are not affected.
+
+**To link *Stunt Car Racer*:** one player chooses *Computer Link* in the game,
+and the other does so a few seconds later. If both choose it at the same
+moment, both may end up on the screen for one player. Once it says *Link
+complete*, one of them is asked for the drivers' names. Enter two, then choose
+*Continue*.
+
+A null-modem game waits for the other Amiga as it would with a real cable, so
+it may run slower the longer the ping is. Games that check the cable's
+handshake lines (CTS, DSR or CD) do not link, because FS-UAE always reads them
+as off.
 
 ### Set up
 
@@ -115,14 +138,17 @@ refuses to host it, and the activity log says so. In a source checkout,
 
 ### Play
 
-1. The host loads the game, selects **Net Play → Host game**, and sets
-   **Type** to **Linked Amigas (serial link)** and **Players** to 2 or 3.
+1. The host loads the game and selects **Net Play → Link Amigas…**. It opens
+   the same dialog as **Host game**, with the null-modem cable chosen as
+   **Type**. For a game made for shared controls, choose that instead.
 2. The others select **Join**. The Games table marks the game as *linked
    Amigas*. **Join by ID…** works too.
 3. FS-UAE starts for everyone once all are ready, as in other games.
-4. Every player turns the link on in the game's own menu. The activity log
-   then says *Amigas linked*, with the ping and how many pictures late the
-   controls are used.
+4. Every player turns the link on in the game's own menu. With shared
+   controls the activity log then says *Amigas linked*, with the ping and how
+   many pictures late the controls are used. With a null-modem cable it says
+   when the cable is plugged into both Amigas, which is before the game uses
+   it.
 
 Each player uses joystick port 1 of their own Amiga. While a linked game
 runs, a `serial_port` option in the configuration is replaced.
@@ -130,6 +156,9 @@ runs, a `serial_port` option in the configuration is replaced.
 | Activity log | What to do |
 | --- | --- |
 | This lobby is too old for linked Amigas | Update the lobby's `fsnp-server`. |
+| This lobby does not have that kind of link | The same: it is from before the null-modem cable. |
+| This FS-UAE has a bug that loses everything | Use [a patched FS-UAE](fs-uae-fork.md). |
+| The other Amiga has been unplugged | The other player has quit FS-UAE or lost the connection. The link comes back with the connection; the game may have to link again. |
 | It links separate Amigas, and that is turned off | Turn on the setting above. |
 | Nothing after the game starts | Turn on the link in the game's menu, on every Amiga. |
 | The game is waiting for the network | A connection got slower or uneven. Linking again in the game measures it again. |

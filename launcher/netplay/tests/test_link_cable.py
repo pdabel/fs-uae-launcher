@@ -19,20 +19,27 @@ from launcher.netplay.link_cable import (
     ASK_HELLO,
     ASK_PICTURE,
     ASK_STEP,
+    CABLE,
+    HOLD_SECONDS,
     LATE,
     LEFT,
     LINKED,
+    LINK_SERIAL,
     LOST,
+    OTHER_BYTES,
     OTHER_CONTROLS,
     OTHER_STEP,
     PING,
     AmigaEnd,
+    CableEnd,
     LinkCable,
     LinkProtocolError,
     LinkedRound,
+    NineBitBugWatch,
     free_local_port,
     handshake,
     with_check,
+    writes_whole_runs,
 )
 from launcher.netplay.lobby_client import LobbyClient
 
@@ -367,7 +374,7 @@ class SimulatedAmiga(threading.Thread):
             self.ask(ASK_CLOSE, 0)
 
 
-def start_linked_game(lobby_port, players):
+def start_linked_game(lobby_port, players, kind="controls"):
     """A running linked game: its client, id, host token and slot tokens."""
     client = LobbyClient("127.0.0.1", lobby_port)
     created = client.create_game(
@@ -377,12 +384,12 @@ def start_linked_game(lobby_port, players):
         LINKED_KEYS,
         LINKED_KEYS,
         auto_start=True,
-        link="controls",
+        link=kind,
     )
     game_id = created["id"]
     tokens = [created["player_token"]]
     for _ in range(players - 1):
-        joined = client.join(game_id, "PL", link="controls")
+        joined = client.join(game_id, "PL", link=kind)
         tokens.append(joined["player_token"])
     config = client.set_config(
         game_id, created["host_token"], {"amiga_model": "A1200"}
@@ -392,7 +399,7 @@ def start_linked_game(lobby_port, players):
             game_id, slot, token, config["config_version"], config["hash"], {}
         )
     snapshot = client.game(game_id)
-    assert (snapshot["state"], snapshot["link"]) == ("running", "controls")
+    assert (snapshot["state"], snapshot["link"]) == ("running", kind)
     return client, game_id, created["host_token"], tokens
 
 
@@ -552,3 +559,229 @@ def test_an_unreachable_lobby_is_said_once(monkeypatch):
     cable.stop()
     assert said == ["no connection to the lobby for the link; trying again"]
     assert not cable.is_alive()
+
+
+# --- A serial cable ----------------------------------------------------------
+
+
+class CableBench:
+    """A CableEnd, and what it sent both ways."""
+
+    def __init__(self):
+        self.to_amiga: list[bytes] = []
+        self.told: list[bytes] = []
+        self.said: list[tuple[str, bool]] = []
+        self.end = CableEnd(
+            self.to_amiga.append,
+            self.told.append,
+            lambda text, warning: self.said.append((text, warning)),
+        )
+
+    def plug_in(self):
+        self.end.deliver(CABLE, b"\x01", 0.0)
+        for number in (1, 2):
+            self.end.deliver(PING, struct.pack(">BH", number, 42), 0.0)
+        self.told.clear()
+
+
+def test_bytes_go_to_the_lobby_as_they_come():
+    """Once FS-UAE is known to send packets whole."""
+    bench = CableBench()
+    bench.end.hold_seconds = 0
+    bench.end.receive(b"nobody is there", 0.0)
+    assert bench.told == []
+    bench.plug_in()
+    bench.end.receive(b"\xa8\x00", 0.0)
+    assert bench.told == [b"\x07\x02\xa8\x00"]
+    # No more than 255 fit in a message.
+    bench.told.clear()
+    data = bytes(range(256)) * 2
+    bench.end.receive(data, 0.0)
+    assert bench.told == [
+        b"\x07\xff"
+        + data[:255]
+        + b"\x07\xff"
+        + data[255:510]
+        # and the last two
+        + b"\x07\x02"
+        + data[510:]
+    ]
+
+
+def test_bytes_go_to_the_amiga_as_they_come():
+    bench = CableBench()
+    bench.plug_in()
+    bench.end.deliver(OTHER_BYTES, b"packet", 1.0)
+    assert bench.to_amiga == [b"packet"]
+
+
+def test_a_packet_in_parts_goes_to_the_lobby_whole():
+    bench = CableBench()
+    bench.plug_in()
+    assert bench.end.wait(0.0) == link_cable.POLL_SECONDS
+    bench.end.receive(b"pac", 1.0)
+    assert bench.end.wait(1.0) == pytest.approx(HOLD_SECONDS)
+    bench.end.receive(b"ket", 1.02)
+    assert bench.told == []
+    # The second part doesn't put it off, or a steady stream never arrived.
+    bench.end.tick(1.0 + HOLD_SECONDS)
+    bench.end.tick(2.0)
+    assert bench.told == [b"\x07\x06packet"]
+
+
+@pytest.mark.parametrize("lost", ["lobby_lost", "close"])
+def test_what_is_held_goes_with_the_connection(lost):
+    bench = CableBench()
+    bench.plug_in()
+    bench.end.receive(b"late", 3.0)
+    getattr(bench.end, lost)(3.0)
+    bench.end.tick(4.0)
+    assert bench.told == []
+
+
+def test_an_fs_uae_that_sends_packets_whole_says_so(tmp_path):
+    log = tmp_path / "fs-uae.log.txt"
+    assert not writes_whole_runs(str(log))
+    log.write_bytes(b"UAE: starting\n")
+    assert not writes_whole_runs(str(log))
+    log.write_bytes(b"UAE: starting\n" + link_cable.WHOLE_RUNS + b"\n")
+    assert writes_whole_runs(str(log))
+
+
+def test_what_the_player_hears_of_the_cable():
+    bench = CableBench()
+    bench.end.deliver(CABLE, b"\x01", 0.0)
+    bench.end.deliver(PING, struct.pack(">BH", 1, 0), 0.0)
+    assert bench.said == []  # the ping isn't known yet
+    bench.end.deliver(PING, struct.pack(">BH", 2, 42), 0.0)
+    bench.end.deliver(PING, struct.pack(">BH", 3, 43), 0.0)
+    assert bench.told == [b"\x06\x01", b"\x06\x02", b"\x06\x03"]
+    bench.end.deliver(CABLE, b"\x00", 0.0)
+    bench.end.deliver(CABLE, b"\x01", 0.0)
+    assert bench.said == [
+        ("serial cable plugged into both Amigas, ping 42 ms", False),
+        ("the other Amiga has been unplugged", True),
+        ("serial cable plugged into both Amigas, ping 43 ms", False),
+    ]
+
+
+def test_the_nine_bit_bug_is_found_in_a_growing_log(tmp_path):
+    log = tmp_path / "fs-uae.log.txt"
+    watch = NineBitBugWatch(str(log))
+    assert not watch.found_now(0.0)  # there is no log yet
+    # A word that is really lost isn't the bug.
+    line = b"SERIAL: 9-bit serial emulation sync lost, %s\n"
+    log.write_bytes(line % b"42 != A8" + b"SERIAL: FFFFFF")
+    assert not watch.found_now(10.0)
+    with open(log, "ab") as f:
+        f.write(b"A8 != A8\n")
+    assert not watch.found_now(10.1)  # it doesn't read the log all the time
+    assert watch.found_now(20.0)
+    assert not watch.found_now(30.0)  # once is enough
+
+
+class CableAmiga(threading.Thread):
+    """FS-UAE's end of the serial port, and a game that sends packets to and
+    fro. Each waits for the other's before it sends its next."""
+
+    def __init__(self, port, slot, packets):
+        super().__init__(daemon=True)
+        self.slot = slot
+        self.packets = packets
+        self.listener = socket.create_server(("127.0.0.1", port))
+        self.listener.settimeout(20)
+        self.plugged_in = threading.Event()
+        self.received: list[bytes] = []
+        self.error: Exception | None = None
+
+    def packet(self, slot, number):
+        # All the values there are, and FS-UAE's 9-bit markers.
+        return bytes((number * 16 + i + slot) % 256 for i in range(16))
+
+    def run(self):
+        try:
+            connection, _ = self.listener.accept()
+            with connection:
+                connection.settimeout(20)
+                self.plugged_in.wait(20)
+                for number in range(self.packets):
+                    if self.slot == 0:
+                        self.send(connection, number)
+                    self.received.append(self.read(connection))
+                    if self.slot == 1:
+                        self.send(connection, number)
+        except Exception as e:
+            self.error = e
+        finally:
+            self.listener.close()
+
+    def send(self, connection, number):
+        packet = self.packet(self.slot, number)
+        connection.sendall(packet[:5])
+        connection.sendall(packet[5:])
+
+    def read(self, connection):
+        data = b""
+        while len(data) < 16:
+            part = connection.recv(16 - len(data))
+            assert part, "the launcher has unplugged the port"
+            data += part
+        return data
+
+
+def test_two_amigas_talk_over_a_cable_through_a_real_lobby(
+    lobby_port, tmp_path
+):
+    # One FS-UAE has neither of our fixes, and the other has both.
+    logs = [tmp_path / "old.log.txt", tmp_path / "new.log.txt"]
+    logs[0].write_bytes(b"sync lost, " + link_cable.NINE_BIT_BUG)
+    logs[1].write_bytes(link_cable.WHOLE_RUNS)
+    client, game_id, host_token, tokens = start_linked_game(
+        lobby_port, 2, LINK_SERIAL
+    )
+    packets = 32
+    said: list[list[str]] = [[], []]
+    cables, amigas = [], []
+    for slot, token in enumerate(tokens):
+        cable = LinkCable(
+            client.host,
+            client.port,
+            game_id,
+            slot,
+            token,
+            on_message=lambda text, warning, slot=slot: said[slot].append(
+                text
+            ),
+            kind=LINK_SERIAL,
+            emulator_log=str(logs[slot]),
+        )
+        cables.append(cable)
+        amigas.append(CableAmiga(cable.port, slot, packets))
+    try:
+        for thread in amigas + cables:
+            thread.start()
+        text = "serial cable plugged into both Amigas"
+        wait_until(
+            lambda: all(any(text in t for t in heard) for heard in said)
+        )
+        for amiga in amigas:
+            amiga.plugged_in.set()
+        for amiga in amigas:
+            amiga.join(20)
+        for amiga, other in zip(amigas, reversed(amigas)):
+            assert amiga.error is None
+            assert amiga.received == [
+                other.packet(other.slot, number) for number in range(packets)
+            ]
+        ends = [c.end for c in cables if isinstance(c.end, CableEnd)]
+        assert [end.hold_seconds for end in ends] == [HOLD_SECONDS, 0]
+        # Only the player whose FS-UAE has the bug hears of it.
+        bug = "needs an FS-UAE with the 9-bit serial fix"
+        assert [sum(bug in t for t in heard) for heard in said] == [1, 0]
+
+        cables[1].stop()
+        wait_until(lambda: "the other Amiga has been unplugged" in said[0])
+    finally:
+        for cable in cables:
+            cable.stop()
+        client.end(game_id, host_token)

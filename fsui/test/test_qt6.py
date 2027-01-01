@@ -2497,7 +2497,8 @@ class TestLaunchAndNetplay(WidgetTestCase):
                     ask, return_value=("club.example", 3, False, None)
                 ) as get:
                     panel.host_button.click()
-                title, choices, last = get.call_args.args[1:]
+                title, choices, last, link = get.call_args.args[1:]
+                self.assertIsNone(link)
                 self.assertEqual(title, "Sensible Soccer")
                 self.assertEqual(
                     choices,
@@ -2510,6 +2511,22 @@ class TestLaunchAndNetplay(WidgetTestCase):
                 netplay.host_game.assert_called_once_with(
                     "club.example", 3, False, None
                 )
+
+                # Link Amigas asks the same, with a serial cable chosen.
+                netplay.host_game.reset_mock()
+                with patch(
+                    ask, return_value=("club.example", 2, True, "serial")
+                ) as get:
+                    panel.link_button.click()
+                self.assertEqual(get.call_args.args[4], "serial")
+                netplay.host_game.assert_called_once_with(
+                    "club.example", 2, True, "serial"
+                )
+                dialog = HostGameDialog(panel, "X", choices, None, "serial")
+                self.assertEqual(dialog.answer(), (LOCAL, 2, True, "serial"))
+                self.assertEqual(dialog.players.count(), 1)
+                self.assertIn("null-modem cable", dialog.note.text())
+                dialog.deleteLater()
 
                 # The dialog itself: the last server, 2 players, listed.
                 dialog = HostGameDialog(
@@ -2524,10 +2541,10 @@ class TestLaunchAndNetplay(WidgetTestCase):
                 self.assertEqual(
                     dialog.answer(), ("club.example", 4, False, None)
                 )
-                # Linked Amigas are for 2 or 3 players.
-                dialog.type.setCurrentIndex(1)
+                # Shared controls are for 2 or 3 players.
+                dialog.type.setCurrentIndex(2)
                 self.assertEqual(
-                    dialog.type.currentText(), "Linked Amigas (serial link)"
+                    dialog.type.currentText(), "Linked Amigas: shared controls"
                 )
                 self.assertEqual(dialog.players.count(), 2)
                 self.assertIn("own Amiga and screen", dialog.note.text())
@@ -2542,10 +2559,12 @@ class TestLaunchAndNetplay(WidgetTestCase):
                 )
                 dialog.deleteLater()
                 settings.set("netplay_linked_amigas", "0")
+                self.assertTrue(panel.link_button.isHidden())
                 dialog = HostGameDialog(panel, "X", choices)
                 self.assertEqual(dialog.type.count(), 1)
                 dialog.deleteLater()
                 settings.set("netplay_linked_amigas", "")
+                self.assertFalse(panel.link_button.isHidden())
                 dialog = HostGameDialog(panel, "X", choices, "gone.example")
                 self.assertEqual(dialog.answer()[0], LOCAL)
                 dialog.deleteLater()
