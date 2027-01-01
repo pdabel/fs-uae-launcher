@@ -533,6 +533,14 @@ FS-UAE's log:
 The receiving launcher gives FS-UAE what arrives at once, and FS-UAE feeds it
 to the Amiga at the port's own speed.
 
+**An FS-UAE that stops reading.** While FS-UAE is paused, what arrives waits in
+the system's socket buffers: about 2.6 MB on Linux, which is over two hours of
+*Stunt Car Racer* but four minutes at 115200 baud. Once they are full, the
+launcher closes its connection to FS-UAE, tells the player and connects again,
+so that nothing follows a packet that was cut short. FS-UAE only takes the new
+connection after it has read all that had waited, at the port's own speed, so
+restarting the game is often quicker.
+
 The 25 ms are enough for a game that waits for an answer to each packet: none of
 a test program's were divided at pings of 1 to 75 ms. They are not enough for
 one that sends packets one after the other, as a wait that began in one packet

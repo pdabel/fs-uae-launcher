@@ -800,10 +800,28 @@ class LinkCable(threading.Thread):
             logger.info(f"FS-UAE sends packets whole: {whole}")
 
     def _to_amiga(self, data):
-        if self._amiga is not None:
-            # If it has gone, reading finds out.
+        if self._amiga is None:
+            return
+        try:
+            whole = self._amiga.send(data) == len(data)
+        except BlockingIOError:
+            whole = False
+        except OSError:
+            return  # it has gone, and reading finds out
+        if not whole:
+            # FS-UAE has read nothing for long, so it is probably paused.
+            # Waiting for it would hold up the lobby's pings too. What comes
+            # next must not follow a packet that was cut short, so end this
+            # connection: reading then finds the end, as for the lobby below.
+            logger.warning("FS-UAE doesn't read its serial port; unplugged it")
+            self._on_message(
+                "FS-UAE has read nothing from its serial port for too long, "
+                "so the link was unplugged. If the game doesn't link again, "
+                "restart it",
+                True,
+            )
             with contextlib.suppress(OSError):
-                self._amiga.send(data)
+                self._amiga.shutdown(socket.SHUT_RDWR)
 
     def _read_amiga(self, now):
         assert self._amiga is not None

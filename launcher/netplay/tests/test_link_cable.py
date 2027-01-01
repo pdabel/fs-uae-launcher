@@ -354,6 +354,99 @@ def test_a_long_round_keeps_only_what_is_needed(bench, ahead):
         assert len(values._kept) <= link_cable.KEPT_BYTES
 
 
+# --- LinkCable and FS-UAE's socket --------------------------------------------
+
+
+class ShortSocket:
+    """A connection whose system takes only so many bytes of each send."""
+
+    def __init__(self, connection, takes):
+        self._connection = connection
+        self._takes = takes
+
+    def send(self, data):
+        return self._connection.send(data[: self._takes])
+
+    def __getattr__(self, name):
+        return getattr(self._connection, name)
+
+
+@pytest.fixture
+def unread():
+    """A LinkCable connected to an FS-UAE, what it said, and the FS-UAE's
+    listener and connection."""
+    said: list[str] = []
+    cable = LinkCable(
+        "127.0.0.1",
+        free_local_port(),
+        "0" * 36,
+        0,
+        "0" * 32,
+        on_message=lambda text, warning: said.append(text),
+        kind=LINK_SERIAL,
+    )
+    with socket.create_server(("127.0.0.1", cable.port)) as listener:
+        listener.settimeout(5)
+        cable._connect_amiga(0.0)
+        connection, _ = listener.accept()
+        with connection:
+            connection.settimeout(5)
+            yield cable, said, listener, connection
+        if cable._amiga is not None:
+            cable._amiga.close()
+
+
+def read_to_the_end(connection):
+    data = b""
+    while part := connection.recv(1 << 16):
+        data += part
+    return data
+
+
+def test_nothing_follows_a_packet_that_was_cut_short(unread):
+    cable, said, listener, connection = unread
+    cable._amiga = ShortSocket(cable._amiga, 1)
+    cable._to_amiga(b"abc")
+    cable._to_amiga(b"def")
+    assert read_to_the_end(connection) == b"a"
+    assert len(said) == 1 and "was unplugged" in said[0]
+    # Reading finds the end, and then it connects again.
+    cable._read_amiga(0.0)
+    assert cable._amiga is None
+    cable._connect_amiga(1.0)
+    cable._to_amiga(b"ghi")
+    again, _ = listener.accept()
+    with again:
+        again.settimeout(5)
+        assert again.recv(3) == b"ghi"
+
+
+def test_an_fs_uae_that_reads_nothing_is_unplugged(unread):
+    """With a real socket, filled as while FS-UAE is paused."""
+    cable, said, _, connection = unread
+    packet = bytes(range(251))
+    for _ in range(1_000_000):
+        cable._to_amiga(packet)
+        if said:
+            break
+    assert len(said) == 1
+    for _ in range(100):
+        cable._to_amiga(packet)
+    # What FS-UAE reads once it goes on has no hole in it.
+    data = read_to_the_end(connection)
+    assert data == (packet * (len(data) // len(packet) + 1))[: len(data)]
+    assert len(said) == 1
+
+
+def test_an_fs_uae_that_has_exited_is_not_complained_about(unread):
+    cable, said, _, connection = unread
+    connection.close()
+    for _ in range(10):
+        cable._to_amiga(b"packet")
+        time.sleep(0.01)
+    assert said == []
+
+
 # --- LinkCable with a real lobby ----------------------------------------------
 
 
