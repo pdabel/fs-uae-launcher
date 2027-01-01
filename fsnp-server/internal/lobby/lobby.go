@@ -232,8 +232,9 @@ func (l *Lobby) newRunner(e *entry) runner {
 	var r runner
 	var err error
 	switch e.link {
-	case link.KindControls:
+	case link.KindControls, link.KindSerial:
 		r, err = link.New(link.Config{
+			Kind:          e.link,
 			Players:       e.players,
 			LaunchTimeout: l.cfg.LaunchTimeout,
 			Clock:         l.cfg.Clock,

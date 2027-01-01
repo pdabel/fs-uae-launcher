@@ -1,8 +1,9 @@
 // Package link carries what two or three Amigas say to each other in a
 // linked game, where each player runs their own FS-UAE. It is the server's
-// end of shared controls: one byte per player per picture, passed on to the
-// others at once and used by every Amiga the same number of pictures late.
-// The bytes themselves mean nothing to it.
+// end of both kinds of link: shared controls, one byte per player per picture,
+// passed on to the others at once and used by every Amiga the same number of
+// pictures late; and a serial cable between two Amigas, whose bytes are passed
+// on as they come. The bytes themselves mean nothing to it.
 //
 // The messages and the reasons for them are in "Linked Amigas" in
 // docs/netplay-go-server-design.md. FSNP is not involved.
@@ -25,15 +26,23 @@ import (
 // Kind is a kind of link, as "link" in the lobby's API names it.
 type Kind string
 
-// KindControls is shared controls.
-const KindControls Kind = "controls"
-
-// Shared controls link this many players. The most is fixed by the three
-// bytes of an answer to the Amiga.
 const (
-	MinPlayers = 2
-	MaxPlayers = 3
+	KindControls Kind = "controls" // shared controls, for games made for it
+	KindSerial   Kind = "serial"   // a null-modem cable, for old games
 )
+
+// Players returns how few and how many players a kind of link can join, and
+// false if there is no such kind. Shared controls are limited by the three
+// bytes of an answer to the Amiga, and a cable has two ends.
+func (k Kind) Players() (fewest, most int, known bool) {
+	switch k {
+	case KindControls:
+		return 2, 3, true
+	case KindSerial:
+		return 2, 2, true
+	}
+	return 0, 0, false
+}
 
 // pingInterval is a variable so tests can shorten it.
 var pingInterval = 250 * time.Millisecond
@@ -52,6 +61,7 @@ var ErrLaunchTimeout = errors.New("link: not all players connected before the la
 
 // Config describes one link.
 type Config struct {
+	Kind          Kind
 	Players       int
 	LaunchTimeout time.Duration // give up if not all players have connected by then; 0 = never
 	Clock         game.Clock    // nil = game.RealClock
@@ -107,8 +117,12 @@ type event struct {
 
 // New creates a link that is not running yet.
 func New(cfg Config) (*Link, error) {
-	if cfg.Players < MinPlayers || cfg.Players > MaxPlayers {
-		return nil, fmt.Errorf("link: players must be %d..%d, got %d", MinPlayers, MaxPlayers, cfg.Players)
+	fewest, most, known := cfg.Kind.Players()
+	if !known {
+		return nil, fmt.Errorf("link: unknown kind %q", cfg.Kind)
+	}
+	if cfg.Players < fewest || cfg.Players > most {
+		return nil, fmt.Errorf("link: players must be %d..%d, got %d", fewest, most, cfg.Players)
 	}
 	if cfg.Clock == nil {
 		cfg.Clock = game.RealClock{}
@@ -287,10 +301,27 @@ func (l *Link) join(c *conn, slot int) {
 			connected++
 		}
 	}
-	if connected == len(l.seats) && !l.launched {
+	if connected < len(l.seats) {
+		return
+	}
+	if !l.launched {
 		l.launched = true
 		l.log.Info("all players connected to link")
 	}
+	if l.cfg.Kind == KindSerial {
+		for end := range l.seats {
+			l.sendCable(end, true)
+		}
+	}
+}
+
+// sendCable tells one end of a serial cable whether the other is plugged in.
+func (l *Link) sendCable(slot int, pluggedIn bool) {
+	state := byte(0)
+	if pluggedIn {
+		state = 1
+	}
+	l.send(slot, []byte{byte(msgCable), state})
 }
 
 // disconnect empties a seat, telling the others if its player was in the
@@ -306,10 +337,17 @@ func (l *Link) disconnect(slot int) {
 	l.leaveRound(slot)
 	l.seats[slot] = seat{}
 
+	connected := false
 	for other := range l.seats {
 		if l.seats[other].c != nil {
-			return
+			connected = true
+			if l.cfg.Kind == KindSerial {
+				l.sendCable(other, false)
+			}
 		}
+	}
+	if connected {
+		return
 	}
 	// Before all have been connected the launch timeout decides instead.
 	if l.launched {
@@ -362,6 +400,14 @@ func (l *Link) receive(slot int, m message) {
 			s.pings.add(l.clock.Now().Sub(s.pingSentAt))
 			s.pingSentAt = time.Time{}
 			l.startRound() // it may have waited for this
+		}
+		return
+	case msgBytes:
+		// Dropped if the other end isn't plugged in, as on a real cable.
+		for other := range l.seats {
+			if other != slot {
+				l.send(other, otherBytesMessage(m.carried))
+			}
 		}
 		return
 	}

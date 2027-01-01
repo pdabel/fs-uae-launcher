@@ -43,7 +43,7 @@ fsnp-server/                    Go module, standard library only
   cmd/fsnp-server/              Flags/env, signals, readiness line, single-game vs --lobby
   internal/fsnp/                FSNP v1 codec, password hash, handshake; golden tests in testdata/
   internal/game/                One game: tick loop, conns, sync check, ConfigHash
-  internal/link/                Linked Amigas: relays each player's controls between their own FS-UAEs
+  internal/link/                Linked Amigas: relays shared controls or a serial cable between the players' own FS-UAEs
   internal/lobby/               Port-25101 sniffer, password router, registry, session API (session.go,
                                 api.go), game listing and presence (listing.go)
   compose.yaml                  Reference lobby deployment

@@ -356,16 +356,19 @@ func validateKeys(k KeyLists) (map[string]bool, error) {
 // validateLink checks the kind of link a new game asks for, and that it can
 // join that many players. FSNP games have their own limit.
 func validateLink(kind link.Kind, players int) error {
-	switch kind {
-	case "":
-		return nil
-	case link.KindControls:
-		if players < link.MinPlayers || players > link.MaxPlayers {
-			return invalid("a %s link is for %d to %d players", kind, link.MinPlayers, link.MaxPlayers)
-		}
+	if kind == "" {
 		return nil
 	}
-	return invalid("this lobby does not have that kind of link")
+	fewest, most, known := kind.Players()
+	switch {
+	case !known:
+		return invalid("this lobby does not have that kind of link")
+	case players >= fewest && players <= most:
+		return nil
+	case fewest == most:
+		return invalid("a %s link is for %d players", kind, most)
+	}
+	return invalid("a %s link is for %d to %d players", kind, fewest, most)
 }
 
 // createSession reserves a game with a session, the host in slot 0. port

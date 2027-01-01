@@ -96,7 +96,7 @@ A game created with `"auto_start": true` starts by itself on the ready report th
 
 In a linked game each player runs their own FS-UAE, and the lobby carries what the Amigas say to each other. FSNP is not involved. Players choose it in the launcher as [linked Amigas](../docs/netplay-rooms-design.md#linked-amigas).
 
-- `"link": "controls"` at create makes a game for 2 or 3 players a linked one, with [shared controls](../docs/netplay-go-server-design.md#linked-amigas). Anything else is refused with `400`. Without the field it is an FSNP game, as before, and its snapshot and listing have no `link`.
+- `"link": "controls"` at create makes a game for 2 or 3 players a linked one, with [shared controls](../docs/netplay-go-server-design.md#linked-amigas). `"link": "serial"` joins exactly 2 by a [serial cable](../docs/netplay-go-server-design.md#serial-cable-messages), for old null-modem games. Anything else is refused with `400`. Without the field it is an FSNP game, as before, and its snapshot and listing have no `link`.
 - To join one, a launcher sends the same `link`, to say that it can run it. Otherwise it gets `409`.
 - Config, ready reports, start and end are the same. Once the game is `running`, each launcher connects to the same port and sends `FSLK`, the version `1`, its slot (one byte), the game ID and its player token. The answer is one byte: `0` accepted, `1` unsupported version, `2` refused. The [design](../docs/netplay-go-server-design.md#the-link-connection) has the messages that follow, and the limits.
 - The game ends when the host ends it, when not all players have connected within `--game-launch-timeout`, or 30 seconds after the last one has gone. A player whose connection drops can connect again.

@@ -64,21 +64,42 @@ func TestReadMessages(t *testing.T) {
 		{kind: msgLeave, data: [2]byte{7}},
 		{kind: msgPong, data: [2]byte{9}},
 	} {
-		got, err := readMessage(stream)
+		got, err := readMessage(stream, KindControls)
 		if err != nil || got != want {
 			t.Fatalf("message %d: %+v (%v), want %+v", i, got, err, want)
 		}
 	}
-	if _, err := readMessage(stream); err != io.EOF {
+	if _, err := readMessage(stream, KindControls); err != io.EOF {
 		t.Errorf("at the end: %v, want EOF", err)
 	}
 }
 
 func TestReadBadMessages(t *testing.T) {
-	// Unknown, one that only the server sends, and one cut short.
-	for _, stream := range [][]byte{{0x00}, {0x07}, {0x81, 1, 0, 2}, {0x03, 1}} {
-		if m, err := readMessage(bytes.NewReader(stream)); err == nil {
-			t.Errorf("% x was read as %+v", stream, m)
+	// Unknown, one that only the server sends, one cut short, and ones that
+	// belong to the other kind of link.
+	for kind, streams := range map[Kind][][]byte{
+		KindControls: {{0x00}, {0x07, 1, 0x41}, {0x81, 1, 0, 2}, {0x03, 1}},
+		KindSerial:   {{0x00}, {0x01}, {0x03, 1, 2}, {0x87, 1, 0x41}, {0x07}, {0x07, 0}, {0x07, 3, 1, 2}},
+	} {
+		for _, stream := range streams {
+			if m, err := readMessage(bytes.NewReader(stream), kind); err == nil {
+				t.Errorf("%s: % x was read as %+v", kind, stream, m)
+			}
+		}
+	}
+}
+
+func TestReadCableMessages(t *testing.T) {
+	long := strings.Repeat("\xa8\x00\xff", 85) // 255 bytes, the most
+	stream := strings.NewReader("\x07\x01\x00" + "\x06\x09" + "\x07\xff" + long)
+	for i, want := range []message{
+		{kind: msgBytes, data: [2]byte{1}, carried: "\x00"},
+		{kind: msgPong, data: [2]byte{9}},
+		{kind: msgBytes, data: [2]byte{255}, carried: long},
+	} {
+		got, err := readMessage(stream, KindSerial)
+		if err != nil || got != want {
+			t.Fatalf("message %d: %+v (%v), want %+v", i, got, err, want)
 		}
 	}
 }
@@ -89,5 +110,8 @@ func TestServerMessageLayout(t *testing.T) {
 	}
 	if got, want := pingMessage(9, 0x0102), []byte{0x86, 9, 1, 2}; !bytes.Equal(got, want) {
 		t.Errorf("ping % x, want % x", got, want)
+	}
+	if got, want := otherBytesMessage("\xa8\x41"), []byte{0x87, 2, 0xa8, 0x41}; !bytes.Equal(got, want) {
+		t.Errorf("bytes % x, want % x", got, want)
 	}
 }

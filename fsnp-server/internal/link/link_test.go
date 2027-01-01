@@ -206,6 +206,7 @@ func (r *running) connect(slot int) *player {
 // sentSizes has how many bytes follow the type of each message the server sends.
 var sentSizes = map[messageType]int{
 	msgLinked: 3, msgOtherControls: 2, msgOtherStep: 2, msgLate: 5, msgLeft: 1, msgPing: 3,
+	msgOtherBytes: 1, msgCable: 1,
 }
 
 func (p *player) read() {
@@ -224,6 +225,13 @@ func (p *player) read() {
 		m[0] = first[0]
 		if _, err := io.ReadFull(p.nc, m[1:]); err != nil {
 			return
+		}
+		if messageType(m[0]) == msgOtherBytes {
+			carried := make([]byte, m[1])
+			if _, err := io.ReadFull(p.nc, carried); err != nil {
+				return
+			}
+			m = append(m, carried...)
 		}
 		if messageType(m[0]) == msgPing {
 			if !p.noPongs.Load() {
@@ -313,9 +321,15 @@ func look(players []*player) (round byte) {
 
 func TestNewRefusesOtherNumbersOfPlayers(t *testing.T) {
 	for _, players := range []int{0, 1, 4} {
-		if _, err := New(Config{Players: players}); err == nil {
+		if _, err := New(Config{Kind: KindControls, Players: players}); err == nil {
 			t.Errorf("%d players accepted", players)
 		}
+	}
+	if _, err := New(Config{Kind: KindSerial, Players: 3}); err == nil {
+		t.Error("a cable with three ends accepted")
+	}
+	if _, err := New(Config{Kind: "midi", Players: 2}); err == nil {
+		t.Error("an unknown kind accepted")
 	}
 }
 
@@ -325,7 +339,7 @@ func TestEveryPlayerGetsTheSameBytes(t *testing.T) {
 	for _, playerCount := range []int{2, 3} {
 		t.Run(fmt.Sprintf("%d players", playerCount), func(t *testing.T) {
 			t.Parallel()
-			r := runLink(t, Config{Players: playerCount})
+			r := runLink(t, Config{Kind: KindControls, Players: playerCount})
 			players, round := r.link()
 
 			given := make([][]byte, playerCount)
@@ -394,7 +408,7 @@ func TestEveryPlayerGetsTheSameBytes(t *testing.T) {
 }
 
 func TestLeavingIsReportedAtOnce(t *testing.T) {
-	r := runLink(t, Config{Players: 3})
+	r := runLink(t, Config{Kind: KindControls, Players: 3})
 	players, round := r.link()
 
 	players[1].send(byte(msgControls), round, 0x11)
@@ -414,7 +428,7 @@ func TestLeavingIsReportedAtOnce(t *testing.T) {
 }
 
 func TestLinkingAgain(t *testing.T) {
-	r := runLink(t, Config{Players: 2})
+	r := runLink(t, Config{Kind: KindControls, Players: 2})
 	players, first := r.link()
 
 	players[0].send(byte(msgLeave), first)
@@ -432,7 +446,7 @@ func TestLinkingAgain(t *testing.T) {
 }
 
 func TestAnAmigaThatWasReset(t *testing.T) {
-	r := runLink(t, Config{Players: 2})
+	r := runLink(t, Config{Kind: KindControls, Players: 2})
 	players, _ := r.link()
 	// It looks for the others without having left.
 	players[0].send(byte(msgLook))
@@ -444,7 +458,7 @@ func TestAnAmigaThatWasReset(t *testing.T) {
 }
 
 func TestWaitsForEveryoneToLook(t *testing.T) {
-	r := runLink(t, Config{Players: 2})
+	r := runLink(t, Config{Kind: KindControls, Players: 2})
 	first, second := r.connect(0), r.connect(1)
 	first.send(byte(msgLook))
 	first.expectNothing()
@@ -458,7 +472,7 @@ func TestWaitsForEveryoneToLook(t *testing.T) {
 }
 
 func TestADroppedConnectionCanComeBack(t *testing.T) {
-	r := runLink(t, Config{Players: 2})
+	r := runLink(t, Config{Kind: KindControls, Players: 2})
 	players, _ := r.link()
 	_ = players[1].nc.Close()
 	players[0].expect(byte(msgLeft), 1)
@@ -467,7 +481,7 @@ func TestADroppedConnectionCanComeBack(t *testing.T) {
 }
 
 func TestASecondConnectionReplacesTheFirst(t *testing.T) {
-	r := runLink(t, Config{Players: 2})
+	r := runLink(t, Config{Kind: KindControls, Players: 2})
 	players, _ := r.link()
 	replacement := r.connect(1)
 	players[0].expect(byte(msgLeft), 1)
@@ -479,7 +493,7 @@ func TestASecondConnectionReplacesTheFirst(t *testing.T) {
 }
 
 func TestAnUnknownMessageEndsTheConnection(t *testing.T) {
-	r := runLink(t, Config{Players: 2})
+	r := runLink(t, Config{Kind: KindControls, Players: 2})
 	players, _ := r.link()
 	players[1].send(0x7f)
 	players[0].expect(byte(msgLeft), 1)
@@ -489,7 +503,7 @@ func TestAnUnknownMessageEndsTheConnection(t *testing.T) {
 }
 
 func TestASilentPlayerIsDropped(t *testing.T) {
-	r := runLink(t, Config{Players: 2})
+	r := runLink(t, Config{Kind: KindControls, Players: 2})
 	r.l.silenceTimeout = 600 * time.Millisecond // before anyone connects
 	served, silent := net.Pipe()
 	defer silent.Close()
@@ -514,7 +528,7 @@ func TestASilentPlayerIsDropped(t *testing.T) {
 // sends all it can. A pipe has no buffer of its own, so the first write to
 // the stalled one blocks.
 func TestAStalledPlayerIsDropped(t *testing.T) {
-	r := runLink(t, Config{Players: 3})
+	r := runLink(t, Config{Kind: KindControls, Players: 3})
 	first, second := r.connect(0), r.connect(1)
 	served, stalled := net.Pipe()
 	defer stalled.Close()
@@ -589,7 +603,7 @@ func TestAStalledPlayerIsDropped(t *testing.T) {
 // TestAFloodIsHeldBack sends as fast as TCP takes it: the server must read no
 // faster than its cap, and still serve the others.
 func TestAFloodIsHeldBack(t *testing.T) {
-	r := runLink(t, Config{Players: 2})
+	r := runLink(t, Config{Kind: KindControls, Players: 2})
 	flooder, other := r.connect(0), r.connect(1)
 	flooder.send(byte(msgLook))
 	other.send(byte(msgLook))
@@ -613,7 +627,7 @@ func TestAFloodIsHeldBack(t *testing.T) {
 		relayed++
 	}
 	// The first readSize bytes are free, and time passes between the checks.
-	allowed := int(time.Since(start).Seconds()*receiveRate+2*readSize) / 3
+	allowed := int(time.Since(start).Seconds()*controlsRate+2*readSize) / 3
 	if relayed > allowed {
 		t.Errorf("%d bytes relayed in %v, want at most %d", relayed, duration, allowed)
 	}
@@ -623,7 +637,7 @@ func TestAFloodIsHeldBack(t *testing.T) {
 
 func TestLaunchTimeout(t *testing.T) {
 	clock := newManualClock()
-	r := runLink(t, Config{Players: 2, LaunchTimeout: time.Minute, Clock: clock})
+	r := runLink(t, Config{Kind: KindControls, Players: 2, LaunchTimeout: time.Minute, Clock: clock})
 	alone := r.connect(0)
 	clock.waitTimers(t, 2)
 	clock.advance(time.Minute)
@@ -637,7 +651,7 @@ func TestLaunchTimeout(t *testing.T) {
 
 func TestLaunchedLinkOutlivesTheTimeout(t *testing.T) {
 	clock := newManualClock()
-	r := runLink(t, Config{Players: 2, LaunchTimeout: time.Minute, Clock: clock})
+	r := runLink(t, Config{Kind: KindControls, Players: 2, LaunchTimeout: time.Minute, Clock: clock})
 	players := []*player{r.connect(0), r.connect(1)}
 	clock.advance(time.Minute)
 	for range minRoundTrips {
@@ -649,7 +663,7 @@ func TestLaunchedLinkOutlivesTheTimeout(t *testing.T) {
 
 func TestEndsWhenEveryoneHasLeft(t *testing.T) {
 	clock := newManualClock()
-	r := runLink(t, Config{Players: 2, Clock: clock})
+	r := runLink(t, Config{Kind: KindControls, Players: 2, Clock: clock})
 	players := []*player{r.connect(0), r.connect(1)}
 	for _, p := range players {
 		_ = p.nc.Close()
@@ -673,7 +687,7 @@ func TestEndsWhenEveryoneHasLeft(t *testing.T) {
 }
 
 func TestStoppingClosesEveryConnection(t *testing.T) {
-	r := runLink(t, Config{Players: 2})
+	r := runLink(t, Config{Kind: KindControls, Players: 2})
 	players, _ := r.link()
 	r.cancel()
 	if err := r.wait(); err != nil {
@@ -696,7 +710,7 @@ func TestStoppingClosesEveryConnection(t *testing.T) {
 
 func TestLogHasNoContents(t *testing.T) {
 	var log lockedBuffer
-	r := runLink(t, Config{Players: 2, Logger: slog.New(
+	r := runLink(t, Config{Kind: KindControls, Players: 2, Logger: slog.New(
 		slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))})
 	players, round := r.link()
 	players[0].send(byte(msgControls), round, 0xa7)
@@ -737,7 +751,7 @@ func (b *lockedBuffer) String() string {
 // test takes the place of its goroutine, and of the writers.
 func newSeated(t *testing.T, players int, clock game.Clock) (*Link, []*conn) {
 	t.Helper()
-	l, err := New(Config{Players: players, Clock: clock, Logger: discardLogger()})
+	l, err := New(Config{Kind: KindControls, Players: players, Clock: clock, Logger: discardLogger()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -65,8 +65,9 @@ func (h Handshake) Encode() []byte {
 	return append(b, h.Token...)
 }
 
-// messageType is a message's first byte. The high bit is set in those the
-// server sends.
+// messageType is a message's first byte. Which messages a launcher may send
+// depends on the kind of link.
+// The high bit is set in those the server sends.
 type messageType byte
 
 const (
@@ -77,6 +78,7 @@ const (
 	msgStep        messageType = 0x04 // round, byte for the next setup exchange
 	msgLeave       messageType = 0x05 // round
 	msgPong        messageType = 0x06 // the ping's number
+	msgBytes       messageType = 0x07 // length (1 to 255), what the Amiga sent
 
 	// From the server.
 	msgLinked        messageType = 0x81 // round, slot, players
@@ -85,43 +87,67 @@ const (
 	msgLate          messageType = 0x84 // pictures (4), lateness
 	msgLeft          messageType = 0x85 // slot
 	msgPing          messageType = 0x86 // number, last round trip in ms (2)
+	msgOtherBytes    messageType = 0x87 // length (1 to 255), what the other Amiga sent
+	msgCable         messageType = 0x88 // 1 once the other end is plugged in, 0 once it isn't
 )
 
-// receivedSizes has how many bytes follow the type of each message a launcher
-// may send.
-var receivedSizes = map[messageType]int{
-	msgLook:        0,
-	msgStopLooking: 0,
-	msgControls:    2,
-	msgStep:        2,
-	msgLeave:       1,
-	msgPong:        1,
+// receivedSizes has how many bytes follow the type of each message that a
+// launcher may send, for each kind of link. For msgBytes it is the length
+// byte alone, which says how many more there are.
+var receivedSizes = map[Kind]map[messageType]int{
+	KindControls: {
+		msgLook:        0,
+		msgStopLooking: 0,
+		msgControls:    2,
+		msgStep:        2,
+		msgLeave:       1,
+		msgPong:        1,
+	},
+	KindSerial: {
+		msgPong:  1,
+		msgBytes: 1,
+	},
 }
 
 const maxReceivedSize = 2
 
 // message is one message from a launcher.
 type message struct {
-	kind messageType
-	data [maxReceivedSize]byte
+	kind    messageType
+	data    [maxReceivedSize]byte
+	carried string // msgBytes: what is on the cable; never log it
 }
 
-// readMessage reads one message. One of an unknown type is an error: its
-// length is unknown too, so nothing after it can be read.
-func readMessage(r io.Reader) (message, error) {
+// readMessage reads one message of a link of that kind. One of an unknown type
+// is an error: its length is unknown too, so nothing after it can be read.
+func readMessage(r io.Reader, kind Kind) (message, error) {
 	var first [1]byte
 	if _, err := io.ReadFull(r, first[:]); err != nil {
 		return message{}, err
 	}
 	m := message{kind: messageType(first[0])}
-	size, known := receivedSizes[m.kind]
+	size, known := receivedSizes[kind][m.kind]
 	if !known {
 		return message{}, fmt.Errorf("link: unknown message type 0x%02x", first[0])
 	}
 	if _, err := io.ReadFull(r, m.data[:size]); err != nil {
 		return message{}, err
 	}
+	if m.kind == msgBytes {
+		carried := make([]byte, m.data[0])
+		if len(carried) == 0 {
+			return message{}, errors.New("link: a message with no bytes in it")
+		}
+		if _, err := io.ReadFull(r, carried); err != nil {
+			return message{}, err
+		}
+		m.carried = string(carried)
+	}
 	return m, nil
+}
+
+func otherBytesMessage(carried string) []byte {
+	return append([]byte{byte(msgOtherBytes), byte(len(carried))}, carried...)
 }
 
 func lateMessage(pictures uint32, lateness int) []byte {

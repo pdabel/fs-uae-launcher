@@ -31,8 +31,8 @@ deadline loop. The lobby negotiates configuration and readiness over HTTP
 before starting the FSNP game.
 
 The legacy Python server ran one game per process. It matched v3.1.66's
-wire numbering, which the Go server preserves. The master-branch
-renumbering at `fd6fa3656` uses the same protocol version byte, so changing
+wire numbering, which the Go server preserves. The renumbering at
+`fd6fa3656`, which v3.2.35 was released with, uses the same protocol version byte, so changing
 the command table requires deliberate compatibility work. See
 [the client analysis](#what-the-c-client-actually-does).
 
@@ -397,11 +397,11 @@ say to each other over their serial ports. FSNP is not involved and does
 not change. The [plan](netplay-linked-amigas-plan.md) has the background,
 the measurements and the launcher's side.
 
-The first kind of link is **shared controls** (`"link": "controls"`), for 2
-or 3 players: one byte per player per picture. Every Amiga runs the whole
+One kind of link is **shared controls** (`"link": "controls"`), for 2 or 3 players: one byte per player per picture. Every Amiga runs the whole
 game and uses the same controls for the same picture, a few pictures late,
-which hides the network. A raw **serial cable** (`"serial"`) comes later and
-is refused until then.
+which hides the network. The other is a **serial cable** (`"serial"`), for
+2 players and old null-modem games: it carries the bytes as they are, and
+cannot hide the network from the game.
 
 ### In the lobby
 
@@ -491,12 +491,65 @@ uneven connection but not for a single hiccup. The two slowest players' halves
 plus 10 ms are rounded up to whole pictures of 40 ms, from 1 to 9. Two players
 with 50 ms each get 2.
 
+### Serial cable messages
+
+They have the same form as the others, and the server's pings are the same.
+Any message of the other kind ends the connection.
+
+| Type | From | Message | Holds |
+| ---: | --- | --- | --- |
+| `0x06` | launcher | Pong | number (1), the one the ping had |
+| `0x07` | launcher | Bytes | length (1), 1 to 255, and that many bytes from the Amiga |
+| `0x86` | server | Ping | as above |
+| `0x87` | server | Bytes | length (1), 1 to 255, and that many bytes from the other Amiga |
+| `0x88` | server | Cable | 1 (1) once the other end is connected, 0 once it isn't |
+
+- The server passes bytes on at once and never interprets them. They arrive
+  unchanged and in order, but may be divided into other messages.
+- Bytes sent while the other end isn't connected are dropped, as on a real
+  cable. Nothing is kept for a player who connects later.
+- The messages around the bytes are there for the pings: an Amiga may send
+  nothing for minutes, and a connection that has died looks the same.
+
+**Keeping packets whole.** FS-UAE emulates a picture in a burst and then
+sleeps, so a packet that a game sends across two pictures leaves it in two
+parts up to 20 ms apart. *Stunt Car Racer* gives up on a packet with a gap of
+about 3 ms. Only FS-UAE can tell where a packet ends, as it has the Amiga's
+own clock. So there are two cases, and the sending launcher tells them apart by
+FS-UAE's log:
+
+| FS-UAE | What the sending launcher does |
+| --- | --- |
+| [With patch 0005](fs-uae-fork.md#the-patches) | Passes bytes on at once. FS-UAE writes each packet whole |
+| Any other | Keeps bytes for 25 ms from the first that arrives, then sends all of them together |
+
+The receiving launcher gives FS-UAE what arrives at once, and FS-UAE feeds it
+to the Amiga at the port's own speed.
+
+The 25 ms are enough for a game that waits for an answer to each packet: none of
+a test program's were divided at pings of 1 to 75 ms. They are not enough for
+one that sends packets one after the other, as a wait that began in one packet
+may end in the next. Of those of *Stunt Car Racer*, between 36% and 49% were cut. The
+game sends most of them again, but when the last answer of an exchange is lost
+both Amigas wait for ever. This happened once in two games through the lobby. A
+longer wait is no way out: an answer that takes more than about 100 ms can be
+taken for one to the next question.
+
+Measured with *Stunt Car Racer* between two emulators on one computer:
+
+| | Three patches, 25 ms | Five patches, nothing kept |
+| --- | --- | --- |
+| Packets that leave FS-UAE in one piece | about 1% | about 99% |
+| Updates a second in a race, no delay | 4.4 | 5.8 to 6.3 |
+| The same at a ping of 60 ms | not measured | 5.2 |
+| The same at a ping of 100 ms | not measured | 4.9 |
+
 ### Limits
 
 | | |
 | --- | --- |
 | Handshake | 5 seconds, as for FSNP |
-| Received | 16 KiB/s for each connection. Faster than that, the server reads more slowly |
+| Received | 16 KiB/s for each connection, or 80 KiB/s on a serial cable. Faster than that, the server reads more slowly |
 | Sent | 1,024 messages may wait for each connection. One that falls further behind is dropped |
 | Silence | 10 seconds. A launcher answers every ping, so it is gone |
 | A write | 5 seconds |
@@ -517,7 +570,7 @@ counts, pings and connection times, never contents or tokens.
 | [cmd/fsnp-server](../fsnp-server/cmd/fsnp-server) | Server flags, startup and readiness reporting. |
 | [internal/fsnp](../fsnp-server/internal/fsnp) | FSNP v1 codec and canonical captured-session fixtures. |
 | [internal/game](../fsnp-server/internal/game) | Game loop, emulator connections, checksums and replay tests. |
-| [internal/link](../fsnp-server/internal/link) | Linked games: shared controls between the players' own Amigas. |
+| [internal/link](../fsnp-server/internal/link) | Linked games: shared controls or a serial cable between the players' own Amigas. |
 | [internal/lobby](../fsnp-server/internal/lobby) | Listener, registry, session API, listing and presence. |
 | [launcher/server](../launcher/server) | Spawns and supervises the local server. |
 | [launcher/netplay](../launcher/netplay) | Lobby browsing, config application and launcher-side session state. |
@@ -543,9 +596,12 @@ for local builds and tests.
   [Issue #188](https://github.com/pdabel/fs-uae-launcher/issues/188) tracks
   measuring whether the client can process a frame backlog faster than
   real time.
-- **Linked Amigas, built but not yet played.** The lobby can host games with
-  [shared controls](#linked-amigas), and the launcher hosts and joins them.
-  It is tested with simulated Amigas only, not with FS-UAE; the
+- **Linked Amigas, built.** The lobby can host games with
+  [shared controls](#linked-amigas) or a
+  [serial cable](#serial-cable-messages), and the launcher hosts and joins
+  them. The cable carries *Stunt Car Racer* between two FS-UAE on one computer
+  with [our patches](fs-uae-fork.md). Shared controls are tested with simulated
+  Amigas only. Neither has been tried between two computers; the
   [plan](netplay-linked-amigas-plan.md#phases) has what is left.
 
 ## Risks

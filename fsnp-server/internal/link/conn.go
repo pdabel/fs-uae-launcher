@@ -8,13 +8,15 @@ import (
 )
 
 const (
-	// receiveRate caps what is read from one connection, in bytes a second.
-	// A linked game sends under 100, and an Amiga's serial port at the
-	// 115,200 bits a second these games use cannot carry more than 11,520.
-	receiveRate = 16 << 10
+	// controlsRate and serialRate cap what is read from one connection, in
+	// bytes a second. Shared controls take under 100. A cable at 115,200 bits
+	// a second carries 11,520, which FS-UAE doubles for 9-bit games, and each
+	// may come in a message of its own, of three bytes.
+	controlsRate = 16 << 10
+	serialRate   = 80 << 10
 
 	// readSize is the most taken from a socket at once, and so how far a
-	// connection can get ahead of receiveRate.
+	// connection can get ahead of its rate.
 	readSize = 512
 
 	// sendQueueDepth is how many messages may wait for one connection
@@ -46,11 +48,12 @@ func newConn(nc net.Conn) *conn {
 	return &conn{nc: nc, out: make(chan []byte, sendQueueDepth)}
 }
 
-// cappedReader reads from a connection no faster than receiveRate. Reading
+// cappedReader reads from a connection no faster than rate. Reading
 // slowly makes TCP hold the sender back, so one that floods costs neither
 // memory nor other players' time.
 type cappedReader struct {
 	c              *conn
+	rate           time.Duration // bytes a second
 	silenceTimeout time.Duration
 	ready          time.Time // when what was read so far is paid for
 }
@@ -63,16 +66,20 @@ func (r *cappedReader) Read(p []byte) (int, error) {
 	if now := time.Now(); r.ready.Before(now) {
 		r.ready = now
 	}
-	r.ready = r.ready.Add(time.Duration(n) * time.Second / receiveRate)
+	r.ready = r.ready.Add(time.Duration(n) * time.Second / r.rate)
 	return n, err
 }
 
 // readLoop posts each message to the link until the connection fails or
 // sends something that isn't one, then reports it gone.
 func (c *conn) readLoop(l *Link) error {
-	reader := bufio.NewReaderSize(&cappedReader{c: c, silenceTimeout: l.silenceTimeout}, readSize)
+	rate := time.Duration(controlsRate)
+	if l.cfg.Kind == KindSerial {
+		rate = serialRate
+	}
+	reader := bufio.NewReaderSize(&cappedReader{c: c, rate: rate, silenceTimeout: l.silenceTimeout}, readSize)
 	for {
-		m, err := readMessage(reader)
+		m, err := readMessage(reader, l.cfg.Kind)
 		if err != nil {
 			l.post(event{kind: eventGone, c: c})
 			return err

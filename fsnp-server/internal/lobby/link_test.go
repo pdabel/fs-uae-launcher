@@ -25,16 +25,21 @@ type linkedGame struct {
 // newLinkedGame creates one and lets the others join, without starting it.
 func (h *harness) newLinkedGame(players int) linkedGame {
 	h.t.Helper()
+	return h.newGameLinkedBy(link.KindControls, players)
+}
+
+func (h *harness) newGameLinkedBy(kind link.Kind, players int) linkedGame {
+	h.t.Helper()
 	var c Created
 	h.mustCall(http.StatusCreated, "POST", "/game", "", CreateRequest{
 		Players: players, Tag: "HST", Keys: testKeys, Listed: true, AutoStart: true,
-		Link: link.KindControls,
+		Link: kind,
 	}, &c)
 	g := linkedGame{Created: c, tokens: []string{c.PlayerToken}}
 	for range players - 1 {
 		var j joined
 		h.mustCall(http.StatusCreated, "POST", "/game/"+c.ID+"/players", "",
-			joinRequest{Tag: "PL", Link: link.KindControls}, &j)
+			joinRequest{Tag: "PL", Link: kind}, &j)
 		g.tokens = append(g.tokens, j.PlayerToken)
 	}
 	return g
@@ -84,7 +89,7 @@ func (c *client) read(size int) []byte {
 // sizes are those of the design doc.
 func (c *client) nextLinkMessage() []byte {
 	c.t.Helper()
-	sizes := map[byte]int{0x81: 3, 0x82: 2, 0x83: 2, 0x84: 5, 0x85: 1, 0x86: 3}
+	sizes := map[byte]int{0x81: 3, 0x82: 2, 0x83: 2, 0x84: 5, 0x85: 1, 0x86: 3, 0x87: 1, 0x88: 1}
 	for {
 		kind := c.read(1)[0]
 		size, known := sizes[kind]
@@ -156,6 +161,38 @@ func TestLinkedGame(t *testing.T) {
 	h.waitLen(0)
 }
 
+// TestSerialCableGame walks one from create to bytes in both directions.
+func TestSerialCableGame(t *testing.T) {
+	h := startLobby(t, Config{})
+	g := h.newGameLinkedBy(link.KindSerial, 2)
+	if s := h.snapshot(g.ID); s.Link != link.KindSerial {
+		t.Errorf("snapshot has link %q", s.Link)
+	}
+	h.startLinked(g)
+	players := []*client{h.plugInOK(g, 0), h.plugInOK(g, 1)}
+	for slot, p := range players {
+		if m := p.nextLinkMessage(); !bytes.Equal(m, []byte{0x88, 1}) {
+			t.Fatalf("slot %d got % x, want plugged in", slot, m)
+		}
+	}
+	for slot, p := range players {
+		carried := []byte{0xa8, 0x00, byte(slot)}
+		p.write(append([]byte{0x07, 3}, carried...))
+		other := players[1-slot]
+		if m := other.nextLinkMessage(); !bytes.Equal(m, []byte{0x87, 3}) {
+			t.Fatalf("slot %d got % x, want three bytes", 1-slot, m)
+		}
+		if got := other.read(3); !bytes.Equal(got, carried) {
+			t.Fatalf("slot %d got % x, want % x", 1-slot, got, carried)
+		}
+	}
+	h.mustCall(http.StatusNoContent, "DELETE", "/game/"+g.ID, g.HostToken, nil, nil)
+	for _, p := range players {
+		p.waitLinkEnd()
+	}
+	h.waitLen(0)
+}
+
 func TestAnEmulatorCannotReachALinkedGame(t *testing.T) {
 	h := startLobby(t, Config{})
 	g := h.newLinkedGame(2)
@@ -218,7 +255,10 @@ func TestCreateLinkValidation(t *testing.T) {
 		{"controls", 2, http.StatusCreated},
 		{"controls", 3, http.StatusCreated},
 		{"controls", 4, http.StatusBadRequest},
-		{"serial", 2, http.StatusBadRequest}, // not yet
+		{"serial", 1, http.StatusBadRequest},
+		{"serial", 2, http.StatusCreated},
+		{"serial", 3, http.StatusBadRequest}, // a cable has two ends
+		{"midi", 2, http.StatusBadRequest},
 		{"Controls", 2, http.StatusBadRequest},
 		{"", 4, http.StatusCreated}, // an FSNP game, with its own limit
 	} {
